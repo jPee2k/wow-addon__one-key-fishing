@@ -17,6 +17,10 @@ to the bobber by itself.
   fishing key applies only the lures of `GameData/Lures.lua`, which lacks the hat (and Camper's Lure 291005 and
   "Secret" Bait 268880). The hat is worn, not in the bags: a use of an equipped item with its cooldown. Left out of
   spec 028 ([luremaster-research.md](luremaster-research.md), decision L18).
+- **Day and night fish**: some fish bite only by day or by night (Raw Sunscale Salmon left Lake Elune'ara and Raw
+  Nightfin Snapper rose from 11 % to 34 % near 18:00 server time, the Luremaster spike of 2026-11-27/28,
+  [luremaster-research.md](luremaster-research.md) section 6). The catch database mixes both, so a place's chances
+  are an average over the hours its players fished; a filter or a note would need the cast's game time stored.
 - **Hostile towns in the best places** (after spec 026): "Safe for me" hides the other faction's zones but not its
   towns inside contested zones (Tarren Mill and Southshore, Astranaar and Splintertree Post, Theramore and
   Brackenwall Village, Dalaran). The game's area data marks only Dalaran, so this needs a list of area IDs and their
@@ -26,8 +30,8 @@ to the bobber by itself.
 
 - **The Luremaster talent** (spec 028, after 027 and before 025): the extra fish of the Legacy talent kept out of
   the shared chances, pieces and gold per hour, a "Luremaster" bonus filter and tag, its statistics line, a toast
-  when no lure is at hand, and the camp bonus count fixed. An in-game spike comes first. Research and the agreed
-  decisions: [luremaster-research.md](luremaster-research.md), section 4.
+  when no lure is at hand, and the camp bonus count fixed. The in-game spike ran on 2026-11-27/28. Research and the
+  agreed decisions: [luremaster-research.md](luremaster-research.md), section 4 (revised after the spike).
 - **A helper for the Stranglethorn Fishing Extravaganza** (spec 025, after 024): notices before and during the
   contest, the Tastyfish counter, rare fish notices, a settings page, its own tab and minimap menu entry (the
   window's fourth tab and the "Catalog" entry come with spec 024), `/okf event`. Research and the agreed decisions:

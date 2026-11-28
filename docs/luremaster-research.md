@@ -162,6 +162,49 @@ The interview went as a quiz; the recommended answer was taken unless the decisi
 - **L18. Out of 028**: the Wide-Brimmed Fishing Hat as a lure source for the key goes to the roadmap; its enchant
   (263) already counts for L16.
 
+### Revision after the spike, 2026-11-28
+
+A second quiz with the author on the spike's results (section 6). The recommended answer was taken each time. Where
+a revision and an earlier decision disagree, the revision holds.
+
+- **R1. The model** (replaces the loot shapes of L7 and L11; L11 needs no `VERIFY`): the **base** of a catch is its
+  first non-quest slot at the quantity its loot source gives (`GetLootSourceInfo`, the bobber). Everything else is
+  an extra: a **merge** (the slot's quantity less the source's, always Luremaster's) and every later slot.
+- **R2. Whose later slot** (replaces L7): without a lure on the pole, the camp's; with a lure and no camp bonus,
+  Luremaster's; with both, by the item's kind: a Bloated fish of `GameData/CampBonuses.lua`, a "reagents" or an
+  "other" item is the camp's, a fish, trophy, container or potion Luremaster's; a third slot is always the camp's.
+- **R3. `Camp.IsBonusCatch`** (replaces L7): a catch is a camp bonus catch when one of its slots is the camp's by
+  R2. A merge or a fish of the water is not.
+- **R4. Storage** (replaces L10): a cell's `i` holds the base and the camp's extras only (the camp's stay in `i` and
+  `q` as in spec 020); Luremaster's extras go into a **new cell field** (`l`, the name for the plan) that older
+  clients drop, so the base stays clean through them.
+- **R5. No mask bit 4** (replaces L10, drops L15): the new field holds its own denominator, the catches made with a
+  lure and the talent known, and the extras per item (catches and pieces). The camp mask and its parts do not
+  change, and the "No camp bonus" view loses nothing on older clients.
+- **R6. Per rank**: the field is split by rank (rank 1 and rank 2 apart), each with its denominator and extras.
+- **R7. The unknown state** (replaces L14): a catch whose rank or lure could not be read writes its base and camp
+  extras as always; its Luremaster extras go nowhere, and it is not in any rank's denominator.
+- **R8. The views** (revises L9, L13): "All catches" and every other camp choice show the base. A separate
+  **"With Luremaster"** switch next to the camp bonus filter adds the extras (per catch, from the chosen rank's
+  denominator) to any camp choice, since the talent and the camp roll apart (section 6: 6 catches with both
+  against 6.0 expected). It offers Off, Rank 1 and Rank 2, the own rank marked "(yours)" as in the Skill filter, a
+  rank without data in the view not offered. Items that came as an extra carry the talent's icon; their tooltip
+  reads the base chance and the chance with Luremaster.
+- **R9. The own statistics** (L13, L17 kept): real amounts, with the "Luremaster: N procs, +M fish, +X gold" line
+  for the session and in total; the camp bonus catches by R3.
+- **R10. Older clients** (extends L4): records of a client before 028 with the talent keep their extras in `i` and
+  cannot be told apart (no format version); accepted, the changelog asks players to update.
+- **R11. L16 stays**: the lure set 263, 264, 265, 266, 8773 by enchant ID only (the time left is not to be trusted);
+  no rule per zone (Riverglades simply keeps cells with no extras).
+- **R12. Accepted without a check** (in `verification.md`, no `VERIFY`): the Rack's extras take the Hut's form and
+  R2 holds for them; rank 2 gives the same procs more often (L12); a merge shows the same way in a pool.
+- **R13. Kept**: L6 (`C_Traits` first; the fallback is `C_SpellBook.IsSpellKnown(1225455)`, not the deprecated
+  `IsPlayerSpell`; read again on `TRAIT_CONFIG_LIST_UPDATED`), L17 (the toast with its setting; `/okf debug` with the
+  rank, its source, the lure's enchant ID and the last loot shapes with their classification), L18.
+- **For the plan**: a quest item that comes as an extra; the 20-piece cap and the checks of the new field
+  (`CatchDB/Checks.lua`, `Share` `CleanCell`, `tools/harvest.mjs`); where the classifier lives (layer 1) and how
+  `FISH_CAUGHT` carries the base quantity.
+
 ## 5. In-game checks for the spike
 
 The checklist is [checklists/luremaster.md](checklists/luremaster.md) (2026-11-27): four sessions of about 30
@@ -287,3 +330,33 @@ Riverglades, Eastwind Shore (map 2548, 76.1 / 66.9), open water, Fishing 300, Bi
     leather, cloth, the recipe) is a question for the spec: a list, or "not a catch of this water" from the data;
     the Hut's item came last in all five three-slot catches.
   - The first slot is always the water's own roll, with or without the extras.
+- **[Addon] The revised rules on the spike's log** (section 4, R1 to R7, run in fengari over every catch of the log;
+  the scripts stayed outside the repository). Pieces per catch, real / the stored `i` today / the new base / the
+  base plus the new field's extras per catch; camp bonus catches today and by R3:
+
+  | Session | Real | `i` today | New base | Base + extras | Bonus catches |
+  |---|---|---|---|---|---|
+  | Moonglade A, nothing | 1.000 | 1.000 | 1.000 | | 0 / 0 |
+  | Moonglade B, Bright Baubles | 1.283 | 1.283 | 1.000 | 1.283 | 0 / 0 |
+  | Moonglade C, the Hut | 1.124 | 1.124 | 1.124 | | 17 / 17 |
+  | Moonglade D, the Hut and Bright Baubles | 1.404 | 1.404 | 1.161 | 1.403 | 44 / 25 |
+  | Tanaris D, the Hut and Camper's Lure | 1.394 | 1.394 | 1.182 | 1.394 | 6 / 0 |
+  | Tanaris E, the Hut and Bright Baubles | 1.250 | 1.250 | 1.125 | 1.250 | 2 / 0 |
+  | Riverglades B and D | 1.000 | 1.000 | 1.000 | 1.000 | 0 / 0 |
+
+  - The base of B equals A's (one piece per catch), and the chances fall back (Oily Blackmouth 14 % to 8 %, Raw
+    Redgill 70 % to 63 %); the merges leave (Winter Squid 1.25 to 1.00); the stacks by nature stay (Stonescale Eel
+    2.0 to 2.5, Mageweave Cloth 2 as the Hut's).
+  - The base plus the new field gives back the real amounts. The camp bonus count of C is the 17 the statistics
+    window showed; D loses its 19 Luremaster procs, Tanaris all 8 (the Hut gave nothing there).
+  - R2 put none of the 49 later slots under a lure and the Hut (24 Luremaster's, 25 the camp's) on the wrong side,
+    taking "came as a first slot on that map" as the truth. Its known weak spot: a weapon or junk of the water that
+    Luremaster gives as a later slot under a camp counts as the camp's (1 such item in about 470 catches here).
+  - Luremaster's extras follow the base of the same casts (Raw Redgill 61 % against 56 %, Raw Nightfin Snapper 20 %
+    against 19 %): one table, as R8 needs.
+  - Two Superior Healing Potions came as the only slot in D and never elsewhere: a base catch of the lake, or a
+    Hut item as a first slot (then the Hut part `q` holds it, not "No camp bonus").
+- **[Game] The time of day changes the base**: Raw Sunscale Salmon came in A and B (23:00 to 00:59 local time) and
+  never from 01:00 on, while Raw Nightfin Snapper rose from 11 % to 34 %: likely the day and night fish, switching
+  near 18:00 server time. The sessions' base shares differ by that, not by the talent; the shared data mixes day and
+  night (roadmap).
