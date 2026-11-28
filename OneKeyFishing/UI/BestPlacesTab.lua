@@ -112,6 +112,12 @@ function BestPlacesTab.SetBonus(value)
     BestPlacesTab.Refresh()
 end
 
+-- The Luremaster switch (spec 028), in memory like the other filters.
+function BestPlacesTab.SetTalent(value)
+    filter.talent = value
+    BestPlacesTab.Refresh()
+end
+
 -- The page, a child of the statistics window covering the same area (hidden until its tab is chosen).
 function BestPlacesTab.Create(parent)
     page = CreateFrame("Frame", nil, parent)
@@ -128,6 +134,9 @@ function BestPlacesTab.Create(parent)
     page.sourceButton:SetPoint("LEFT", page.skillButton, "RIGHT", 8, 0)
     page.safeButton = ns.CreateButton(page, "", 150, OpenSafeMenu)
     page.safeButton:SetPoint("LEFT", page.sourceButton, "RIGHT", 8, 0)
+    page.talentButton = ns.CatchHere.CreateTalentButton(page, function() return filter.talent end,
+        BestPlacesTab.SetTalent)
+    page.talentButton:SetPoint("LEFT", page.safeButton, "RIGHT", 8, 0)
     page.waterButton = ns.CatchHere.CreateWaterButton(page, LABEL_X - 4, SECOND_TOP,
         function() return filter.water end, BestPlacesTab.SetWater)
     page.bonusButton = ns.CatchHere.CreateBonusButton(page, LABEL_X - 4, SECOND_TOP,
@@ -156,6 +165,7 @@ function BestPlacesTab.Refresh(retain)
     page.safeButton:SetText((L["Safe for me: %s"]):format(OnOff(ns.BestPlaces.GetSafe())))
     current.water, current.bonus = ns.CatchHere.UpdateFilterSlot(page.waterButton, page.bonusButton, current.water,
         current.bonus, page.kindButton)
+    current.talent = ns.CatchHere.UpdateTalentButton(page.talentButton, current.talent)
     page.kindButton:SetText(ns.CatchHere.KindLabel())
     local continent = ns.BestPlaces.ContinentText(ns.BestPlaces.GetContinent())
     page.continentButton:SetText((L["Continent: %s"]):format(continent))

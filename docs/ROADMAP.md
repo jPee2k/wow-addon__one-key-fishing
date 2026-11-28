@@ -28,10 +28,6 @@ to the bobber by itself.
 
 ## Planned
 
-- **The Luremaster talent** (spec 028, after 027 and before 025): the extra fish of the Legacy talent kept out of
-  the shared chances, pieces and gold per hour, a "Luremaster" bonus filter and tag, its statistics line, a toast
-  when no lure is at hand, and the camp bonus count fixed. The in-game spike ran on 2026-11-27/28. Research and the
-  agreed decisions: [luremaster-research.md](luremaster-research.md), section 4 (revised after the spike).
 - **A helper for the Stranglethorn Fishing Extravaganza** (spec 025, after 024): notices before and during the
   contest, the Tastyfish counter, rare fish notices, a settings page, its own tab and minimap menu entry (the
   window's fourth tab and the "Catalog" entry come with spec 024), `/okf event`. Research and the agreed decisions:

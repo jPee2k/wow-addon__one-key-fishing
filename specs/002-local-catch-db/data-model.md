@@ -36,6 +36,9 @@ The same shape in `mine`, in a contribution and (with `k`) in the seed.
                                      -- areas; absent for cell "x"; specs/005-catch-catalog research R4)
   q = { ["1"] = { c = 8, m = 1, i = { [6643] = { 2, 2 } } } }, -- camp bonus parts by mask (a string), already
                                      -- included above, a cast in one part at most; optional (specs/020-camp-buffs)
+  l = { ["1"] = { c = 40, i = { [6291] = { 6, 7 } } } }, -- the Luremaster talent's extras by rank (a string), NOT
+                                     -- included above: catches that could have had a proc, and per item the extra
+                                     -- catches and pieces; optional (specs/028-luremaster)
   k = 14,                   -- seed only: number of contributions summed into the cell
 }
 ```
@@ -52,7 +55,8 @@ Validation (addon on write, `harvest` on read): all counts are non-negative inte
 `0..1000 * (c + m)`; `p` counts not above the totals; item IDs positive integers; `a` (part 4) absent or a table of
 at most 8 entries, keys whole numbers from 1 to 2,147,483,647, counts summing to at most `c + m`; `q` absent or the
 camp bonus parts of [specs/020-camp-buffs/data-model.md](../020-camp-buffs/data-model.md) ("The bonus parts of a
-cell": the shape, the seed's `k`, `r`, `x` per part, and its validation).
+cell": the shape, the seed's `k`, `r`, `x` per part, and its validation); `l` absent or the talent part of
+[specs/028-luremaster/data-model.md](../028-luremaster/data-model.md) ("Validation").
 
 ## Saved data
 

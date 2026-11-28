@@ -622,16 +622,46 @@ local function TargetCells(key)
     return { Cell(ns.db.shared.mine, key), Cell(builds[build], key) }, build
 end
 
--- Item ID -> pieces of one catch, each capped at MAX_PIECES.
-local function CatchItems(items)
+-- Item ID -> pieces of one catch, each capped at MAX_PIECES. With the sorted catch (Luremaster.Sort, spec 028) the
+-- talent's slots are left out and the base slot counts at its base pieces: the shared numbers hold the base and the
+-- camp's extras only (research P8); the fished quest items count as before.
+local function CatchItems(items, sorted)
     local pieces = {}
-    for _, item in ipairs(items) do
+    for i, item in ipairs(items) do
         local itemID = item.itemID
-        if itemID then
-            pieces[itemID] = math.min(MAX_PIECES, (pieces[itemID] or 0) + math.max(1, item.quantity or 1))
+        local count = math.max(1, item.quantity or 1)
+        if sorted and sorted.base[i] then
+            count = sorted.base[i]
+        elseif sorted and sorted.talent[i] then
+            count = nil
+        end
+        if itemID and count then
+            pieces[itemID] = math.min(MAX_PIECES, (pieces[itemID] or 0) + count)
         end
     end
     return pieces
+end
+
+-- The talent's part of one catch for Settle, or nil when the cast could not have had a proc (spec 028 FR-011, FR-012):
+-- { rank, items = { [itemID] = { extra catches, pieces } } }. A later slot is an extra catch of its item, a merge only
+-- pieces; pieces are capped at MAX_PIECES per item.
+local function TalentItems(items, sorted)
+    if not (sorted and ns.Luremaster.CouldProc(sorted.state)) then
+        return nil
+    end
+    local talent = { rank = sorted.state.rank, items = {} }
+    for i, pieces in pairs(sorted.talent) do
+        local itemID = items[i] and items[i].itemID
+        if itemID then
+            local entry = talent.items[itemID] or { 0, 0 }
+            if not sorted.base[i] and entry[1] == 0 then
+                entry[1] = 1
+            end
+            entry[2] = math.min(MAX_PIECES, entry[2] + pieces)
+            talent.items[itemID] = entry
+        end
+    end
+    return talent
 end
 
 local function AddItems(target, pieces)
@@ -691,13 +721,29 @@ local function BonusPart(cell, mask)
     return part
 end
 
+-- The talent's part of a cell for a rank (spec 028, data-model.md): l["<rank>"] = { c, i }, made on first use.
+-- Exclusive of c, i and q: the talent's pieces are only here.
+local function TalentPart(cell, rank)
+    local key = tostring(rank)
+    cell.l = cell.l or {}
+    local part = cell.l[key]
+    if not part then
+        part = { c = 0, i = {} }
+        cell.l[key] = part
+        P.talentData = nil -- CatchDB.HasTalentData may change its answer
+    end
+    return part
+end
+
 -- Adds a settled cast (caught: item ID -> pieces, or nil for a miss) to both tables. A cast with a camp bonus mask
 -- (cast.mask > 0, from Camp.CastMask) also adds to the part of that mask: parts are inclusive (already in c, m, i)
 -- and disjoint (a cast is in one part only), spec 020.
 -- No catch writes a pool part: the source is not known (V3); a received pool part is still read.
 -- An item new to the account's own catch fires ITEM_FIRST_CAUGHT(itemID, castID) once the cast is written (spec 023);
 -- the own items are read before the write, so the first catch is seen even before any view built them.
-local function Settle(cast, caught, castID)
+-- talent (spec 028): the catch's talent part from TalentItems, written into l[rank] of both tables (a caught cast
+-- that could have had a proc); its items count as the own catch's too (a trophy that came as an extra).
+local function Settle(cast, caught, castID, talent)
     local own = caught and P.OwnItems()
     local seconds = math.max(1, math.floor((cast.stop or GetTime()) - cast.start + 0.5))
     local cells, build = TargetCells(cast.key)
@@ -720,12 +766,24 @@ local function Settle(cast, caught, castID)
                 target.m = target.m + 1
             end
         end
+        if caught and talent then
+            local part = TalentPart(cell, talent.rank)
+            part.c = part.c + 1
+            for itemID, extra in pairs(talent.items) do
+                local entry = part.i[itemID] or { 0, 0 }
+                entry[1] = entry[1] + extra[1]
+                entry[2] = entry[2] + extra[2]
+                part.i[itemID] = entry
+            end
+        end
     end
     local first = {}
-    for itemID in pairs(caught or {}) do
-        if not own[itemID] then
-            own[itemID] = true
-            table.insert(first, itemID)
+    for _, list in ipairs({ caught or {}, talent and talent.items or {} }) do
+        for itemID in pairs(list) do
+            if not own[itemID] then
+                own[itemID] = true
+                table.insert(first, itemID)
+            end
         end
     end
     if #first > 0 then
@@ -751,4 +809,5 @@ P.BumpMap, P.BumpAll, P.MapRange, P.KeyMapRange, P.KeyMapID = BumpMap, BumpAll, 
 P.AddToOwnIndex, P.BuildKey, P.Seed, P.SeedField, P.OlderBuild = AddToOwnIndex, BuildKey, Seed, SeedField, OlderBuild
 P.OwnRecord, P.OwnChain, P.StartMarks, P.NewChain, P.Roll = OwnRecord, OwnChain, StartMarks, NewChain, Roll
 P.CatchItems, P.Settle, P.OwnProofReady = CatchItems, Settle, OwnProofReady
+P.TalentItems, P.TalentPart = TalentItems, TalentPart
 P.AddCounts, P.PartKey, P.PartMask = AddCounts, PartKey, PartMask

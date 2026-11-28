@@ -35,7 +35,7 @@ such as `Core/Core.lua` or `Locales/enUS.lua` are inside `OneKeyFishing/`, which
   `/dump`) is at most 255 characters, the chat line's limit (a longer one is cut and fails): count it with a tool
   before giving it, and split a longer one into several. Code built on an assumption only the game can
   confirm carries `-- VERIFY(<id>): <what>`, explained in the feature's `verification.md` (features 001 to 006,
-  008, 009, 013, 016, 018, 019, 020, 022, 024, 026, 027, 029 and 030 have one); a marker is removed only after the author confirms the behaviour in game, or when the
+  008, 009, 013, 016, 018, 019, 020, 022, 024, 026, 027, 028, 029 and 030 have one); a marker is removed only after the author confirms the behaviour in game, or when the
   author accepts the assumption without a check (its `verification.md` row then says "Accepted" and what happens
   if it is wrong).
 
@@ -102,7 +102,7 @@ folder only for a new area, with its document in `docs/architecture/` and its fo
 |---|---|---|
 | `Core/Localization.lua` (first) | `ns.L`, the translation registry, language resolution | [core.md](docs/architecture/core.md) |
 | `Locales/*.lua` | `enUS.lua` (the keys), then one complete translation per language, before `Core/Core.lua` | [core.md](docs/architecture/core.md) |
-| `GameData/*.lua` (`FishingSpells`, `FishingRanks`, `NpcNames`, `Bobber`, `Lures`, `CampBonuses`, `FishedQuestItems`, `FishedContainers`, `AuctionUnanswered`, `ItemKinds`, `FishingPoles`, `EquipSlots`, `Icons`, `Continents`, `ZoneLevels`, `ZoneFactions`) | the game data model `ns.GameData`, one file per entity, data only, before `Core/Core.lua` | [game-data.md](docs/architecture/game-data.md) |
+| `GameData/*.lua` (`FishingSpells`, `FishingRanks`, `NpcNames`, `Bobber`, `Lures`, `Luremaster`, `CampBonuses`, `FishedQuestItems`, `FishedContainers`, `AuctionUnanswered`, `ItemKinds`, `FishingPoles`, `EquipSlots`, `Icons`, `Continents`, `ZoneLevels`, `ZoneFactions`) | the game data model `ns.GameData`, one file per entity, data only, before `Core/Core.lua` | [game-data.md](docs/architecture/game-data.md) |
 | `Core/Core.lua` | events, the message bus `ns.On` / `ns.Fire`, each handler run through `ns.Safe` (the error log, also the actions the game blocked: `ns.RecordEntry`, `ns.NoteMenu`), chat output and popups, saved variables and migrations, the slash dispatcher | [core.md](docs/architecture/core.md) |
 | `Core/Data.lua` | shared helpers (the Fishing spell and bobber checks, bag iterator, names and the own name, text folding, base32, SHA-256, rolling counts) | [core.md](docs/architecture/core.md) |
 | `Core/MapPin.lua` | the game's map pin with its tracking (the minimap's arrow; the map stays closed), and chat map links: every pin of the addon (the next rank, the catalog) | [core.md](docs/architecture/core.md) |
@@ -113,6 +113,7 @@ folder only for a new area, with its document in `docs/architecture/` and its fo
 | `Catch/Prices.lua`, `Catch/Auction.lua` | item values, their auction price from the own scan or from Auctionator; auction scans | [catch-and-stats.md](docs/architecture/catch-and-stats.md) |
 | `Fishing/Skill.lua` | the Fishing rank, rank names, the next-rank advice and its notices | [fishing-mode.md](docs/architecture/fishing-mode.md) |
 | `Fishing/Camp.lua` | the camp bonuses (the fishing buffs of a Fishing Rack or a Fishing Hut): the aura state kept through a fight, the bonus mask of each cast, the notices before and at a bonus's end | [fishing-mode.md](docs/architecture/fishing-mode.md) |
+| `Fishing/Luremaster.lua` | the Luremaster talent (spec 028): its rank, the lure on the pole by enchant ID, each cast's state, the sort of a catch's slots into the base, the camp's and the talent's extras, the notice without a lure | [fishing-mode.md](docs/architecture/fishing-mode.md) |
 | `Catch/Stats.lua` | statistics | [catch-and-stats.md](docs/architecture/catch-and-stats.md) |
 | `Fishing/Sound.lua` | the fishing sounds (bell, hook, rare loot) of the "Sound effects" page, their volume (files under `Media/Sounds/`), silent in fights; the page's game audio settings are rows of `Fishing/Mode.lua` | [fishing-mode.md](docs/architecture/fishing-mode.md) |
 | `CatchDB/SeedData.lua`, `CatchDB/CatchDB.lua`, `CatchDB/Checks.lua`, `CatchDB/Index.lua`, `CatchDB/Views.lua`, `CatchDB/Events.lua` | the catch database (one module, `ns.CatchDB`): the seed; places, the own record and its chain; checks of others' records; the indexes; sums and queries; the game's events | [catch-db.md](docs/architecture/catch-db.md) |
@@ -160,6 +161,10 @@ Cross-module rules:
   cell's bonus parts `q` are inclusive (already in its `c`, `m`, `i`), disjoint (a cast is in one part) and keyed by
   the mask as a string (`q["1"]`, never `q[1]`); no total changes because of them. A view never fetches another view:
   an item's camp bonus tag and its numbers are summed in the pass over the view's own scope (spec 020).
+- A catch's loot is sorted by `ns.Luremaster.Sort(items, castID)` (spec 028; `Catch/Stats.lua` and
+  `CatchDB/Events.lua` ask for the cast they settle and get one answer), never sent in a message. A cell's talent part
+  `l` is exclusive (the talent's extras are only there, outside `c`, `i` and `q`), keyed by the rank as a string
+  (`l["1"]`, never `l[1]`), and read cell-wide by the views for any camp or water choice.
 - Import marks (`shared.imported`, spec 027) are set only by `Share.Import` and go with their record (the store's
   `Changed`); the views read other players' cells only through `CountedOthers()` (`CatchDB/Index.lua`: every record
   with sharing on, the imported ones with it off). The one walk over the stored records themselves,
@@ -178,7 +183,7 @@ Messages (`ns.Fire` -> `ns.On`; a new one must be listed here):
 
 - `MODE_CHANGED` (on/off), `ACTION_STATE` (the key's binding changed, or `"paused"`: a fight dropped it, `Action.IsPaused()`)
 - `FISHING_CAST_START` / `FISHING_CAST_STOP` (spellID)
-- `FISH_CAUGHT` (items: `{ link, itemID, quantity, quality }`, castID; quality from the loot slot, else the item, may be nil) / `FISH_MISSED` (castID; each settles that cast
+- `FISH_CAUGHT` (items: `{ link, itemID, quantity, quality, sourceQuantity }`, castID; quality from the loot slot, else the item, may be nil; sourceQuantity what the slot's loot source gives, nil when it gives none, spec 028) / `FISH_MISSED` (castID; each settles that cast
   and every earlier one)
 - `FISH_ESCAPED` (castID: the game's "fish got away" / "no fish hooked" line while the line is out or just after it,
   once per cast; the answer of a hook press without a catch, for the hook sound; the cast still settles by
@@ -188,7 +193,8 @@ Messages (`ns.Fire` -> `ns.On`; a new one must be listed here):
   `FISH_CAUGHT` of the cast, `Fishing/Sound.lua` after its own); spec 023)
 - `LURE_READY`, `SETTINGS_CHANGED` (the key that changed), `GEAR_LIST_CHANGED`
 - `CAMP_BONUS_WARNING` (text: a camp bonus ends in 5 minutes or has ended, `Fishing/Camp.lua`; the toast shows it even
-  with catch notifications off)
+  with catch notifications off), `LURE_WARNING` (text: the first cast of fishing mode with the Luremaster talent and
+  no lure on the pole or in the bags, `Fishing/Luremaster.lua`, spec 028; shown the same way)
 - `SKILL_WARNING` (text, loud: a next-rank notice of `Fishing/Skill.lua`, loud at the cap; the toast shows it even
   with catch notifications off), `MAP_PIN_SET` (placeName, or nil when the game refused the pin: `Core/MapPin.lua`
   answered a click; the toast shows it)

@@ -37,10 +37,35 @@ local NEW_ITEM_REPORTERS = 3 -- other contributions that must report an item nei
 -- so a record claiming a cast a second cannot set a place's pace (a real cast and bite take longer). A seed cell the
 -- harvest weighted has its t scaled with its c (tools/harvest.mjs scaleCell, from the seed after epoch 9; epoch 9
 -- scaled it by its casts' factor, a slightly slower pace), so its c, not its raw r, goes with it.
+-- l: the Luremaster part of the cells (spec 028, research P13), rank key -> { c, i }, summed raw before the filters:
+-- the talent and the camp roll apart, so one cell-wide rate serves every camp and water choice. talent: the switch's
+-- rank (nil: off).
 local MIN_CAST_SECONDS = 5
 local function NewSum()
     return { c = 0, m = 0, x = 0, i = {}, a = {}, ids = {}, seedK = 0, seedUnweighted = 0, parts = {}, px = 0,
-        py = 0, n = 0, ranges = {}, water = "all", bonus = "all", t = 0, tc = 0 }
+        py = 0, n = 0, ranges = {}, water = "all", bonus = "all", t = 0, tc = 0, l = {} }
+end
+
+-- Adds a raw cell's Luremaster part into a sum's l.
+local function AddTalent(sum, cell)
+    if type(cell.l) ~= "table" then
+        return
+    end
+    for key, part in pairs(cell.l) do
+        if type(part) == "table" then
+            local total = sum.l[key] or { c = 0, i = {} }
+            sum.l[key] = total
+            total.c = total.c + (tonumber(part.c) or 0)
+            for itemID, entry in pairs(type(part.i) == "table" and part.i or {}) do
+                if type(entry) == "table" then
+                    local into = total.i[itemID] or { 0, 0 }
+                    into[1] = into[1] + (tonumber(entry[1]) or 0)
+                    into[2] = into[2] + (tonumber(entry[2]) or 0)
+                    total.i[itemID] = into
+                end
+            end
+        end
+    end
 end
 
 local function AddRanges(sum, cell, range)
@@ -227,7 +252,7 @@ local function AddCell(sum, cell, source, range)
                     local sub = sum.subs[bonus.key]
                     if not sub then
                         sub = NewSum()
-                        sub.bonus = bonus.key
+                        sub.bonus, sub.talent = bonus.key, sum.talent
                         sum.subs[bonus.key] = sub
                     end
                     AddCell(sub, cell, source, range)
@@ -242,6 +267,7 @@ local function AddCell(sum, cell, source, range)
             end
         end
     end
+    AddTalent(sum, cell) -- the raw cell's, before the filters
     local seconds, counted = tonumber(cell.t) or 0, tonumber(cell.c) or 0 -- before the water and bonus filters
     -- the seed too: a weighted cell's time may be pushed down to a second a cast; a cell without time keeps none
     if seconds > 0 and (source.other or source.seed) then
@@ -296,12 +322,13 @@ local function Sources(filter, mapID)
     local source, bonus = filter.source, filter.bonus or "all"
     local water = bonus == "all" and filter.water or "all"
     if source == "mine" then
-        return { tables = { { cells = ns.db.shared.mine } }, water = water, bonus = bonus, mine = true }
+        return { tables = { { cells = ns.db.shared.mine } }, water = water, bonus = bonus, mine = true,
+            talent = filter.talent }
     end
     local reset = SeedField("resets")[mapID]
     local own = OwnRecord()
     local sources = { seed = { cells = Seed().cells, seed = true }, tables = {}, reset = reset,
-        others = CountedOthers(), water = water, bonus = bonus }
+        others = CountedOthers(), water = water, bonus = bonus, talent = filter.talent }
     local records = { own }
     for _, record in ipairs(Frozen()) do
         table.insert(records, record)
@@ -327,7 +354,7 @@ end
 -- One cell of a map over the given skill ranges.
 local function SumSpot(sources, mapID, ranges, cell)
     local sum = NewSum()
-    sum.water, sum.bonus = sources.water, sources.bonus
+    sum.water, sum.bonus, sum.talent = sources.water, sources.bonus, sources.talent
     StartTagSums(sum, sources.mine)
     for _, range in ipairs(ranges) do
         local key = CatchDB.PlaceKey(mapID, range, cell)
@@ -361,7 +388,7 @@ end
 
 local function SumMap(sources, mapID, ranges)
     local sum, own = NewSum(), OwnIndex()
-    sum.water, sum.bonus = sources.water, sources.bonus
+    sum.water, sum.bonus, sum.talent = sources.water, sources.bonus, sources.talent
     StartTagSums(sum, sources.mine)
     for _, range in ipairs(ranges) do
         local prefix = MapRange(mapID, range)
@@ -476,6 +503,16 @@ local function AddReports(ids, entry, reset)
             if type(counts) == "table" and (tonumber(counts[1]) or 0) > 0 then
                 ids[itemID] = ids[itemID] or {}
                 ids[itemID][entry.id] = true
+            end
+        end
+        -- An item caught only as a Luremaster extra is reported too (spec 028): the talent's view lists it, and the
+        -- auction scan prices it.
+        for _, part in pairs(type(cell.l) == "table" and cell.l or {}) do
+            for itemID, counts in pairs(type(part) == "table" and type(part.i) == "table" and part.i or {}) do
+                if type(counts) == "table" and (tonumber(counts[2]) or 0) > 0 then
+                    ids[itemID] = ids[itemID] or {}
+                    ids[itemID][entry.id] = true
+                end
             end
         end
     end
@@ -636,6 +673,51 @@ function BuildView(scope, sum, rules, missSum)
                 reporters = reporters[itemID] or 0, inSeed = seed[itemID] == true, ranges = sum.ranges[itemID] })
         end
     end
+    -- The Luremaster part (spec 028, research P13): each listed item's extras per catch of every rank with data, from
+    -- the scope's l summed raw; with the switch on a rank, its extras join the shown chance and pieces (the base kept
+    -- in baseChance / basePieces), and an item only in l joins the list.
+    local talents = {}
+    for key, part in pairs(sum.l) do
+        local rank = tonumber(key)
+        if rank and part.c > 0 then
+            talents[rank] = part
+        end
+    end
+    if next(talents) then
+        local byID = {}
+        for _, item in ipairs(items) do
+            byID[item.itemID] = item
+        end
+        local chosen = sum.talent and talents[sum.talent]
+        for itemID, extra in pairs(chosen and chosen.i or {}) do
+            local shown = rules.mine or seed[itemID] or own[itemID] or (reporters[itemID] or 0) >= NEW_ITEM_REPORTERS
+            if not byID[itemID] and shown and extra[1] > 0 then
+                byID[itemID] = { itemID = itemID, catches = extra[1], chance = 0, pieces = 0,
+                    reporters = reporters[itemID] or 0, inSeed = seed[itemID] == true, ranges = sum.ranges[itemID] }
+                table.insert(items, byID[itemID])
+            end
+        end
+        for rank, part in pairs(talents) do
+            for itemID, extra in pairs(part.i) do
+                local item = byID[itemID]
+                if item then
+                    item.talent = item.talent or {}
+                    item.talent[rank] = { chance = extra[1] / part.c, perCatch = extra[2] / part.c }
+                end
+            end
+        end
+        for _, item in ipairs(chosen and items or {}) do
+            local extra = item.talent and item.talent[sum.talent]
+            if extra then
+                item.baseChance, item.basePieces = item.chance, item.pieces
+                local chance = item.chance + extra.chance
+                if chance > 0 then
+                    item.pieces = (item.chance * item.pieces + extra.perCatch) / chance
+                end
+                item.chance = chance
+            end
+        end
+    end
     table.sort(items, function(a, b)
         if a.catches ~= b.catches then
             return a.catches > b.catches
@@ -708,11 +790,11 @@ local function MissRange(filter)
     return UP_TO[filter.range] and filter.range or MAX_RANGE
 end
 
--- "<range>|<source>|<water>|<bonus>": a filter as the view caches (and the catalog, Catalog.lua) key it; a missing
--- water or bonus reads as "all".
+-- "<range>|<source>|<water>|<bonus>|<talent>": a filter as the view caches (and the catalog, Catalog.lua) key it; a
+-- missing water or bonus reads as "all", a missing talent (the Luremaster switch off, spec 028) as "-".
 function CatchDB.FilterKey(filter)
     return tostring(filter.range) .. "|" .. filter.source .. "|" .. (filter.water or "all") .. "|"
-        .. (filter.bonus or "all")
+        .. (filter.bonus or "all") .. "|" .. (filter.talent and tostring(filter.talent) or "-")
 end
 
 -- The camp bonus keys in rank order, for the menus (spec 020).
@@ -926,6 +1008,55 @@ function CatchDB.HasBonusData(key)
         return P.bonusData > 0
     end
     return Camp.HasBit(P.bonusData, key)
+end
+
+-- True once a counted cell holds the Luremaster part of the rank with catches (spec 028, research P13): the
+-- "Luremaster" button offers the rank only then, as the "Camp bonus" button offers a bonus. P.talentData keeps the
+-- ranks found; dropped where P.bonusData is (ADDON_LOADED, SHARED_DATA_CHANGED, a new part of the own catch).
+function CatchDB.HasTalentData(rank)
+    if P.talentData == nil then
+        local found, count = {}, 0
+        EachHeldCells(function(cells)
+            for _, cell in pairs(type(cells) == "table" and cells or {}) do
+                for key, part in pairs(type(cell) == "table" and type(cell.l) == "table" and cell.l or {}) do
+                    local r = tonumber(key)
+                    if r and not found[r] and type(part) == "table" and (tonumber(part.c) or 0) > 0 then
+                        found[r], count = true, count + 1
+                    end
+                end
+            end
+            return count >= ns.GameData.Luremaster.maxRank
+        end, true)
+        P.talentData = found
+    end
+    return P.talentData[rank] == true
+end
+
+-- The own Luremaster part (spec 028), English, for the debug report: "talent part (own): rank 1 = 3 cells, 120
+-- catches, 30 extra pieces", or "none".
+function CatchDB.DescribeTalentData()
+    local ranks = {}
+    for _, cell in pairs(ns.db.shared.mine) do
+        for key, part in pairs(type(cell) == "table" and type(cell.l) == "table" and cell.l or {}) do
+            if type(part) == "table" then
+                local total = ranks[key] or { cells = 0, c = 0, pieces = 0 }
+                ranks[key] = total
+                total.cells, total.c = total.cells + 1, total.c + (tonumber(part.c) or 0)
+                for _, entry in pairs(type(part.i) == "table" and part.i or {}) do
+                    total.pieces = total.pieces + (type(entry) == "table" and tonumber(entry[2]) or 0)
+                end
+            end
+        end
+    end
+    local texts = {}
+    for _, key in ipairs({ "1", "2" }) do
+        local total = ranks[key]
+        if total then
+            table.insert(texts, ("rank %s = %d cells, %d catches, %d extra pieces"):format(key, total.cells,
+                math.floor(total.c), math.floor(total.pieces)))
+        end
+    end
+    return "talent part (own): " .. (#texts > 0 and table.concat(texts, ", ") or "none")
 end
 
 -- The seed's cell of a place key, or nil (the eviction order of Share.lua weighs records by it).

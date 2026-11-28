@@ -164,3 +164,24 @@ test("zone factions: Alliance or Horde by UiMap ID (spec 026)", function()
     eq(GameData.ZoneFactions[1411], "Horde", "Durotar")
     eq(GameData.ZoneFactions[1440], nil, "Ashenvale is contested")
 end)
+
+test("the lure enchants are the five temporary enchants of the lures (spec 028)", function()
+    local count = 0
+    for enchantID, value in pairs(GameData.LureEnchants) do
+        count = count + 1
+        assert(IsID(enchantID), "enchant ID " .. tostring(enchantID))
+        eq(value, true, "enchant " .. enchantID)
+    end
+    eq(count, 5, "enchants")
+    for _, enchantID in ipairs({ 263, 264, 265, 266, 8773 }) do
+        eq(GameData.LureEnchants[enchantID], true, "enchant " .. enchantID)
+    end
+end)
+
+test("the Luremaster talent's IDs (spec 028)", function()
+    local talent = GameData.Luremaster
+    eq(talent.tree, 1187, "the Legacy professions tree")
+    eq(talent.node, 110293, "the talent's node")
+    eq(talent.spell, 1225455, "the talent's spell")
+    eq(talent.maxRank, 2, "two ranks")
+end)

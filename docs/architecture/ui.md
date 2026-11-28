@@ -127,6 +127,18 @@ The "What can be caught here" page ([catch-db.md](catch-db.md)):
   (`settings.hiddenKinds`) and shared with the catalog; with items in the view and every kind hidden the message
   is "The kind filter hides every item."
 
+The Luremaster switch (spec 028): `CatchHere.CreateTalentButton` makes a small button with the talent's icon at the
+end of the first row of the three tabs (What can be caught here, the catalog, the best places; a text button did not
+fit the best places' rows), shown once `CatchDB.HasTalentData` holds a rank, grey while off; its tooltip names the
+state (`Catalog.TalentLabel`) and what it does; `CatchHere.OpenTalentMenu` (`ns.OpenRadioMenu`) offers Off and each
+rank with data, the own rank as "Rank N (yours)"; the choice is in memory, per tab. A row of an item that came as a
+talent slot shows the talent's icon left of the camp tag's place (`ns.ShowTalentTag`, the name gives up its width),
+and the row's tooltip the line of `Catalog.TalentLine` (`ns.ShowItemTooltip`'s fifth argument; the game's item hook
+then adds none of its own, `ns.TooltipHasTalent`). The statistics window has three rows, "Luremaster procs" and
+"Luremaster extra fish" after the camp rows and "Luremaster value" after "Gold per hour", shown once the total has
+a proc (`talentOnly`, their place kept); Top catches lists 5 items since then (8 before). The toast shows
+`LURE_WARNING` like `CAMP_BONUS_WARNING`; the Features page has the `luremasterWarning` checkbox after the camp one.
+
 ## CatalogTab
 
 The "Catch catalog" page (`specs/005-catch-catalog`, contracts/ui.md), drawn from the reads of

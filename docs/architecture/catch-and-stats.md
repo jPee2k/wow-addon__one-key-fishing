@@ -9,6 +9,8 @@ How casts become catch messages, how they are counted, and how items are valued.
   (`ns.ItemIDFromLink`, also for an item the client does not know yet), so Stats and CatchDB do not look it up again.
   `quality` is the loot slot's (`GetLootSlotInfo`, 5th value), else `C_Item.GetItemQualityByID`, else nil; the
   fishing sounds read it for the rare sound (spec 013).
+- Spec 028: each item also carries `sourceQuantity`, the sum of the quantities `GetLootSourceInfo(slot)` gives (GUID,
+  quantity pairs), nil when it gives none: a Luremaster merge shows as a slot quantity above it.
 - Whether the loot came from a fishing pool is not known: in Forever a pool catch has the bobber (35591) as its
   loot source, like open water (V3, spec 011).
 - A cast without loot is settled as a miss 1 s after it ends, also when the next cast already started.
@@ -32,7 +34,12 @@ How casts become catch messages, how they are counted, and how items are valued.
   decision 33); a bucket saved before them reads them as 0 (`Add` counts a missing field
   from 0; no migration). `FISH_CAUGHT` and `FISH_MISSED` take their cast ID and ask `ns.Camp.CastMask(castID)`
   ([fishing-mode.md](fishing-mode.md) `Fishing/Camp.lua`): a mask above 0 adds a bonus cast, and a catch for which
-  `Camp.IsBonusCatch(mask, items)` holds adds a bonus catch. The window's rows are in [ui.md](ui.md).
+  `Camp.IsBonusCatch(mask, items, sorted)` holds adds a bonus catch (with the sorted catch of `Luremaster.Sort`
+  since spec 028). The window's rows are in [ui.md](ui.md).
+- The Luremaster talent (spec 028): each bucket also has `talentProcs` (catches with a talent slot or a merge,
+  whatever the cast's state: the loot shows them) and `talentItems` (item ID -> extra pieces), missing in an older
+  bucket; `items` keeps every piece. `Stats.GetTalentValue(bucket)` values `talentItems` as `GetValue` values the
+  items.
 
 ## Catch/Prices.lua
 

@@ -102,6 +102,15 @@ local function BuildReport()
         end
     end)
 
+    -- The Luremaster talent (specs/028-luremaster, Fishing/Luremaster.lua): the rank, the lure, the last sorted
+    -- catches; and the own talent part of the catch database.
+    Section(lines, "Luremaster", function()
+        for _, line in ipairs(ns.Luremaster.Describe()) do
+            add("%s", line)
+        end
+        add("%s", ns.CatchDB.DescribeTalentData())
+    end)
+
     Section(lines, "Gear", function()
         local mainHand = GetInventoryItemID("player", ns.GameData.EquipSlots.mainHand)
         add("main hand: %s, fishing pole: %s, fishing bonus: %s", ItemText(mainHand),

@@ -47,6 +47,7 @@ local water = "all" -- "all" | "open" | "pool": the Water filter, offered once p
 -- "all" | "none" | "bonusOnly" | a bonus key: the Camp bonus filter, offered once bonus data exists (spec 020); it
 -- takes the Water button's place, and the water then reads as "all"
 local bonus = "all"
+local talent -- nil (off), 1 or 2: the Luremaster switch (spec 028), in memory only, offered once talent data exists
 local shown -- what the page shows now: { version, mapID, ownRange, cell, range, itemIDs, unknownIDs }
 local shownView -- the view the list's rows are drawn from
 local dirty = false
@@ -194,6 +195,72 @@ function CatchHere.SetBonus(value)
     CatchHere.Refresh()
 end
 
+---------------------------------------------------------------------------
+-- The Luremaster switch (spec 028, research P13): a small button with the talent's icon (grey while off) at the end
+-- of the first row of the three tabs, its menu Off and each rank with data, the own rank marked. Shared by the tabs.
+---------------------------------------------------------------------------
+function CatchHere.OpenTalentMenu(owner, current, choose)
+    local own = ns.Luremaster.Rank()
+    local choices = { { value = 0, text = L["Off"] } }
+    for rank = 1, ns.GameData.Luremaster.maxRank do
+        if ns.CatchDB.HasTalentData(rank) then
+            local text = rank == own and (L["Rank %d (yours)"]):format(rank) or (L["Rank %d"]):format(rank)
+            table.insert(choices, { value = rank, text = text })
+        end
+    end
+    ns.OpenRadioMenu(owner, choices, function(value) return (current() or 0) == value end, function(value)
+        choose(value ~= 0 and value or nil)
+    end)
+end
+
+function CatchHere.ShowTalentButtonTooltip(button)
+    GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
+    GameTooltip:AddLine(ns.Catalog.TalentLabel(button.current()))
+    GameTooltip:AddLine(
+        L["Adds the extra fish of the Luremaster talent at the chosen rank to the chances, pieces and gold per hour."],
+        1, 1, 1, true)
+    GameTooltip:Show()
+end
+
+-- The button of a tab: current() is the switch's rank (nil off), choose(rank or nil) sets it.
+function CatchHere.CreateTalentButton(parent, current, choose)
+    local button = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+    button:SetSize(28, 22)
+    button.icon = button:CreateTexture(nil, "OVERLAY")
+    button.icon:SetSize(16, 16)
+    button.icon:SetPoint("CENTER")
+    button.current = current
+    button:SetScript("OnClick", function(self)
+        CatchHere.OpenTalentMenu(self, current, choose)
+    end)
+    button:SetScript("OnEnter", CatchHere.ShowTalentButtonTooltip)
+    button:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    button:Hide()
+    return button
+end
+
+-- Shows the button once any rank has data, grey while off; returns the rank the tab's filter keeps (nil when the
+-- chosen rank has no data any more).
+function CatchHere.UpdateTalentButton(button, rank)
+    if rank and not ns.CatchDB.HasTalentData(rank) then
+        rank = nil
+    end
+    local any = false
+    for r = 1, ns.GameData.Luremaster.maxRank do
+        any = any or ns.CatchDB.HasTalentData(r)
+    end
+    button.icon:SetTexture(ns.Catalog.TalentIcon())
+    button.icon:SetDesaturated(rank == nil)
+    button:SetShown(any)
+    return rank
+end
+
+function CatchHere.SetTalent(value)
+    talent = value
+    dirty = true
+    CatchHere.Refresh()
+end
+
 -- The skill filter: the one picked by hand, else the own range's value (300+ is "all"; spec 021).
 local function EffectiveRange(ownRange)
     return pickedRange or ns.CatchDB.SkillFilter(ownRange)
@@ -261,7 +328,7 @@ local function ShowRowTooltip(self)
         ns.AddBonusLines(GameTooltip, self.bonus)
         GameTooltip:Show()
     elseif self.itemID then
-        ns.ShowItemTooltip(self, self.itemID, true, self.bonus)
+        ns.ShowItemTooltip(self, self.itemID, true, self.bonus, self.talentLine)
     end
 end
 
@@ -279,6 +346,8 @@ local function BuildRow(row)
         row[column.key] = text
     end
     row.tag = ns.CreateTagIcon(row, COLUMNS[1].x + COLUMNS[1].width) -- the camp bonus tag (spec 020)
+    -- the Luremaster tag (spec 028), left of the camp tag's place
+    row.talentTag = ns.CreateTagIcon(row, COLUMNS[1].x + COLUMNS[1].width - ns.TAG_SIZE)
     -- A header row (a kind's name over its items) shows only this text.
     row.header = CreateText(row, "GameFontNormal")
     row.header:SetPoint("LEFT", 0, 0)
@@ -302,6 +371,7 @@ local function ShowColumns(row, visible)
     end
     row.header:SetShown(not visible)
     row.tag:Hide()
+    row.talentTag:Hide()
 end
 
 local loadAsked = {} -- item IDs asked from the game this session
@@ -332,6 +402,7 @@ local function FillRow(row, item, view)
     -- (they are in the tooltip); a plain tag keeps the view's chance.
     row.bonus = item.bonus
     ns.ShowTag(row.tag, row.name, COLUMNS[1].width, item.bonus)
+    row.talentLine = ns.ShowTalentTag(row.talentTag, row.name, item, talent)
     local chance, littleData = ns.Catalog.ItemNumbers(item, view)
     row.chance:SetText(ns.Catalog.ChanceText(chance, littleData))
     row.pieces:SetText(ns.FormatCount(item.pieces))
@@ -386,6 +457,8 @@ function CatchHere.Create(parent)
         CatchHere.OpenSourceMenu(self, function() return source end, CatchHere.SetSource)
     end)
     page.sourceButton:SetPoint("LEFT", page.skillButton, "RIGHT", BUTTON_GAP, 0)
+    page.talentButton = CatchHere.CreateTalentButton(page, function() return talent end, CatchHere.SetTalent)
+    page.talentButton:SetPoint("LEFT", page.sourceButton, "RIGHT", BUTTON_GAP, 0)
     -- Row B: Water or Camp bonus (one slot), then Kinds (placed by UpdateFilterSlot).
     page.waterButton = CatchHere.CreateWaterButton(page, LABEL_X - 4, ROW_B_TOP, function() return water end,
         CatchHere.SetWater)
@@ -422,8 +495,9 @@ function CatchHere.Refresh(mapID, ownRange, cell)
     page.status:SetText(ns.Share.StatusLine())
     local queryWater
     queryWater, bonus = CatchHere.UpdateFilterSlot(page.waterButton, page.bonusButton, water, bonus, page.kindButton)
+    talent = CatchHere.UpdateTalentButton(page.talentButton, talent)
     local filter = { range = EffectiveRange(ownRange), source = source, water = queryWater,
-        bonus = CatchHere.QueryBonus(bonus) }
+        bonus = CatchHere.QueryBonus(bonus), talent = talent }
     local previous = shown
     shown = { version = ns.CatchDB.GetVersion(), mapID = mapID, ownRange = ownRange, cell = cell,
         range = filter.range, itemIDs = {}, unknownIDs = {},

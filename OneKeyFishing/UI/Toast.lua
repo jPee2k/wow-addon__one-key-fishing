@@ -128,6 +128,12 @@ ns.On("CAMP_BONUS_WARNING", function(text)
     ns.Toast(text, 1, 0.82, 0, true)
 end)
 
+-- Luremaster without a lure at hand (Fishing/Luremaster.lua, spec 028): like a camp bonus notice, also with catch
+-- notifications off.
+ns.On("LURE_WARNING", function(text)
+    ns.Toast(text, 1, 0.82, 0, true)
+end)
+
 -- Core/MapPin.lua set the game's map pin at placeName, or the game refused it (nil): the answer to a click.
 ns.On("MAP_PIN_SET", function(placeName)
     if placeName then

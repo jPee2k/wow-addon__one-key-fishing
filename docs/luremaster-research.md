@@ -1,6 +1,7 @@
 # Luremaster: research
 
-Pre-spec research for spec 028 (2026-11-26). Luremaster is a Legacy talent: "While fishing with a Lure active, you
+Pre-spec research for spec 028 (2026-11-26); built in [specs/028-luremaster](../specs/028-luremaster/spec.md)
+(2026-11-28). Luremaster is a Legacy talent: "While fishing with a Lure active, you
 have a 25% chance to catch an extra fish" (rank 1), 50 % at rank 2. The extra fish raises what a player brings home
 with a lure on, so the catch data of players with and without the talent no longer compare: the pieces per catch,
 the gold per hour, and the camp bonus count of spec 020 (section 2). The feature keeps the shared numbers clean and

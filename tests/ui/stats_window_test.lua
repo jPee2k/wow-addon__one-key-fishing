@@ -213,7 +213,7 @@ test("the camp bonus rows: hidden without a bonus cast, shown in three columns w
     fire("UNIT_AURA", "player")
 end)
 
-test("the camp bonus rows end the Results block; the window is 736 high, Top catches two lines lower", function()
+test("the camp bonus rows end the Results block; the window is 736 high, Top catches five lines lower", function()
     eq(window:GetHeight(), 736, "the height")
     local function y(frame)
         return anchor(frame, "TOPLEFT")[3]
@@ -221,5 +221,25 @@ test("the camp bonus rows end the Results block; the window is 736 high, Top cat
     local parts = window.rowParts
     eq(y(parts.bonusCasts.label), y(parts.catchesPerHour.label) - 18, "after Catches per hour")
     eq(y(parts.bonusCatches.label), y(parts.bonusCasts.label) - 18, "then Bonus catches")
-    eq(y(window.itemsHeader), -360 - 36, "Top catches two lines lower than in 1.4.0 (-360)")
+    -- Spec 028: the Luremaster rows (two in Results, one in Money) push it three lines more; Top catches lists 5.
+    eq(y(parts.talentProcs.label), y(parts.bonusCatches.label) - 18, "then the Luremaster procs")
+    eq(y(parts.talentPieces.label), y(parts.talentProcs.label) - 18, "and its extra fish")
+    eq(y(parts.talentValue.label), y(parts.goldPerHour.label) - 18, "the value after Gold per hour")
+    eq(y(window.itemsHeader), -360 - 36 - 54, "Top catches five lines lower than in 1.4.0 (-360)")
+end)
+
+test("the Luremaster rows show once the total has a proc", function()
+    local parts = window.rowParts
+    assert(not parts.talentProcs.label:IsShown(), "hidden without a proc")
+    ns.IsFishingPoleEquipped = function() return true end
+    traits = { configs = { [1187] = 4711 }, nodes = { [110293] = { activeRank = 1 } } }
+    fire("TRAIT_CONFIG_LIST_UPDATED")
+    temp_enchant = { enchantID = 265 }
+    fish_cast({ { 13758, 1 }, { 8365, 1 } }, nil, nil, { 1, 1 })
+    temp_enchant = nil
+    window.scripts.OnUpdate(window, 2)
+    assert(parts.talentProcs.label:IsShown(), "shown")
+    eq(parts.talentProcs.label.text, ns.L["Luremaster procs"], "the label")
+    eq(window.cells.talentProcs[3].text, "1", "one proc in total")
+    eq(window.cells.talentPieces[3].text, "1", "one extra fish")
 end)

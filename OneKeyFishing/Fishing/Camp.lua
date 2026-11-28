@@ -204,6 +204,12 @@ local function IsQuestItem(itemID)
     return classID == QUEST_ITEMS.classID
 end
 
+-- Whether the item is a fished quest item (the list or the quest class): the sort of a catch (spec 028) leaves it
+-- out, as the bonus catch does.
+function Camp.IsFishedQuestItem(itemID)
+    return itemID ~= nil and IsQuestItem(itemID)
+end
+
 -- The mask the cast counts for: its start mask when that is a number equal to Mask() now, else 0 (a buff that began
 -- or ended in the cast, or a state not known, counts for no bonus: decision 17). Drops the masks of earlier casts and
 -- keeps this one: two modules ask for the same cast, and a miss settles a second after its cast stopped, when the next
@@ -226,13 +232,31 @@ function Camp.CastMask(castID)
     return mask
 end
 
+-- Whether the cast's camp state is known: its start mask a number equal to Mask() now (what CastMask reads as 0
+-- otherwise: a buff that began or ended in the cast, or a state not known). The sort of a catch's loot (spec 028,
+-- Fishing/Luremaster.lua) treats an unknown state as a camp bonus. Drops nothing.
+function Camp.CastKnown(castID)
+    local start = castMasks[castID]
+    return type(start) == "number" and start == Camp.Mask()
+end
+
 -- Whether a catch under the mask is a bonus catch (the statistics' bonus catches, FR-034, decision 33): it holds a
 -- known bonus item of one of the mask's bonuses, or, without the quest items fished beside an ordinary catch, two
 -- loot slots or more (both bonuses give their extra item as a second slot; without a buff a catch has one).
--- items: the list of FISH_CAUGHT, one { itemID, ... } entry per loot slot.
-function Camp.IsBonusCatch(mask, items)
+-- items: the list of FISH_CAUGHT, one { itemID, ... } entry per loot slot. sorted (spec 028, research P11): the
+-- sorted catch of Luremaster.Sort; with it a later slot counts only when the sort gave it to the camp, so the
+-- Luremaster talent's second fish or merge is no bonus catch.
+function Camp.IsBonusCatch(mask, items, sorted)
     if type(mask) ~= "number" or mask <= 0 then
         return false
+    end
+    if sorted then
+        for _, item in ipairs(items or {}) do
+            if item.itemID and KnownUnder(mask, item.itemID) then
+                return true
+            end
+        end
+        return next(sorted.camp) ~= nil
     end
     local slots = 0
     for _, item in ipairs(items or {}) do

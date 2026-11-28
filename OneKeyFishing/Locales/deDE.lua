@@ -575,4 +575,32 @@ ns.AddTranslation("deDE", "Deutsch", function(L)
         "Der Text ist beschädigt: kopiere den ganzen Text noch einmal."
     L["Imported: %d new, %d already known, %d your own, %d refused."] =
         "Importiert: %d neu, %d schon bekannt, %d eigene, %d abgelehnt."
+
+    -- The Luremaster switch and its tooltip line (spec 028): Catalog.lua
+    L["Luremaster: Off"] = "Meister der Köder: Aus"
+    L["Luremaster: Rank 1"] = "Meister der Köder: Rang 1"
+    L["Luremaster: Rank 2"] = "Meister der Köder: Rang 2"
+    L["Without Luremaster: %s, with rank %d: %s"] = "Ohne Meister der Köder: %s, mit Rang %d: %s"
+
+    -- The Luremaster button's menu and tooltip (spec 028): CatchHere.lua
+    L["Rank %d"] = "Rang %d"
+    L["Rank %d (yours)"] = "Rang %d (deiner)"
+    L["Adds the extra fish of the Luremaster talent at the chosen rank to the chances, pieces and gold per hour."] =
+        "Rechnet die zusätzlichen Fische des Talents Meister der Köder im gewählten Rang zu den Chancen, Stücken " ..
+        "und dem Gold pro Stunde hinzu."
+
+    -- The Luremaster rows of the statistics (spec 028): StatsFrame.lua
+    L["Luremaster procs"] = "Meister der Köder: Auslösungen"
+    L["Luremaster extra fish"] = "Meister der Köder: zusätzliche Fische"
+    L["Luremaster value"] = "Meister der Köder: Wert"
+    L["Catches with an extra fish of the Luremaster talent."] =
+        "Fänge mit einem zusätzlichen Fisch des Talents Meister der Köder."
+    L["Extra pieces the Luremaster talent brought."] = "Zusätzliche Stücke durch das Talent Meister der Köder."
+    L["Value of the extra pieces of the Luremaster talent."] =
+        "Wert der zusätzlichen Stücke des Talents Meister der Köder."
+
+    -- The Luremaster notice and its setting (spec 028): Fishing/Luremaster.lua, Settings.lua
+    L["Luremaster works only with a lure on the pole, and there is none in your bags."] =
+        "Meister der Köder wirkt nur mit einem Köder an der Angel, und in deinen Taschen ist keiner."
+    L["Warn when Luremaster has no lure"] = "Warnen, wenn Meister der Köder keinen Köder hat"
 end)

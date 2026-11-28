@@ -92,3 +92,29 @@ test("a session reset zeroes them", function()
     eq(Stats.GetSession().bonusCasts, 0, "casts")
     eq(Stats.GetSession().bonusCatches, 0, "catches")
 end)
+
+-- Spec 028 (FR-009): under the Hut with a lure and Luremaster, a second fish of the water is the talent's.
+test("under the Hut with a lure, only the camp's slots make bonus catches", function()
+    local HUT = 1280342
+    rack(false)
+    auras[HUT] = { expirationTime = GetTime() + 3000, duration = 3600 }
+    fire("UNIT_AURA", "player")
+    ns.IsFishingPoleEquipped = function() return true end
+    traits = { configs = { [1187] = 4711 }, nodes = { [110293] = { activeRank = 1 } } }
+    fire("TRAIT_CONFIG_LIST_UPDATED")
+    temp_enchant = { enchantID = 265 }
+    local before = Stats.GetTotal().bonusCatches or 0
+    fish_cast({ { 13758, 1 }, { 8365, 1 } }, nil, nil, { 1, 1 })
+    eq((Stats.GetTotal().bonusCatches or 0) - before, 0, "a second fish of the water is no bonus catch")
+    fish_cast({ { 13758, 2 } }, nil, nil, { 1 })
+    eq((Stats.GetTotal().bonusCatches or 0) - before, 0, "a merge is none")
+    fish_cast({ { 13758, 1 }, { BLOATED, 1 } }, nil, nil, { 1, 1 })
+    eq((Stats.GetTotal().bonusCatches or 0) - before, 1, "a Bloated fish is one")
+    fish_cast({ { 6149, 1 }, { 13758, 1 }, { 6647, 1 } }, nil, nil, { 1, 1, 1 })
+    eq((Stats.GetTotal().bonusCatches or 0) - before, 2, "three slots: one")
+    temp_enchant = nil
+    fish_cast({ { 13758, 1 }, { 8365, 1 } }, nil, nil, { 1, 1 })
+    eq((Stats.GetTotal().bonusCatches or 0) - before, 3, "without a lure a second slot is the camp's")
+    auras[HUT] = nil
+    fire("UNIT_AURA", "player")
+end)

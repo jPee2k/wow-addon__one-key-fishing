@@ -557,4 +557,29 @@ ns.AddTranslation("ukUA", "Українська", function(L)
     L["The text is damaged: copy the whole string again."] = "Текст пошкоджено: скопіюйте весь рядок ще раз."
     L["Imported: %d new, %d already known, %d your own, %d refused."] =
         "Імпортовано: нових %d, уже відомих %d, ваших %d, відхилено %d."
+
+    -- The Luremaster switch and its tooltip line (spec 028): Catalog.lua
+    L["Luremaster: Off"] = "Майстер приманок: Ні"
+    L["Luremaster: Rank 1"] = "Майстер приманок: ранг 1"
+    L["Luremaster: Rank 2"] = "Майстер приманок: ранг 2"
+    L["Without Luremaster: %s, with rank %d: %s"] = "Без Майстра приманок: %s, з рангом %d: %s"
+
+    -- The Luremaster button's menu and tooltip (spec 028): CatchHere.lua
+    L["Rank %d"] = "Ранг %d"
+    L["Rank %d (yours)"] = "Ранг %d (ваш)"
+    L["Adds the extra fish of the Luremaster talent at the chosen rank to the chances, pieces and gold per hour."] =
+        "Додає зайву рибу таланту Майстер приманок на вибраному ранзі до шансів, штук і золота за годину."
+
+    -- The Luremaster rows of the statistics (spec 028): StatsFrame.lua
+    L["Luremaster procs"] = "Майстер приманок: спрацювання"
+    L["Luremaster extra fish"] = "Майстер приманок: зайва риба"
+    L["Luremaster value"] = "Майстер приманок: вартість"
+    L["Catches with an extra fish of the Luremaster talent."] = "Улови із зайвою рибою таланту Майстер приманок."
+    L["Extra pieces the Luremaster talent brought."] = "Зайві штуки, які приніс талант Майстер приманок."
+    L["Value of the extra pieces of the Luremaster talent."] = "Вартість зайвих штук таланту Майстер приманок."
+
+    -- The Luremaster notice and its setting (spec 028): Fishing/Luremaster.lua, Settings.lua
+    L["Luremaster works only with a lure on the pole, and there is none in your bags."] =
+        "Майстер приманок діє лише з приманкою на вудці, а у ваших сумках її немає."
+    L["Warn when Luremaster has no lure"] = "Попереджати, коли для Майстра приманок немає приманки"
 end)

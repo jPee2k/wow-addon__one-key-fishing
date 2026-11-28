@@ -141,3 +141,30 @@ test("DescribeBonusParts: the own counts of each part of a place, by mask", func
     eq(ns.CatchDB.DescribeBonusParts("1415:3:11"), "bonus parts here: none", "a place without")
     eq(ns.CatchDB.DescribeBonusParts(nil), "bonus parts here: none", "no place")
 end)
+
+-- Spec 028 (FR-021, research P15): the Luremaster section: the rank and its source, the deprecation CVar, the pole's
+-- enchant, the last sorted catches with each slot's side, the setting, and the own talent part.
+test("the Luremaster section", function()
+    local text = made()
+    assert(text:find("-- Luremaster --", 1, true), "the section:\n" .. text)
+    assert(text:find("rank: unknown (source none)", 1, true), "no rank:\n" .. text)
+    assert(text:find("setting luremasterWarning: true", 1, true), "the setting:\n" .. text)
+    assert(text:find("talent part (own): none", 1, true), "the own part:\n" .. text)
+    local equipped = ns.IsFishingPoleEquipped
+    ns.IsFishingPoleEquipped = function() return true end
+    traits = { configs = { [1187] = 4711 }, nodes = { [110293] = { activeRank = 1 } } }
+    fire("TRAIT_CONFIG_LIST_UPDATED")
+    temp_enchant = { enchantID = 265 }
+    fish_cast({ { 13758, 2 }, { 8365, 1 } }, nil, nil, { 1, 1 })
+    text = made()
+    assert(text:find("rank: 1 (source traits)", 1, true), "rank 1:\n" .. text)
+    assert(text:find("pole enchant: 265, a lure", 1, true), "the lure:\n" .. text)
+    assert(text:find("13758 x2 (source 1): base 1, talent 1", 1, true), "a merge:\n" .. text)
+    assert(text:find("8365 x1 (source 1): talent", 1, true), "a talent slot:\n" .. text)
+    local cell = catch_cell(5, 0, { [13758] = { 5, 5 } })
+    cell.l = { ["1"] = { c = 4, i = { [8365] = { 1, 1 }, [13758] = { 0, 1 } } } }
+    ns.db.shared.mine["1415:4:47"] = cell
+    eq(ns.CatchDB.DescribeTalentData(), "talent part (own): rank 1 = 1 cells, 4 catches, 2 extra pieces", "the part")
+    ns.db.shared.mine["1415:4:47"] = nil
+    temp_enchant, ns.IsFishingPoleEquipped = nil, equipped
+end)

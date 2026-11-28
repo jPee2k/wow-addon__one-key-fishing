@@ -322,7 +322,7 @@ local function Ranking(filter)
         -- A copy: the tab changes its own filter table in place, and a build in frame steps must keep querying the
         -- filter it was made for.
         local own = { range = viewFilter.range, source = viewFilter.source, water = viewFilter.water or "all",
-            bonus = viewFilter.bonus or "all" }
+            bonus = viewFilter.bonus or "all", talent = viewFilter.talent }
         ranking = { key = key, filter = own, bonus = filter.bonus, maps = {}, state = "empty" }
         rankings[key] = ranking
     end

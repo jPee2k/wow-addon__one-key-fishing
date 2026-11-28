@@ -516,4 +516,28 @@ ns.AddTranslation("zhTW", "繁體中文", function(L)
     L["This string comes from a newer version of the addon: update OneKeyFishing."] = "此文字來自較新版本的插件：請更新 OneKeyFishing。"
     L["The text is damaged: copy the whole string again."] = "文字已損壞：請重新複製整段文字。"
     L["Imported: %d new, %d already known, %d your own, %d refused."] = "已匯入：新 %d 筆，已有 %d 筆，自己的 %d 筆，拒絕 %d 筆。"
+
+    -- The Luremaster switch and its tooltip line (spec 028): Catalog.lua
+    L["Luremaster: Off"] = "誘餌大師：關"
+    L["Luremaster: Rank 1"] = "誘餌大師：等級1"
+    L["Luremaster: Rank 2"] = "誘餌大師：等級2"
+    L["Without Luremaster: %s, with rank %d: %s"] = "無誘餌大師：%s，等級%d：%s"
+
+    -- The Luremaster button's menu and tooltip (spec 028): CatchHere.lua
+    L["Rank %d"] = "等級%d"
+    L["Rank %d (yours)"] = "等級%d（你的）"
+    L["Adds the extra fish of the Luremaster talent at the chosen rank to the chances, pieces and gold per hour."] =
+        "把所選等級的誘餌大師天賦帶來的額外魚計入機率、數量和每小時金幣。"
+
+    -- The Luremaster rows of the statistics (spec 028): StatsFrame.lua
+    L["Luremaster procs"] = "誘餌大師觸發"
+    L["Luremaster extra fish"] = "誘餌大師額外的魚"
+    L["Luremaster value"] = "誘餌大師價值"
+    L["Catches with an extra fish of the Luremaster talent."] = "誘餌大師天賦多給一條魚的漁獲。"
+    L["Extra pieces the Luremaster talent brought."] = "誘餌大師天賦多帶來的數量。"
+    L["Value of the extra pieces of the Luremaster talent."] = "誘餌大師天賦額外數量的價值。"
+
+    -- The Luremaster notice and its setting (spec 028): Fishing/Luremaster.lua, Settings.lua
+    L["Luremaster works only with a lure on the pole, and there is none in your bags."] = "誘餌大師只在魚竿上有魚餌時生效，而你的背包裡沒有魚餌。"
+    L["Warn when Luremaster has no lure"] = "誘餌大師沒有魚餌時提醒"
 end)

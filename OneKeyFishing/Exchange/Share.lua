@@ -173,6 +173,14 @@ local function CleanCell(cell)
             out.q[key] = CleanPart(part, true)
         end
     end
+    if cell.l then
+        -- The Luremaster part (spec 028), keyed by the rank's text: fresh tables of c and i only. A client before 028
+        -- drops l here and relays the totals, which hold the clean base (l is outside them).
+        out.l = {}
+        for key, part in pairs(cell.l) do
+            out.l[key] = { c = part.c, i = CleanItems(part.i) }
+        end
+    end
     return out
 end
 

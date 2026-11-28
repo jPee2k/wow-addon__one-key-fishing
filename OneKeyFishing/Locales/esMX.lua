@@ -570,4 +570,31 @@ ns.AddTranslation("esMX", "Español (AL)", function(L)
     L["The text is damaged: copy the whole string again."] = "El texto está dañado: vuelve a copiar el texto completo."
     L["Imported: %d new, %d already known, %d your own, %d refused."] =
         "Importado: %d nuevos, %d ya conocidos, %d propios, %d rechazados."
+
+    -- The Luremaster switch and its tooltip line (spec 028): Catalog.lua
+    L["Luremaster: Off"] = "Maestro del cebo: No"
+    L["Luremaster: Rank 1"] = "Maestro del cebo: rango 1"
+    L["Luremaster: Rank 2"] = "Maestro del cebo: rango 2"
+    L["Without Luremaster: %s, with rank %d: %s"] = "Sin Maestro del cebo: %s, con rango %d: %s"
+
+    -- The Luremaster button's menu and tooltip (spec 028): CatchHere.lua
+    L["Rank %d"] = "Rango %d"
+    L["Rank %d (yours)"] = "Rango %d (el tuyo)"
+    L["Adds the extra fish of the Luremaster talent at the chosen rank to the chances, pieces and gold per hour."] =
+        "Suma los peces extra del talento Maestro del cebo, en el rango elegido, a las probabilidades, las piezas y " ..
+        "el oro por hora."
+
+    -- The Luremaster rows of the statistics (spec 028): StatsFrame.lua
+    L["Luremaster procs"] = "Maestro del cebo: activaciones"
+    L["Luremaster extra fish"] = "Maestro del cebo: peces extra"
+    L["Luremaster value"] = "Maestro del cebo: valor"
+    L["Catches with an extra fish of the Luremaster talent."] =
+        "Capturas con un pez extra del talento Maestro del cebo."
+    L["Extra pieces the Luremaster talent brought."] = "Piezas extra que trajo el talento Maestro del cebo."
+    L["Value of the extra pieces of the Luremaster talent."] = "Valor de las piezas extra del talento Maestro del cebo."
+
+    -- The Luremaster notice and its setting (spec 028): Fishing/Luremaster.lua, Settings.lua
+    L["Luremaster works only with a lure on the pole, and there is none in your bags."] =
+        "Maestro del cebo solo funciona con un cebo en la caña, y no tienes ninguno en las bolsas."
+    L["Warn when Luremaster has no lure"] = "Avisar cuando Maestro del cebo no tenga cebo"
 end)

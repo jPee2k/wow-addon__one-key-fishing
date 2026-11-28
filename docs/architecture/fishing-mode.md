@@ -231,3 +231,39 @@ and it creates no frame (FR-008).
   are restricted, the last mask `CastMask` answered, the setting.
 - Its assumptions: V62, V63 and V68 accepted without a check or on a small one; V64, V65 and V69 confirmed
   ([verification.md](../../specs/020-camp-buffs/verification.md)).
+- Spec 028: `Camp.CastKnown(castID)` (whether the start mask was known and equal at the settle, what `CastMask` reads
+  as 0 otherwise), `Camp.IsFishedQuestItem(itemID)`, and `Camp.IsBonusCatch(mask, items, sorted)`: with the sorted
+  catch of `Luremaster.Sort`, a later slot makes a bonus catch only when the sort gave it to the camp, so the
+  Luremaster talent's second fish or merge is no camp bonus catch; without `sorted` the rule above.
+
+## Fishing/Luremaster.lua
+
+The Luremaster talent (spec 028), `ns.Luremaster`: the Legacy talent's extra fish with a lure on the pole, kept out of
+the shared numbers ([catch-db.md](catch-db.md) "The Luremaster part"). It only reads: nothing is cast, used or
+applied, and it makes no frame. Facts and decisions: [luremaster-research.md](../luremaster-research.md), research
+P1 to P18 of [specs/028-luremaster](../../specs/028-luremaster/research.md).
+
+- The rank: `C_Traits.GetConfigIDByTreeID` and `GetNodeInfo` with the IDs of `GameData.Luremaster`, out of combat, on
+  `PLAYER_ENTERING_WORLD`, `PLAYER_REGEN_ENABLED`, `TRAIT_CONFIG_LIST_UPDATED` (the configs are readable a few seconds
+  after a login, at once after a `/reload`), `TRAIT_CONFIG_UPDATED`, `TRAIT_NODE_CHANGED` / `TRAIT_TREE_CHANGED` of the
+  talent, and at a cast's start while unknown. `Luremaster.Rank()` answers the rank (0, 1, 2, or nil) and its source
+  (`"traits"`, `"spell"`: `C_SpellBook.IsSpellKnown` with the tree unreadable, `"none"`). Kept for the session only.
+- The lure: `Luremaster.LureEnchant()` is the main hand's temporary enchant ID with a fishing pole equipped
+  (`C_PaperDollInfo.GetTemporaryEnchantmentInfo`, else `GetWeaponEnchantInfo`'s fourth value), false without one,
+  nil when not readable; `IsLure` matches it against `GameData.LureEnchants`. The time left is never read (it read 0
+  for lures the key applied).
+- A cast's state: `FISHING_CAST_START` keeps `{ rank, enchant }` under the cast's ID (eight casts kept);
+  `CastState(castID)` answers `{ rank, lure }`, the lure nil when not readable or changed by the settle, the first
+  answer kept; `CouldProc(state)` is a lure and rank 1 or 2.
+- The sort: `Luremaster.Sort(items, castID)` gives the sorted catch of `FISH_CAUGHT`'s items (`base`, `camp`,
+  `talent` by slot index, `procs`, `state`; data-model.md of spec 028): the first slot that is not a fished quest item
+  is the base at its `sourceQuantity` (a slot quantity above it is a merge, the talent's); a later slot is the camp's
+  without a lure, the talent's with a lure and no camp bonus, and with both (or either state unknown) the camp's when
+  it is a known camp bonus item or of the kinds `reagents` / `other` (`ns.ItemKind`), the talent's otherwise, a third
+  slot always the camp's. The last sort per cast is kept, so `Catch/Stats.lua` and `CatchDB/Events.lua` get one
+  answer.
+- The notice: at the first cast after fishing mode starts, with the talent known (a rank of 1 or 2, or the spell
+  known), `settings.luremasterWarning` on, no lure enchant on the pole and no lure of `GameData.Lures` in the bags (on
+  cooldown counts), it fires `LURE_WARNING(text)` once per entry; the text is read when it fires.
+- `Luremaster.Describe()` gives the debug report's "Luremaster" lines (English): the rank and its source,
+  `loadDeprecationFallbacks`, the pole's enchant, the last three sorted catches with each slot's side, the setting.

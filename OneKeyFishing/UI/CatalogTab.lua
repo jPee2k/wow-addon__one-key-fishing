@@ -104,11 +104,12 @@ local function InitItemRow(row, element)
         row.zones:SetPoint("RIGHT", -4, 0)
         row.zones:SetWidth(ITEM_RIGHT_WIDTH)
         row.tag = ns.CreateTagIcon(row, 22 + ITEM_NAME_WIDTH)
+        row.talentTag = ns.CreateTagIcon(row, 22 + ITEM_NAME_WIDTH - ns.TAG_SIZE) -- the Luremaster tag (spec 028)
         -- A header row (kindHeader) has no item: hover and click do nothing on it.
         row:SetScript("OnEnter", function(self)
             if not self.kindHeader then
                 -- with its own "Caught in" lines (UI/ItemHooks.lua) and its camp bonus lines (spec 020)
-                ns.ShowItemTooltip(self, self.itemID, true, self.bonus)
+                ns.ShowItemTooltip(self, self.itemID, true, self.bonus, self.talentLine)
             end
         end)
         row:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -121,10 +122,11 @@ local function InitItemRow(row, element)
     row.name:ClearAllPoints()
     row.kindHeader = element.header -- the kind of a header row, nil for an item
     if element.header then
-        row.itemID, row.bonus = nil, nil
+        row.itemID, row.bonus, row.talentLine = nil, nil, nil
         row.icon:Hide()
         row.caught:Hide()
         row.tag:Hide()
+        row.talentTag:Hide()
         row.name:SetPoint("LEFT", 2, 0)
         row.name:SetWidth(ITEM_NAME_WIDTH)
         row.name:SetTextColor(1, 0.82, 0) -- the game's header gold
@@ -142,6 +144,7 @@ local function InitItemRow(row, element)
     row.icon:Show()
     row.caught:SetShown(ns.Catalog.ItemKind(element.itemID) == "trophies" and ns.CatchDB.IsOwnItem(element.itemID))
     ns.ShowTag(row.tag, row.name, ITEM_NAME_WIDTH, element.bonus)
+    row.talentLine = ns.ShowTalentTag(row.talentTag, row.name, element, filter.talent)
     row.name:SetPoint("LEFT", 22, 0)
     row.name:SetTextColor(1, 1, 1)
     row.name:SetText(text)
@@ -205,6 +208,12 @@ function CatalogTab.SetBonus(value)
     CatalogTab.Refresh()
 end
 
+-- The catalog's Luremaster switch (spec 028), in memory too.
+function CatalogTab.SetTalent(value)
+    filter.talent = value
+    CatalogTab.Refresh()
+end
+
 -- The Sort menu: one radio entry per order; a click saves it through Catalog.SetSort, whose
 -- SETTINGS_CHANGED("catalogSort") redraws the list (the handler at the end of this file).
 local function OpenSortMenu(owner)
@@ -261,6 +270,9 @@ function CatalogTab.Create(parent)
         ns.CatchHere.OpenSourceMenu(self, function() return filter.source end, CatalogTab.SetSource)
     end)
     page.sourceButton:SetPoint("LEFT", page.skillButton, "RIGHT", 8, 0)
+    page.talentButton = ns.CatchHere.CreateTalentButton(page.listView, function() return filter.talent end,
+        CatalogTab.SetTalent)
+    page.talentButton:SetPoint("LEFT", page.sourceButton, "RIGHT", 8, 0)
     -- Row B: one slot for Water (with pool data) or Camp bonus (with bonus data, spec 020), then the kind menu (the
     -- catch tab's: one choice for both, spec 014) and the list's order. Each button follows the previous one, so a
     -- longer translation pushes the next along.
@@ -352,6 +364,7 @@ function CatalogTab.Refresh(retain)
     -- One slot for the Water and the Camp bonus buttons (spec 020); a filter without its button is "all".
     filter.water, filter.bonus = ns.CatchHere.UpdateFilterSlot(page.waterButton, page.bonusButton, filter.water,
         filter.bonus, page.kindButton)
+    filter.talent = ns.CatchHere.UpdateTalentButton(page.talentButton, filter.talent)
     page.kindButton:SetText(ns.CatchHere.KindLabel())
     page.sortButton:SetText((L["Sort: %s"]):format(ns.Catalog.SortText(ns.Catalog.GetSort())))
     page.listView:SetShown(chosen == nil)

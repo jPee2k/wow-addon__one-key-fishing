@@ -345,3 +345,21 @@ end
 function ns.ItemIDFromLink(text)
     return type(text) == "string" and tonumber(text:match("|Hitem:(%d+)")) or nil
 end
+
+-- The kind of an item (specs 014 and 023): the list by ID (every item of the bundled seed and every fished container,
+-- a test makes sure), then the client's class numbers, else "other" (also for an item the client does not know yet).
+-- Not cached: an item the game learns during the session gets its class kind at the next call. Never by name or
+-- quality (Principle II). In layer 0 so the game layer sorts a catch by it (spec 028, research P7); Catalog.ItemKind
+-- answers the same.
+function ns.ItemKind(itemID)
+    local kinds = ns.GameData.ItemKinds
+    local listed = kinds.byItem[itemID]
+    if listed then
+        return listed
+    end
+    local _, _, _, _, _, classID, subClassID = C_Item.GetItemInfoInstant(itemID)
+    if classID then
+        return kinds.byClass[classID .. ":" .. tostring(subClassID)] or kinds.byClass[tostring(classID)] or "other"
+    end
+    return "other"
+end

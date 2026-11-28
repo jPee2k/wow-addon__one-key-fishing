@@ -485,3 +485,26 @@ L["The text is incomplete: copy the whole string again."] = true
 L["This string comes from a newer version of the addon: update OneKeyFishing."] = true
 L["The text is damaged: copy the whole string again."] = true
 L["Imported: %d new, %d already known, %d your own, %d refused."] = true
+
+-- The Luremaster switch and its tooltip line (spec 028): Catalog.lua
+L["Luremaster: Off"] = true
+L["Luremaster: Rank 1"] = true
+L["Luremaster: Rank 2"] = true
+L["Without Luremaster: %s, with rank %d: %s"] = true
+
+-- The Luremaster button's menu and tooltip (spec 028): CatchHere.lua
+L["Rank %d"] = true
+L["Rank %d (yours)"] = true
+L["Adds the extra fish of the Luremaster talent at the chosen rank to the chances, pieces and gold per hour."] = true
+
+-- The Luremaster rows of the statistics (spec 028): StatsFrame.lua
+L["Luremaster procs"] = true
+L["Luremaster extra fish"] = true
+L["Luremaster value"] = true
+L["Catches with an extra fish of the Luremaster talent."] = true
+L["Extra pieces the Luremaster talent brought."] = true
+L["Value of the extra pieces of the Luremaster talent."] = true
+
+-- The Luremaster notice and its setting (spec 028): Fishing/Luremaster.lua, Settings.lua
+L["Luremaster works only with a lure on the pole, and there is none in your bags."] = true
+L["Warn when Luremaster has no lure"] = true
