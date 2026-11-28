@@ -149,3 +149,26 @@ test("the whole-map view weights the map's contributions the same way", function
     eq(view.scope, "map", "nothing at the spot")
     near(chance(view, RARE), (25 / 4) / (25 + 25 / 4), "the big one capped at a fifth of the map")
 end)
+
+test("another player's Luremaster part is weighted like its catches (spec 028)", function()
+    local function withTalent(id, catches, extra)
+        contribution(id, 3210, catches, 0)
+        local cell = shared.records[id .. "@0"].builds["1.60.1"]["3210:3:11"]
+        cell.l = { ["1"] = { c = catches, i = extra > 0 and { [RARE] = { extra, extra } } or {} } }
+    end
+    for i = 1, 6 do
+        withTalent(("l%07d"):format(i), 100, 0)
+    end
+    withTalent("lzzzzzzz", 10000, 10000)
+    ns.Fire("SHARED_DATA_CHANGED")
+    local view = CatchDB.Query(3210, "11", { range = 3, source = "all", talent = 1 })
+    local rare
+    for _, item in ipairs(view.items) do
+        if item.itemID == RARE then
+            rare = item
+        end
+    end
+    assert(rare and rare.talent and rare.talent[1], "the extra is listed")
+    -- The 10,000 catches are capped at a fifth, (600 + T) / 5 = T = 150: its l counts 150 / 10,000 too.
+    near(rare.talent[1].chance, 150 / 750, "capped, not 10,000 / 10,600")
+end)

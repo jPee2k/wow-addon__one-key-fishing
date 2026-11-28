@@ -87,7 +87,8 @@ upload (`OneKeyFishing-1.5.2-forever.zip`). No `VERIFY` marker.
 - Next harvest: the seed of epoch 9 keeps a weighted cell's time scaled by its casts' factor; `tools/harvest.mjs` now
   scales it with its catches (spec 024: the best places' pace): done by the harvest of 1.6.0 (epoch 10).
 - Open after the release: `FishedQuestItems` lists 19806 but not 19803 and 19805, the other Extravaganza fish; check
-  at the contest of 2026-11-29 whether they come as an extra loot slot (spec 024).
+  at the contest of 2026-11-29 whether they come as an extra loot slot (spec 024). Since spec 028 `Camp` takes every
+  item of the quest kind (`GameData/ItemKinds.lua`, which lists 19803 to 19805) as a fished quest item too.
 
 ## 1.5.1 (released 2026-11-22)
 

@@ -165,6 +165,16 @@ test("quest items are outside the sort; the next slot is the base", function()
     finish()
 end)
 
+test("a quest fish of class 15 (the quest kind by ID) is outside the sort too", function()
+    item_classes[19805] = { 15, 0 } -- Keefer's Angelfish: of the Miscellaneous class in game
+    local id = cast(265, false)
+    local sorted = Luremaster.Sort({ item(19805, 1, 1), item(13758, 1, 1) }, id)
+    eq(sides(sorted, 2), "none base", "the water's fish is the base, not the talent's")
+    eq(sorted.procs, 0, "no proc")
+    finish()
+    item_classes[19805] = nil
+end)
+
 test("the same cast asked twice gives the same table", function()
     local id = cast(265, false)
     local items = { item(13758, 1, 1), item(8365, 1, 1) }

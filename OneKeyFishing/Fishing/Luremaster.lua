@@ -240,9 +240,8 @@ local warned = false -- the notice was decided for this entry into fishing mode
 
 -- Whether the bags hold any lure the addon knows, on cooldown or not (the key applies the best one it can).
 local function LureInBags()
-    local count = (C_Item and C_Item.GetItemCount) or GetItemCount
     for itemID in pairs(ns.GameData.Lures) do
-        if (count(itemID) or 0) > 0 then
+        if (C_Item.GetItemCount(itemID) or 0) > 0 then
             return true
         end
     end

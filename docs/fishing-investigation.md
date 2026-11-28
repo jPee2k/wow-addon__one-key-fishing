@@ -202,8 +202,9 @@ Why a second loot slot can stand for the camp bonus in the statistics (spec 020 
   (0.9 %), and the large ones follow the quest items: Darkshore `1439:1:47` has 24 extra, 24 Electropellers; Feralas
   `1444:3:65` 16, Feralas Ahi; Swamp of Sorrows, Desolace and Stranglethorn likewise.
 - **The addon.** `GameData/FishedQuestItems.lua` lists them (Electropeller 6718, Nat Pagle's fish 16967 to 16970,
-  Dezian Queenfish 19806, Speckled Tastyfish 19807) and names the quest class (12), and `Camp.IsBonusCatch` leaves
-  their slots out. If another item comes as a second slot without a buff, "Bonus catches" reads too high under a buff
+  Dezian Queenfish 19806, Speckled Tastyfish 19807) and names the quest class (12); any item of the quest kind
+  (`GameData/ItemKinds.lua`) counts too (spec 028), and `Camp.IsBonusCatch` and the Luremaster sort leave their
+  slots out. If another item comes as a second slot without a buff, "Bonus catches" reads too high under a buff
   until the item joins that list.
 - **Game, 2026-11-20 (H9 in part).** 63 catches without any fishing aura at Lake Elune'ara (map 1450), counted by a
   `LOOT_OPENED` listener (`IsFishingLoot()`, `GetNumLootItems() > 1`): no second slot and no Bloated fish. Under the

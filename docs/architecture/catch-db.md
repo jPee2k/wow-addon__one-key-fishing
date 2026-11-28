@@ -194,8 +194,9 @@ caught, and `ITEM_FIRST_CAUGHT` fires for it.
 - The check (`CheckTalent` in `CheckCell`, mirrored by `checkTalent` in `tools/harvest.mjs`): keys "1" or "2" only, `c`
   a count within the cell's, each item two counts with the extra catches at most `c`, the pieces at least the
   catches, at least 1, at most `MAX_PIECES * c`.
-- The views: `AddCell` sums every cell's `l` raw into `sum.l` before the filters, also into the tag sub-sums, since
-  the talent and the camp roll apart; `BuildView` gives each listed item `item.talent[rank] = { chance, perCatch }` (the
+- The views: `AddCell` sums every cell's `l` into `sum.l` before the filters (another player's into its part of the
+  sum, weighted in `BuildView` by the factor of its catches, as the harvest scales it), also into the tag sub-sums,
+  since the talent and the camp roll apart; `BuildView` gives each listed item `item.talent[rank] = { chance, perCatch }` (the
   extras per catch of the rank), and with `filter.talent` a rank adds its extras to the item's chance and pieces (the
   base kept in `baseChance` / `basePieces`); an item only in `l` is listed only then. `FilterKey` has a fifth field
   (the rank, `-` when off). `CatchDB.HasTalentData(rank)` answers whether a counted cell holds the rank (cached in

@@ -104,7 +104,7 @@ local function InitItemRow(row, element)
         row.zones:SetPoint("RIGHT", -4, 0)
         row.zones:SetWidth(ITEM_RIGHT_WIDTH)
         row.tag = ns.CreateTagIcon(row, 22 + ITEM_NAME_WIDTH)
-        row.talentTag = ns.CreateTagIcon(row, 22 + ITEM_NAME_WIDTH - ns.TAG_SIZE) -- the Luremaster tag (spec 028)
+        row.talentTag = ns.CreateTagIcon(row, 22 + ITEM_NAME_WIDTH) -- the Luremaster tag (spec 028), placed when shown
         -- A header row (kindHeader) has no item: hover and click do nothing on it.
         row:SetScript("OnEnter", function(self)
             if not self.kindHeader then
@@ -144,7 +144,7 @@ local function InitItemRow(row, element)
     row.icon:Show()
     row.caught:SetShown(ns.Catalog.ItemKind(element.itemID) == "trophies" and ns.CatchDB.IsOwnItem(element.itemID))
     ns.ShowTag(row.tag, row.name, ITEM_NAME_WIDTH, element.bonus)
-    row.talentLine = ns.ShowTalentTag(row.talentTag, row.name, element, filter.talent)
+    row.talentLine = ns.ShowTalentTag(row.talentTag, row.tag, row.name, element, filter.talent)
     row.name:SetPoint("LEFT", 22, 0)
     row.name:SetTextColor(1, 1, 1)
     row.name:SetText(text)

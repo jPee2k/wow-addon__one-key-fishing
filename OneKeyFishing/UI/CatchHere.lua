@@ -346,8 +346,7 @@ local function BuildRow(row)
         row[column.key] = text
     end
     row.tag = ns.CreateTagIcon(row, COLUMNS[1].x + COLUMNS[1].width) -- the camp bonus tag (spec 020)
-    -- the Luremaster tag (spec 028), left of the camp tag's place
-    row.talentTag = ns.CreateTagIcon(row, COLUMNS[1].x + COLUMNS[1].width - ns.TAG_SIZE)
+    row.talentTag = ns.CreateTagIcon(row, COLUMNS[1].x + COLUMNS[1].width) -- the Luremaster tag (spec 028)
     -- A header row (a kind's name over its items) shows only this text.
     row.header = CreateText(row, "GameFontNormal")
     row.header:SetPoint("LEFT", 0, 0)
@@ -402,7 +401,7 @@ local function FillRow(row, item, view)
     -- (they are in the tooltip); a plain tag keeps the view's chance.
     row.bonus = item.bonus
     ns.ShowTag(row.tag, row.name, COLUMNS[1].width, item.bonus)
-    row.talentLine = ns.ShowTalentTag(row.talentTag, row.name, item, talent)
+    row.talentLine = ns.ShowTalentTag(row.talentTag, row.tag, row.name, item, talent)
     local chance, littleData = ns.Catalog.ItemNumbers(item, view)
     row.chance:SetText(ns.Catalog.ChanceText(chance, littleData))
     row.pieces:SetText(ns.FormatCount(item.pieces))

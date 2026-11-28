@@ -37,35 +37,47 @@ local NEW_ITEM_REPORTERS = 3 -- other contributions that must report an item nei
 -- so a record claiming a cast a second cannot set a place's pace (a real cast and bite take longer). A seed cell the
 -- harvest weighted has its t scaled with its c (tools/harvest.mjs scaleCell, from the seed after epoch 9; epoch 9
 -- scaled it by its casts' factor, a slightly slower pace), so its c, not its raw r, goes with it.
--- l: the Luremaster part of the cells (spec 028, research P13), rank key -> { c, i }, summed raw before the filters:
--- the talent and the camp roll apart, so one cell-wide rate serves every camp and water choice. talent: the switch's
--- rank (nil: off).
+-- l: the Luremaster part of the cells (spec 028, research P13), rank key -> { c, i }, summed before the filters: the
+-- talent and the camp roll apart, so one cell-wide rate serves every camp and water choice. Another player's is kept
+-- in its part and weighted by the same factor as its catches (BuildView), as the harvest scales it. talent: the
+-- switch's rank (nil: off).
 local MIN_CAST_SECONDS = 5
 local function NewSum()
     return { c = 0, m = 0, x = 0, i = {}, a = {}, ids = {}, seedK = 0, seedUnweighted = 0, parts = {}, px = 0,
         py = 0, n = 0, ranges = {}, water = "all", bonus = "all", t = 0, tc = 0, l = {} }
 end
 
--- Adds a raw cell's Luremaster part into a sum's l.
-local function AddTalent(sum, cell)
-    if type(cell.l) ~= "table" then
+-- Adds a Luremaster part (a cell's l, or a sum's) into a rank key -> { c, i } table, times factor (1 when nil).
+local function AddTalent(into, l, factor)
+    if type(l) ~= "table" then
         return
     end
-    for key, part in pairs(cell.l) do
+    factor = factor or 1
+    for key, part in pairs(l) do
         if type(part) == "table" then
-            local total = sum.l[key] or { c = 0, i = {} }
-            sum.l[key] = total
-            total.c = total.c + (tonumber(part.c) or 0)
+            local total = into[key] or { c = 0, i = {} }
+            into[key] = total
+            total.c = total.c + (tonumber(part.c) or 0) * factor
             for itemID, entry in pairs(type(part.i) == "table" and part.i or {}) do
                 if type(entry) == "table" then
-                    local into = total.i[itemID] or { 0, 0 }
-                    into[1] = into[1] + (tonumber(entry[1]) or 0)
-                    into[2] = into[2] + (tonumber(entry[2]) or 0)
-                    total.i[itemID] = into
+                    local sum = total.i[itemID] or { 0, 0 }
+                    sum[1] = sum[1] + (tonumber(entry[1]) or 0) * factor
+                    sum[2] = sum[2] + (tonumber(entry[2]) or 0) * factor
+                    total.i[itemID] = sum
                 end
             end
         end
     end
+end
+
+-- Another player's part of a sum, made on first use.
+local function OtherPart(sum, id)
+    local part = sum.parts[id]
+    if not part then
+        part = { c = 0, m = 0, x = 0, i = {}, a = {}, t = 0, tc = 0, l = {} }
+        sum.parts[id] = part
+    end
+    return part
 end
 
 local function AddRanges(sum, cell, range)
@@ -267,7 +279,7 @@ local function AddCell(sum, cell, source, range)
             end
         end
     end
-    AddTalent(sum, cell) -- the raw cell's, before the filters
+    AddTalent(source.other and OtherPart(sum, source.id).l or sum.l, cell.l) -- the raw cell's, before the filters
     local seconds, counted = tonumber(cell.t) or 0, tonumber(cell.c) or 0 -- before the water and bonus filters
     -- the seed too: a weighted cell's time may be pushed down to a second a cast; a cell without time keeps none
     if seconds > 0 and (source.other or source.seed) then
@@ -291,14 +303,7 @@ local function AddCell(sum, cell, source, range)
             sum.ids[source.id] = true
         end
     end
-    local target = sum
-    if source.other then
-        target = sum.parts[source.id]
-        if not target then
-            target = { c = 0, m = 0, x = 0, i = {}, a = {}, t = 0, tc = 0 }
-            sum.parts[source.id] = target
-        end
-    end
+    local target = source.other and OtherPart(sum, source.id) or sum
     target.t, target.tc = target.t + seconds, target.tc + counted
     AddCounts(target, cell)
     if type(cell.a) == "table" then
@@ -674,10 +679,15 @@ function BuildView(scope, sum, rules, missSum)
         end
     end
     -- The Luremaster part (spec 028, research P13): each listed item's extras per catch of every rank with data, from
-    -- the scope's l summed raw; with the switch on a rank, its extras join the shown chance and pieces (the base kept
-    -- in baseChance / basePieces), and an item only in l joins the list.
+    -- the scope's l (another player's weighted as its catches); with the switch on a rank, its extras join the shown
+    -- chance and pieces (the base kept in baseChance / basePieces), and an item only in l joins the list.
+    local talentSum = {}
+    AddTalent(talentSum, sum.l)
+    for id, part in pairs(sum.parts) do
+        AddTalent(talentSum, part.l, factors[id])
+    end
     local talents = {}
-    for key, part in pairs(sum.l) do
+    for key, part in pairs(talentSum) do
         local rank = tonumber(key)
         if rank and part.c > 0 then
             talents[rank] = part

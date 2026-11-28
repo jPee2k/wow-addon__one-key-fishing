@@ -56,3 +56,32 @@ test("a row that came as an extra carries the talent tag and its tooltip line", 
     end
     eq(n, 1, "the line once")
 end)
+
+test("without a camp tag the talent tag takes the camp tag's place at the column's end", function()
+    local trout = assert(listRow(TROUT), "Trout's row")
+    assert(not trout.tag:IsShown(), "no camp tag")
+    local point = trout.talentTag.points[1]
+    eq(point[1], "CENTER", "centred")
+    eq(point[2], trout.tag, "on the camp tag's place")
+end)
+
+test("with the switch on, the line still reads the chance without the talent", function()
+    ns.CatalogTab.SetTalent(1)
+    advance(0)
+    tick(window)
+    local trout = assert(listRow(TROUT), "Trout's row")
+    eq(trout.talentLine, (L["Without Luremaster: %s, with rank %d: %s"]):format("40%", 1, "50%"),
+        "40% without, 50% with")
+    ns.CatalogTab.SetTalent(nil)
+    advance(0)
+    tick(window)
+end)
+
+test("a row drawn with the switch on and no line of its own keeps the item hook's line out", function()
+    local row = assert(listRow(REDGILL), "Redgill's row")
+    eq(ns.ShowTalentTag(row.talentTag, row.tag, row.name, { chance = 0.6 }, 2), false, "false with the switch on")
+    eq(ns.ShowTalentTag(row.talentTag, row.tag, row.name, { chance = 0.6 }, nil), nil, "nil with it off")
+    ns.ShowItemTooltip(row, REDGILL, false, nil, false)
+    eq(ns.TooltipHasTalent(GameTooltip, REDGILL), true, "the hook adds no line")
+    GameTooltip:Hide()
+end)

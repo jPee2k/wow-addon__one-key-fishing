@@ -95,7 +95,8 @@ ns.On("FISH_CAUGHT", function(items, castID)
     local cast = TakeCast(castID)
     if cast then
         local sorted = ns.Luremaster.Sort(items, castID)
-        Settle(cast, CatchItems(items, sorted), castID, TalentItems(items, sorted))
+        local caught, left = CatchItems(items, sorted)
+        Settle(cast, caught, castID, TalentItems(items, sorted), left)
     end
 end)
 

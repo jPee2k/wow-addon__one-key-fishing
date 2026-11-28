@@ -195,13 +195,14 @@ local function KnownUnder(mask, itemID)
 end
 
 -- A quest item fished beside the ordinary catch without any bonus (GameData/FishedQuestItems.lua): its slot is no
--- camp bonus.
+-- camp bonus. An item of the quest kind (GameData/ItemKinds.lua: the Extravaganza fish 19803 to 19805 are of class
+-- 15) counts too, so the sort of a catch (spec 028) never takes one for the base or the talent's extra.
 local function IsQuestItem(itemID)
     if QUEST_ITEMS.items[itemID] then
         return true
     end
     local _, _, _, _, _, classID = C_Item.GetItemInfoInstant(itemID)
-    return classID == QUEST_ITEMS.classID
+    return classID == QUEST_ITEMS.classID or ns.ItemKind(itemID) == "quest"
 end
 
 -- Whether the item is a fished quest item (the list or the quest class): the sort of a catch (spec 028) leaves it

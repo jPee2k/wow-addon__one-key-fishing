@@ -163,8 +163,9 @@ them. Each entry: Decision, Rationale, Alternatives considered.
 - **Decision**: a filter gains `talent` (nil, 1 or 2). In `CatchDB/Views.lua`:
   - `AddCell` adds the raw cell's `l` (every rank) into `sum.l` before the camp and water filters, and into every tag
     sub-sum it adds the cell to (`sum.subs`, `rawAll`): `l` is cell-wide, so every camp choice and every pool or open
-    water choice takes the same talent rate (P8). The seed's and others' `l` are summed unweighted (a rate per
-    catch: the weights of `WeightFactors` apply to the base).
+    water choice takes the same talent rate (P8). Another player's `l` goes into its part of the sum and is weighted
+    by the factor of its catches (`WeightFactors`), as the harvest scales a contributor's `l` (changed in the code
+    review: unweighted, one record could set a place's talent rate however many players fished there).
   - `BuildView` gives each item, for every rank `r` whose `sum.l[r].c` is above 0, `item.talent[r] = { chance,
     perCatch }`, the extras per catch of that rank (`x / l.c`, `p / l.c`); an item that only came as an extra joins
     the view with a base chance of 0 only while the switch picks a rank; with the switch off it is left out of the
@@ -194,8 +195,8 @@ them. Each entry: Decision, Rationale, Alternatives considered.
 - **Rationale**: R8, R10 and R11 of the quiz; the camp bonus filter's paths (spec 020) carry it with a few lines each.
   The choice of "with data" is global, as `HasBonusData` is for the camp bonus menu (the spec's "shown scope" is read
   the same way the camp menu reads it).
-- **Alternatives**: the talent numbers per camp part (needs `l` per part: rejected with P8); weighting `l` like the
-  base (a rate needs no player weights; it would also need the harvest's raw counts per player); the talent switch as a
+- **Alternatives**: the talent numbers per camp part (needs `l` per part: rejected with P8); `l` unweighted (built
+  first, dropped in the code review: one forged record set the rate); the talent switch as a
   value of the camp menu (rejected in quiz Q10).
 
 ## P17. The exchange, the import and the harvest

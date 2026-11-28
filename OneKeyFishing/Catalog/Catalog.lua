@@ -284,8 +284,9 @@ ns.RegisterEvent("PLAYER_ENTERING_WORLD", function()
     end
 end)
 
--- The known items of an index, sorted by name ({ itemID, name, zones, key, poor, chance, littleData, players, bonus:
--- the item's best place in PlaceBefore order }); kept until the version moves.
+-- The known items of an index, sorted by name ({ itemID, name, zones, key, poor, chance, littleData, players, bonus,
+-- talent, baseChance: the item's best place in PlaceBefore order; baseChance its chance without the Luremaster switch's
+-- extra, for the talent line }); kept until the version moves.
 local function SortedItems(index)
     if index.sorted and index.sortedVersion == version then
         return index.sorted
@@ -296,7 +297,8 @@ local function SortedItems(index)
         if entry.known then
             table.insert(rows, { itemID = itemID, name = entry.name, zones = #places, key = entry.key,
                 poor = IsPoor(entry), chance = places[1].chance, littleData = places[1].littleData,
-                players = places[1].players, bonus = places[1].bonus, talent = places[1].item.talent })
+                players = places[1].players, bonus = places[1].bonus, talent = places[1].item.talent,
+                baseChance = places[1].item.baseChance or places[1].item.chance })
         end
     end
     table.sort(rows, function(a, b)

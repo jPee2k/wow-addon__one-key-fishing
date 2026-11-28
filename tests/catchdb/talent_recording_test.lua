@@ -135,3 +135,17 @@ test("pieces are capped at 20 per catch and item", function()
     fish_cast({ { REDGILL, 1 }, { TROUT, 40 } }, nil, nil, { 1, 40 })
     eq(own().l["1"].i[TROUT][2] - 2, 20, "the cap")
 end)
+
+test("a talent slot of a cast that could not have had a proc is still the own catch's", function()
+    local CATFISH = 6363 -- 26 Pound Catfish: a trophy, never caught before here
+    talent(0) -- rank 0 with a lure: the second slot leaves the base and goes to no rank
+    temp_enchant = { enchantID = 265 }
+    eq(ns.CatchDB.IsOwnItem(CATFISH), false, "not caught yet")
+    local first = {}
+    ns.On("ITEM_FIRST_CAUGHT", function(itemID) first[itemID] = true end)
+    fish_cast({ { REDGILL, 1 }, { CATFISH, 1 } }, nil, nil, { 1, 1 })
+    eq(own().i[CATFISH], nil, "not in the shared numbers")
+    eq(ns.CatchDB.IsOwnItem(CATFISH), true, "the own catch's")
+    eq(first[CATFISH], true, "its first catch is told")
+    talent(1)
+end)

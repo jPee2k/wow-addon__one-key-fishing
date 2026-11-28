@@ -1,5 +1,5 @@
 -- GameData/ItemKinds: the kind of each item the addon knows, and class rules for the rest (specs/014-catch-filters,
--- docs/architecture/game-data.md). Data only: no logic and no L lookup; Catalog.ItemKind reads it.
+-- docs/architecture/game-data.md). Data only: no logic and no L lookup; ns.ItemKind (Core/Data.lua) reads it.
 -- Kinds: "fish", "containers", "trophies", "potions", "reagents", "quest", "other" (specs 014 and 023). The classes in
 -- brackets were read in game on 2026-11-16 (class / subclass of C_Item.GetItemInfoInstant): the class cannot tell a
 -- fish from a clam (both 7 / 11) nor a weighed fish from a chest (both 15 / 0), so every item of the bundled seed and
