@@ -49,6 +49,7 @@ GameData\FishingRanks.lua
 GameData\NpcNames.lua
 GameData\Bobber.lua
 GameData\Lures.lua
+GameData\LureEnchants.lua
 GameData\Luremaster.lua
 GameData\CampBonuses.lua
 GameData\FishedQuestItems.lua

@@ -13,7 +13,8 @@ local LABEL_X = 20
 local TOP = -32 -- below the window title
 local FILTER_TOP = TOP - 26 -- row A: Skill, Source, Safe for me
 local SECOND_TOP = TOP - 52 -- row B: Water or Camp bonus, Kinds, Continent
-local LIST_TOP = TOP - 104 -- the zones, below the column headers
+local THIRD_TOP = TOP - 78 -- row C: Luremaster (spec 028; rows A and B are full)
+local LIST_TOP = TOP - 130 -- the zones, below the column headers
 local RED = { 1, 0.3, 0.3 }
 
 local COLUMNS = {
@@ -136,7 +137,7 @@ function BestPlacesTab.Create(parent)
     page.safeButton:SetPoint("LEFT", page.sourceButton, "RIGHT", 8, 0)
     page.talentButton = ns.CatchHere.CreateTalentButton(page, function() return filter.talent end,
         BestPlacesTab.SetTalent)
-    page.talentButton:SetPoint("LEFT", page.safeButton, "RIGHT", 8, 0)
+    page.talentButton:SetPoint("TOPLEFT", LABEL_X - 4, THIRD_TOP)
     page.waterButton = ns.CatchHere.CreateWaterButton(page, LABEL_X - 4, SECOND_TOP,
         function() return filter.water end, BestPlacesTab.SetWater)
     page.bonusButton = ns.CatchHere.CreateBonusButton(page, LABEL_X - 4, SECOND_TOP,

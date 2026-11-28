@@ -17,15 +17,3 @@ GameData.Lures = {
     [6530] = { bonus = 50, order = 6, skill = 50 }, -- Nightcrawlers
     [6529] = { bonus = 25, order = 7, skill = 0 }, -- Shiny Bauble
 }
-
--- The temporary enchant every lure puts on the fishing pole (enchant ID -> true): what "a lure is on" means for the
--- Luremaster talent (spec 028, research P3); other temporary enchants (oils, stones) fit a pole too and are no lure.
--- Source: the game's tables, wago.tools product wowf build 1.60.1.71139 (docs/luremaster-research.md section 3), and
--- the spike of 2026-11-27/28 (265 and 8773 seen in game).
-GameData.LureEnchants = {
-    [263] = true, -- Shiny Bauble, "Secret" Bait, the Wide-Brimmed Fishing Hat's use
-    [264] = true, -- Nightcrawlers, Aquadynamic Fish Lens
-    [265] = true, -- Bright Baubles, Flesh Eating Worm
-    [266] = true, -- Aquadynamic Fish Attractor
-    [8773] = true, -- Camper's Lure
-}

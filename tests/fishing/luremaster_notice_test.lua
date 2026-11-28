@@ -61,6 +61,53 @@ test("no notice with a lure in the bags (also on cooldown) or on the pole", func
     temp_enchant = nil
 end)
 
+test("no notice with \"Secret\" Bait in the bags or the Wide-Brimmed Fishing Hat worn", function()
+    talent(1)
+    temp_enchant = nil
+    bag_items = { [268880] = 1 }
+    eq(session(), 0, "\"Secret\" Bait")
+    bag_items = {}
+    worn_items = { [259846] = true }
+    eq(session(), 0, "the hat worn")
+    worn_items = {}
+    eq(session(), 1, "neither")
+end)
+
+test("a cast before the rank is read leaves the notice to a later cast", function()
+    bag_items, temp_enchant = {}, nil
+    ns.Luremaster.private.Forget()
+    traits = { configs = {}, nodes = {} }
+    known_spells = {}
+    fired = 0
+    ns.Mode.IsActive = function() return true end
+    ns.Fire("MODE_CHANGED", true)
+    cast()
+    eq(fired, 0, "nothing known yet")
+    talent(1) -- the tree answers a few seconds after the login
+    cast()
+    eq(fired, 1, "the next cast tells it")
+    ns.Mode.IsActive = function() return false end
+    ns.Fire("MODE_CHANGED", false)
+end)
+
+test("a cast whose pole enchant cannot be read leaves the notice to a later cast", function()
+    talent(1)
+    bag_items, temp_enchant = {}, nil
+    local paperDoll, weapon = C_PaperDollInfo, GetWeaponEnchantInfo
+    -- an enchant without its ID: not readable
+    C_PaperDollInfo, GetWeaponEnchantInfo = {}, function() return true, 0, 0, nil end
+    fired = 0
+    ns.Mode.IsActive = function() return true end
+    ns.Fire("MODE_CHANGED", true)
+    cast()
+    eq(fired, 0, "not readable")
+    C_PaperDollInfo, GetWeaponEnchantInfo = paperDoll, weapon
+    cast()
+    eq(fired, 1, "readable at the next cast")
+    ns.Mode.IsActive = function() return false end
+    ns.Fire("MODE_CHANGED", false)
+end)
+
 test("no notice without the talent, with its rank unknown, or with the setting off", function()
     bag_items = {}
     talent(0)

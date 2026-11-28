@@ -90,9 +90,9 @@ amounts. New: `Stats.GetTalentValue(bucket)` (the value of `talentItems`, as `Ge
 
 | File | Change |
 |---|---|
-| `CatchHere.lua` | `CatchHere.CreateTalentButton(parent, current, choose)` (a small icon button), `UpdateTalentButton(button, rank)`, `OpenTalentMenu(owner, current, choose)` (shared with the other tabs), the button at the end of the first row, `talent` in the query filter and the retain key |
+| `CatchHere.lua` | `CatchHere.CreateTalentButton(parent, current, choose)` (a filter button), `UpdateTalentButton(button, rank)` (its text from `Catalog.TalentLabel`), `OpenTalentMenu(owner, current, choose)` (shared with the other tabs), the button after Source (the best places: its own row C), `talent` in the query filter and the retain key |
 | `CatalogTab.lua`, `BestPlacesTab.lua` | the button, `talent` in their filters |
-| `Widgets.lua` | `ns.TAG_SIZE`, `ns.ShowTalentTag(tag, campTag, name, item, rank)` (left of the camp tag, or in its place; returns the line, else false with the switch on, nil with it off); `ns.ShowItemTooltip(owner, itemID, withPrice, bonus, talentLine)`, `ns.TooltipHasTalent(tooltip, itemID)` |
+| `Widgets.lua` | `ns.ShowTalentTag(tag, campTag, name, item, rank)` (left of the camp tag, or in its place; returns the line, else false with the switch on, nil with it off); `ns.ShowItemTooltip(owner, itemID, withPrice, bonus, talentLine)`, `ns.TooltipHasTalent(tooltip, itemID)` |
 | `CatalogTab.lua` rows | the second tag icon (the places of `PlaceList.lua` carry none) |
 | `StatsFrame.lua` | three rows (procs, extra fish, value), shown once the total has a proc; Top catches lists 5 |
 | `Toast.lua` | `LURE_WARNING(text)`, shown like `CAMP_BONUS_WARNING` |

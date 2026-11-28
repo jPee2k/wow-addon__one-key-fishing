@@ -23,6 +23,14 @@ load_addon(function()
             ["1"] = { c = 80, i = { [TROUT] = { 8, 8 } } },
             ["2"] = { c = 50, i = { [TROUT] = { 10, 10 } } },
         }),
+        -- Trout only under the Hut (half the catches): 20 % of all, 40 % under the Hut; rank 1 adds 10 % more
+        -- catches of it and 20 % more pieces (merges too).
+        ["3102:3:47"] = (function()
+            local out = cell(100, { [REDGILL] = { 80, 80 }, [TROUT] = { 20, 20 } },
+                { ["1"] = { c = 40, i = { [TROUT] = { 4, 8 } } } })
+            out.q = { ["2"] = { c = 50, m = 0, i = { [REDGILL] = { 30, 30 }, [TROUT] = { 20, 20 } } } }
+            return out
+        end)(),
     } }
 end)
 
@@ -62,6 +70,16 @@ test("the tooltip line takes the player's rank, rank 1 without the talent", func
     local on = { chance = 0.5, baseChance = 0.4, talent = trout.talent }
     eq(Catalog.TalentLine(on), (L["Without Luremaster: %s, with rank %d: %s"]):format("40%", 1, "50%"),
         "the base while the switch is on")
+    local tagged = { chance = 0.2, talent = trout.talent, bonus = { key = 2, chance = 0.6 } }
+    eq(Catalog.TalentLine(tagged), (L["Without Luremaster: %s, with rank %d: %s"]):format("60%", 1, "70%"),
+        "a camp bonus tag: the chance the row shows")
+    tagged.bonus = { key = 2, chance = 0.7, baseChance = 0.6 }
+    eq(Catalog.TalentLine(tagged), (L["Without Luremaster: %s, with rank %d: %s"]):format("60%", 1, "70%"),
+        "the tag's base while the switch is on")
+    eq(Catalog.TalentLine({ chance = 0.2, talent = trout.talent, bonus = { key = 2, plain = true } }),
+        (L["Without Luremaster: %s, with rank %d: %s"]):format("20%", 1, "30%"), "a plain tag: the item's")
+    eq(Catalog.TalentLine({ chance = 0.95, talent = trout.talent }),
+        (L["Without Luremaster: %s, with rank %d: %s"]):format("95%", 1, "100%"), "never above 100%")
 end)
 
 test("TooltipLines gives the best place's Luremaster line third", function()
@@ -85,6 +103,22 @@ test("the filter copies keep the switch", function()
         end
     end
     assert(trout, "Trout listed with the switch")
+end)
+
+test("Bonus catches only: a tagged item's chance and pieces come from the same view", function()
+    item_prices[TROUT], item_prices[REDGILL] = 100, 0
+    ns.BestPlaces.SetSafe(false)
+    local off = { range = "all", source = "all", water = "all", bonus = "bonusOnly" }
+    local on = { range = "all", source = "all", water = "all", bonus = "bonusOnly", talent = 1 }
+    ns.BestPlaces.Zones(off)
+    ns.BestPlaces.Zones(on)
+    flush_timers()
+    local spotOff = assert(ns.BestPlaces.Spots(3102, off)[1], "the spot")
+    local spotOn = assert(ns.BestPlaces.Spots(3102, on)[1], "the spot with the switch")
+    -- Under the Hut: 0.4 Trout a catch, 0.6 with rank 1 (0.5 catches of 1.2 pieces); not 0.5 times the pieces of all
+    -- catches (1.33).
+    near(spotOn.goldPerHour / spotOff.goldPerHour, 0.6 / 0.4, "the talent counted once")
+    item_prices[TROUT], item_prices[REDGILL] = nil, nil
 end)
 
 test("best places' gold per hour adds the extras' value with the switch", function()

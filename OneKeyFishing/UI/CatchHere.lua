@@ -196,8 +196,9 @@ function CatchHere.SetBonus(value)
 end
 
 ---------------------------------------------------------------------------
--- The Luremaster switch (spec 028, research P13): a small button with the talent's icon (grey while off) at the end
--- of the first row of the three tabs, its menu Off and each rank with data, the own rank marked. Shared by the tabs.
+-- The Luremaster switch (spec 028, research P13): a button "Luremaster: Off / Rank N" like the other filters, after
+-- Source in the first row (in a row of its own in the best places), its menu Off and each rank with data, the own
+-- rank marked. Shared by the tabs.
 ---------------------------------------------------------------------------
 function CatchHere.OpenTalentMenu(owner, current, choose)
     local own = ns.Luremaster.Rank()
@@ -224,23 +225,18 @@ end
 
 -- The button of a tab: current() is the switch's rank (nil off), choose(rank or nil) sets it.
 function CatchHere.CreateTalentButton(parent, current, choose)
-    local button = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-    button:SetSize(28, 22)
-    button.icon = button:CreateTexture(nil, "OVERLAY")
-    button.icon:SetSize(16, 16)
-    button.icon:SetPoint("CENTER")
-    button.current = current
-    button:SetScript("OnClick", function(self)
+    local button = ns.CreateButton(parent, "", 150, function(self)
         CatchHere.OpenTalentMenu(self, current, choose)
     end)
+    button.current = current
     button:SetScript("OnEnter", CatchHere.ShowTalentButtonTooltip)
     button:SetScript("OnLeave", function() GameTooltip:Hide() end)
     button:Hide()
     return button
 end
 
--- Shows the button once any rank has data, grey while off; returns the rank the tab's filter keeps (nil when the
--- chosen rank has no data any more).
+-- Shows the button once any rank has data, with the switch's state; returns the rank the tab's filter keeps (nil
+-- when the chosen rank has no data any more).
 function CatchHere.UpdateTalentButton(button, rank)
     if rank and not ns.CatchDB.HasTalentData(rank) then
         rank = nil
@@ -249,8 +245,7 @@ function CatchHere.UpdateTalentButton(button, rank)
     for r = 1, ns.GameData.Luremaster.maxRank do
         any = any or ns.CatchDB.HasTalentData(r)
     end
-    button.icon:SetTexture(ns.Catalog.TalentIcon())
-    button.icon:SetDesaturated(rank == nil)
+    button:SetText(ns.Catalog.TalentLabel(rank))
     button:SetShown(any)
     return rank
 end
@@ -326,6 +321,9 @@ local function ShowRowTooltip(self)
             or (L["Reported by %d players on this map"]):format(unknown.reporters), 1, 1, 1, true)
         ns.AddColoredLine(GameTooltip, (L["Item ID: %d"]):format(unknown.itemID), 0.6, 0.6, 0.6) -- decision 34
         ns.AddBonusLines(GameTooltip, self.bonus)
+        if self.talentLine then
+            GameTooltip:AddLine(self.talentLine, 1, 1, 1, true)
+        end
         GameTooltip:Show()
     elseif self.itemID then
         ns.ShowItemTooltip(self, self.itemID, true, self.bonus, self.talentLine)

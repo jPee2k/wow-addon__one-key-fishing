@@ -8,6 +8,8 @@
 --
 -- Game data a test can set (before load_addon() where a module reads it at load time):
 --   bag_items[itemID] = count           C_Item.GetItemCount
+--   worn_items[itemID] = true           C_Item.IsEquippedItem
+
 --   item_cooldowns[itemID] = { start, duration }   C_Container.GetItemCooldown
 --   item_prices[itemID] = copper        vendor price from C_Item.GetItemInfo
 --   weapon_enchant = true               GetWeaponEnchantInfo (a lure on the pole)
@@ -1110,6 +1112,8 @@ Settings = {
 -- Game state and API
 ---------------------------------------------------------------------------
 bag_items = {}
+worn_items = {}
+
 bindings = {} -- binding name -> its keys, in the game's order
 item_cooldowns = {}
 item_prices = {}
@@ -1320,6 +1324,9 @@ end
 C_Item = {
     GetItemCount = function(itemID)
         return bag_items[itemID] or 0
+    end,
+    IsEquippedItem = function(itemID)
+        return worn_items[itemID] == true
     end,
     IsUsableItem = function()
         return true

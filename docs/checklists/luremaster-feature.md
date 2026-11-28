@@ -12,7 +12,7 @@ water at Lake Elune'ara (Moonglade) or any old zone with fish of your skill; abo
 
 ## Setup
 
-1. Install the build (`npm run install-addon`), or link the working folder once (`npm run link`). **Two new files in
+1. Install the build (`npm run install-addon`), or link the working folder once (`npm run link`). **Three new files in
    the TOC**: restart the game, a `/reload` is not enough.
 2. Log in on the character with the talent. The OKFSpike addon is no longer needed: delete
    `Interface\AddOns\OKFSpike\` if it is still there.
@@ -44,18 +44,18 @@ water at Lake Elune'ara (Moonglade) or any old zone with fish of your skill; abo
 
 ### The button, the tag and the tooltip
 
-6. [ ] "What can be caught here": a small button with the talent's icon after "Source", grey. Its tooltip names
-   "Luremaster: Off" and says what it does. Click it: "Off" and "Rank 1 (yours)" (no Rank 2 without rank 2 data)
+6. [ ] "What can be caught here": a button "Luremaster: Off" after "Source", like the other filters. Its tooltip
+   says what it does. Click it: "Off" and "Rank 1 (yours)" (no Rank 2 without rank 2 data)
    (FR-016).
-7. [ ] Choose "Rank 1 (yours)": the icon turns to colour, the chances of the water's fish rise a little (Raw Mithril
+7. [ ] Choose "Rank 1 (yours)": the button reads "Luremaster: Rank 1", the chances of the water's fish rise a little (Raw Mithril
    Head Trout and the like), Raw Redgill's "Per catch" rises above 1. Choose "Off": the numbers come back (FR-017).
 8. [ ] A row of a fish that came as a second slot carries the talent's icon left of the name's end (a camp tag, when
    there is one, stays at the very end; the name is cut a little earlier, not overlapped); its tooltip has the line
    "Without Luremaster: X%, with rank 1: Y%" once. A row of Raw Redgill (merges only) has no talent icon (FR-018).
 9. [ ] The catalog: the same button after "Source", the same tag on the list's rows and the same line in their
    tooltips; hovering the item in your bags shows the line under "Caught in:" too.
-10. [ ] The best places: the button after "Safe for me" fits in the row (no overlap with the window's edge); with Rank
-   1 chosen, the water's zone shows a higher gold per hour.
+10. [ ] The best places: the button in a row of its own under the Camp bonus button, the column headers and the list
+   below it without overlap; with Rank 1 chosen, the water's zone shows a higher gold per hour.
 
 ### The Hut with a lure
 
@@ -67,8 +67,10 @@ water at Lake Elune'ara (Moonglade) or any old zone with fish of your skill; abo
 
 ### The languages
 
-13. [ ] Switch the addon to German (Settings, Language), `/reload`: the button's tooltip reads "Meister der Köder: Aus",
-   the statistics rows and the notice are German and fit their space. Back to your language.
+13. [ ] Switch the addon to German (Settings, Language), `/reload`: the button reads "Meister der Köder: Aus" and the
+   first row still fits the window (Skill, Source and it); the statistics rows and the notice are German and fit
+   their space. Spanish has the longest text ("Maestro de los cebos: rango 1"): the same check. Back to your
+   language.
 
 ## Results
 

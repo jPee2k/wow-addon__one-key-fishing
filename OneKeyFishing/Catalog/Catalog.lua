@@ -840,16 +840,22 @@ end
 
 -- The item's Luremaster line (spec 028 FR-018): "Without Luremaster: <chance>, with rank r: <chance>" for an item that
 -- came as a later slot of the talent at the shown rank (a chance added; a merge adds pieces only, no line), or nil.
--- item: a view's item (its base in baseChance while the switch is on); rank: the switch's, else the shown rank.
+-- item: a view's item or a catalog row (the base in baseChance while the switch is on); rank: the switch's, else the
+-- shown rank. The base is the chance the row shows (Catalog.ItemNumbers): a camp bonus tag's when it has one.
 function Catalog.TalentLine(item, rank)
     rank = rank or Catalog.TalentRank()
     local extra = item and item.talent and item.talent[rank]
     if not extra or extra.chance <= 0 then
         return nil
     end
-    local base = item.baseChance or item.chance or 0
+    local bonus, base = item.bonus, nil
+    if bonus and not bonus.plain and bonus.chance then
+        base = bonus.baseChance or bonus.chance
+    else
+        base = item.baseChance or item.chance or 0
+    end
     return (L["Without Luremaster: %s, with rank %d: %s"]):format(ns.Percent(base), rank,
-        ns.Percent(base + extra.chance))
+        ns.Percent(math.min(1, base + extra.chance)))
 end
 
 -- The talent's icon (its spell's, the same in every language), or a lure's when the game gives none (spec 028).

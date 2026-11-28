@@ -72,7 +72,7 @@ pass it already makes, the switch off adds a field per item with talent data onl
 - ASCII outside the locales; 120-character lines; Lua 5.1 / 5.3 neutral.
 
 **Scale/Scope**:
-- Addon: two new files (`Fishing/Luremaster.lua` and `GameData/Luremaster.lua`, in the TOC: a game restart);
+- Addon: three new files (`Fishing/Luremaster.lua`, `GameData/Luremaster.lua` and `GameData/LureEnchants.lua`, the last split from `Lures.lua` in the code review; in the TOC: a game restart);
   `GameData/Lures.lua` (`LureEnchants`);
   `Catch/Catch.lua`, `Catch/Stats.lua`, `Fishing/Camp.lua`; `Core/Data.lua` (`ns.ItemKind`), `Core/Core.lua` (a
   default), `Core/Debug.lua`; `CatchDB/CatchDB.lua` (`Settle`), `Checks.lua`, `Index.lua` (`AddItemsOf`), `Views.lua`,

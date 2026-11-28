@@ -87,8 +87,6 @@ end
 -- row's name column, whose right edge is at x; the name keeps the rest of the column. Both tabs' rows use it.
 local TAG_SIZE = 14
 
-ns.TAG_SIZE = TAG_SIZE
-
 function ns.CreateTagIcon(row, x)
     local tag = row:CreateTexture(nil, "OVERLAY")
     tag:SetSize(TAG_SIZE, TAG_SIZE)

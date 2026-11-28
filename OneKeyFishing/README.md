@@ -280,8 +280,8 @@ loot, or the same fish twice in one stack.
 
 - The addon keeps that extra fish out of the shared chances, pieces and gold per hour, so a water shows the same
   numbers to players with and without the talent. Your own statistics keep every fish you brought home.
-- **The Luremaster button**: a small button with the talent's icon at the end of the first row of buttons in "What can
-  be caught here", the catch catalog and the best places, once the data holds the talent's catches. Grey means off.
+- **The Luremaster button**: **Luremaster: Off** after **Source** in "What can be caught here" and the catch catalog,
+  and in a row of its own under the other filters in the best places, once the data holds the talent's catches.
   Click it and choose **Rank 1** or **Rank 2** (yours is marked): the chances, pieces and gold per hour then include
   the talent's extra fish at that rank, with any camp bonus choice. Choose **Off** for the plain numbers again.
 - An item that came as an extra fish carries the talent's icon in the lists (left of a camp bonus icon), and its

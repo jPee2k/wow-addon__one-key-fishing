@@ -87,3 +87,16 @@ test("a 1.7.2 client drops l and keeps the base, and the record still passes", f
     local record = prove({ id = "mmmmmmmm", epoch = 0, seq = 1, builds = { ["1.60.1"] = { ["1415:3:47"] = old } } })
     eq((ns.CatchDB.CheckRecord(record)), true, "the stripped record")
 end)
+
+test("the cleaned copy keeps only the ranks' keys of l", function()
+    local raw = cell()
+    raw.l["0"] = { c = 3, i = {} }
+    raw.l.x = { c = 1, i = {} }
+    raw.l[1] = { c = 5, i = {} }
+    local clean = ns.Share.private.CleanCell(raw)
+    eq(clean.l["1"].c, 8, "rank 1 kept")
+    eq(clean.l["2"].c, 2, "rank 2 kept")
+    eq(clean.l["0"], nil, "no rank 0")
+    eq(clean.l.x, nil, "no other text key")
+    eq(clean.l[1], nil, "no number key")
+end)

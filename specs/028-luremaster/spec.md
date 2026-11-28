@@ -90,7 +90,8 @@ water, one with a Bloated fish, one with three slots; without a lure, one with a
    **Then** it is the camp's and the catch is a camp bonus catch.
 3. **Given** a camp buff and a lure, **When** a catch's later slot is a fish, a trophy, a container or a potion,
    **Then** it is Luremaster's and the catch is not a camp bonus catch for it.
-4. **Given** a camp buff and a lure, **When** a catch holds three slots, **Then** the third is the camp's.
+4. **Given** a camp buff and a lure, **When** a catch holds three slots, **Then** the talent has one of them at most
+   (by kind), the rest are the camp's.
 5. **Given** a camp buff, **When** a catch's only extra is a merge, **Then** it is Luremaster's, never the camp's.
 6. **Given** no camp buff and a lure, **When** a catch holds a later slot, **Then** it is Luremaster's.
 
@@ -172,8 +173,10 @@ with a lure in the bags: none (the key applies it); with the setting off: none.
   notice): the limit spec 023 accepts for a catch the database does not record; the item counts when caught again.
 - **The lure or the camp state unknown at a cast**: its later slots are sorted as under a lure and a camp (FR-007): a
   camp item stays in the shared numbers, a fish of the water leaves them.
-- **Rank 0 read, extras seen anyway** (a wrong read): the extras still leave the shared numbers (by the loot), and
-  they are not counted for any rank.
+- **Rank 0 read from the talent tree**: the talent cannot give anything, so nothing is sorted to it: the first slot
+  stays whole in the base and a later slot is the camp's, as without a lure (changed in the code review: the tree's
+  answer was reliable in the spike, and a sort by the loot alone dropped a camp's fish or potion from the shared
+  numbers).
 - **A zone where the talent does nothing** (Riverglades, map 2548, in the spike): its catches count as ones that could
   have had a proc, with no extras; the talent view there shows +0, which is true.
 - **A Luremaster weapon or junk item of the water** as a later slot under a camp with a lure: sorted as the camp's (a
@@ -214,10 +217,13 @@ with a lure in the bags: none (the key applies it); with the setting off: none.
 
 - **FR-005**: The base of a catch MUST be its first slot that is not a fished quest item, at the quantity its loot
   source reports.
-- **FR-006**: A merge MUST be the first slot's quantity above its source's quantity; it MUST be the talent's.
-- **FR-007**: Every later slot MUST be sorted: without a lure, the camp's; with a lure and no camp buff, the talent's;
-  with both, the camp's when it is a Bloated fish, a reagent or an "other" item by its kind, the talent's when it is a
-  fish, trophy, container or potion; a third such slot is always the camp's. A lure or a camp state that is unknown
+- **FR-006**: A merge MUST be the first slot's quantity above its source's quantity; it MUST be the talent's (without
+  a lure or with rank 0 read, the stack stays whole in the base).
+- **FR-007**: Every later slot MUST be sorted: without a lure or with rank 0 read, the camp's; with a lure and no camp
+  buff, the talent's; with both, the camp's when it is a Bloated fish, a reagent or an "other" item by its kind, the
+  talent's when it is a fish, trophy, container or potion, and the talent has one extra at most (a merge or a slot):
+  once it has one, every further slot is the camp's (as built after the code review; first written "a third slot is
+  always the camp's", which swapped a camp item second and the talent's fish third). A lure or a camp state that is unknown
   MUST be sorted as a lure and a camp (the sort by kind), so the camp's items stay in the shared numbers and the
   water's fish leave them.
 - **FR-008**: The sort MUST use item IDs and the kinds of spec 014 and 023, never names (Principle II).
@@ -244,8 +250,8 @@ with a lure in the bags: none (the key applies it); with the setting off: none.
 
 - **FR-015**: Every list (what can be caught here, the catalog, the best places) MUST show the base by default; an
   item that only ever came as a talent extra is not listed while the switch is off.
-- **FR-016**: A "With Luremaster" switch MUST sit in the filter buttons of each tab (built: a small button with the
-  talent's icon at the end of the first row, grey while off, its state in the tooltip), with the choices Off, Rank 1 and
+- **FR-016**: A "With Luremaster" switch MUST sit in the filter buttons of each tab (built: "Luremaster: Off /
+  Rank N" like the other filters, after Source; in a row of its own in the best places, whose rows are full), with the choices Off, Rank 1 and
   Rank 2; the player's own rank is marked as theirs; a rank no counted data holds is not offered, and the switch is
   hidden when neither has data; it starts Off.
 - **FR-017**: With a rank chosen, each item's chance and pieces MUST add that rank's extras per catch that could have

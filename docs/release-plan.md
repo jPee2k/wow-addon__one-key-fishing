@@ -88,7 +88,9 @@ upload (`OneKeyFishing-1.5.2-forever.zip`). No `VERIFY` marker.
   scales it with its catches (spec 024: the best places' pace): done by the harvest of 1.6.0 (epoch 10).
 - Open after the release: `FishedQuestItems` lists 19806 but not 19803 and 19805, the other Extravaganza fish; check
   at the contest of 2026-11-29 whether they come as an extra loot slot (spec 024). Since spec 028 `Camp` takes every
-  item of the quest kind (`GameData/ItemKinds.lua`, which lists 19803 to 19805) as a fished quest item too.
+  item of the quest kind (`GameData/ItemKinds.lua`, which lists 19803 to 19805) as a fished quest item too, and
+  the Luremaster sort leaves it out: if one of them comes as the catch itself (alone, or first beside another fish),
+  the sort needs it as the base instead.
 
 ## 1.5.1 (released 2026-11-22)
 

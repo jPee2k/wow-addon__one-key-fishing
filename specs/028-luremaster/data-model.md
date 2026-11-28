@@ -49,9 +49,9 @@ A read in combat is skipped (the last answer stands).
 
 | Field | Meaning |
 |---|---|
-| `base` | index in `items` -> pieces: the first non-quest slot at its source quantity |
+| `base` | index in `items` -> pieces: the first non-quest slot at its source quantity (whole without a lure or with rank 0) |
 | `camp` | index -> true: later slots given to the camp |
-| `talent` | index -> pieces: later slots given to the talent, and the base slot's merge (`quantity - sourceQuantity`) |
+| `talent` | index -> pieces: the one extra a catch can have: a later slot given to the talent, or the base slot's merge (`quantity - sourceQuantity`) |
 | `procs` | 1 when `talent` holds anything, else 0 |
 | `state` | the cast state above |
 
@@ -84,7 +84,8 @@ l = {
 ### Validation (`CheckCell`, `checkCell` in `tools/harvest.mjs`)
 
 - `l` absent, or a table of at most 2 entries, keys `"1"` or `"2"` only.
-- Each entry a table with `c` a count, `c <= cell.c`; `i` absent or a table keyed by valid item IDs; each item entry
+- Each entry a table with `c` a count, `c <= cell.c`, and the entries' `c` together `<= cell.c` (a catch counts in one
+  rank; added in the code review, and the harvest's scaling keeps it after rounding); `i` absent or a table keyed by valid item IDs; each item entry
   two counts `{ x, p }` with `x <= c`, `p >= x`, `p <= MAX_PIECES * c`, and `p >= 1`.
 - Any fault refuses the record (a peer's data is refused, not cleaned), as for the other fields.
 

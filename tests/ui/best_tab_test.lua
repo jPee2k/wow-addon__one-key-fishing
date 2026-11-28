@@ -143,8 +143,8 @@ test("hiding Containers changes the gold at once; Skill, Source and the rest res
     ns.BestPlacesTab.SetSource("all")
 end)
 
--- Spec 028: the Luremaster button after Safe for me, once talent data exists.
-test("the Luremaster button shows after Safe for me once talent data exists", function()
+-- Spec 028: the Luremaster button in a row of its own under rows A and B, once talent data exists.
+test("the Luremaster button shows in its own row once talent data exists", function()
     local tab = open()
     assert(not tab.talentButton:IsShown(), "no talent data: hidden")
     local cells = ns.SeedData.cells
@@ -152,6 +152,10 @@ test("the Luremaster button shows after Safe for me once talent data exists", fu
     ns.Fire("SHARED_DATA_CHANGED")
     tab = open()
     assert(tab.talentButton:IsShown(), "shown")
+    eq(tab.talentButton:GetText(), L["Luremaster: Off"], "a text like the other filters")
+    local point = tab.talentButton.points[1]
+    eq(point[1], "TOPLEFT", "at the row's start")
+    assert(point[3] < tab.bonusButton.points[1][3], "below row B")
     local function wetlands()
         for _, row in ipairs(rows(tab)) do
             if row:IsShown() and row.name.text == "Wetlands" then
@@ -165,6 +169,6 @@ test("the Luremaster button shows after Safe for me once talent data exists", fu
     menu_entry((L["Rank %d"]):format(1)).onClick()
     flush_timers()
     tick(_G.OneKeyFishingStatsFrame)
-    eq(tab.talentButton.icon.desaturated, false, "rank 1 chosen")
+    eq(tab.talentButton:GetText(), L["Luremaster: Rank 1"], "rank 1 chosen")
     assert(wetlands() ~= before, "the Wetlands' gold per hour moved")
 end)

@@ -62,6 +62,24 @@ test("without C_PaperDollInfo the older call answers; without both, unknown", fu
     eq(none, nil, "nothing to read")
 end)
 
+test("an empty answer of C_PaperDollInfo: the older call decides", function()
+    pole = true
+    local paperDoll = C_PaperDollInfo
+    C_PaperDollInfo = { GetTemporaryEnchantmentInfo = function() return nil end }
+    temp_enchant = { enchantID = 265 }
+    local on = Luremaster.LureEnchant()
+    temp_enchant = nil
+    local off = Luremaster.LureEnchant()
+    C_PaperDollInfo = { GetTemporaryEnchantmentInfo = function() return {} end }
+    temp_enchant = { enchantID = 264 }
+    local empty = Luremaster.LureEnchant()
+    temp_enchant = nil
+    C_PaperDollInfo = paperDoll
+    eq(on, 265, "a lure the older call sees is no 'none'")
+    eq(off, false, "both say none")
+    eq(empty, 264, "a table without an enchant ID: the older call too")
+end)
+
 test("a lure at the start and at the settle: lure true, the rank of the start", function()
     pole = true
     talent(1)

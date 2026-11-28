@@ -1,9 +1,9 @@
 -- Luremaster: the Legacy talent that gives an extra fish with a lure on the pole (spec 028). It reads the talent's
 -- rank by ID (GameData/Luremaster.lua) and the pole's temporary enchant against the lure enchants
--- (GameData/Lures.lua), keeps each cast's state from its start to its settle, and sorts a catch's loot slots into the
--- base, the camp bonus's extras and the talent's extras (research P1 to P5), for Catch/Stats.lua and CatchDB, which
--- ask it for the cast they settle as they ask Camp.CastMask. It only reads: nothing is cast, used or applied, and no
--- frame is made.
+-- (GameData/LureEnchants.lua), keeps each cast's state from its start to its settle, and sorts a catch's loot slots
+-- into the base, the camp bonus's extras and the talent's extras (research P1 to P5), for Catch/Stats.lua and
+-- CatchDB, which ask it for the cast they settle as they ask Camp.CastMask. It only reads: nothing is cast, used or
+-- applied, and no frame is made.
 local _, ns = ...
 
 local Luremaster = { private = {} }
@@ -61,18 +61,18 @@ end
 -- The lure on the pole (research P3)
 ---------------------------------------------------------------------------
 -- The main hand's temporary enchant ID when a fishing pole is equipped; false when the pole has none or no pole is
--- equipped; nil when it cannot be read. The time left is not read: it read 0 for lures the key applied (spike).
+-- equipped; nil when it cannot be read. The time left is not read: it read 0 for lures the key applied (spike). An
+-- empty answer of C_PaperDollInfo is taken as "none" only on GetWeaponEnchantInfo's explicit answer.
 function Luremaster.LureEnchant()
     if not ns.IsFishingPoleEquipped() then
         return false
     end
     if C_PaperDollInfo and C_PaperDollInfo.GetTemporaryEnchantmentInfo then
         local info = C_PaperDollInfo.GetTemporaryEnchantmentInfo(ns.GameData.EquipSlots.mainHand)
-        if info == nil then
-            return false
-        end
         local enchantID = type(info) == "table" and not ns.IsSecret(info.enchantID) and info.enchantID
-        return type(enchantID) == "number" and enchantID or nil
+        if type(enchantID) == "number" then
+            return enchantID
+        end
     end
     if GetWeaponEnchantInfo then
         local has, _, _, enchantID = GetWeaponEnchantInfo()
@@ -85,7 +85,7 @@ function Luremaster.LureEnchant()
 end
 
 function Luremaster.IsLure(enchantID)
-    return enchantID ~= nil and LURES[enchantID] == true
+    return enchantID ~= nil and LURES[enchantID] ~= nil
 end
 
 ---------------------------------------------------------------------------
@@ -135,16 +135,26 @@ local RECENT_SORTS = 3
 
 -- Whether a later slot is the camp's under a lure and a camp bonus (or a state not known): a known camp bonus item,
 -- or an item of the camp's kinds; a fish, trophy, container or potion is the talent's, a roll of the water's loot.
+-- An item the client does not know yet (no class, not listed; Forever reveals hidden items only when found) is the
+-- talent's: a new fish of the water, never one of the camp's reagents, which every client knows.
 local function CampItem(itemID)
-    return ns.Camp.KnownBonuses(itemID) ~= nil or CAMP_KINDS[ns.ItemKind(itemID)] == true
+    if ns.Camp.KnownBonuses(itemID) ~= nil then
+        return true
+    end
+    if ns.GameData.ItemKinds.byItem[itemID] == nil and C_Item.GetItemInfoInstant(itemID) == nil then
+        return false
+    end
+    return CAMP_KINDS[ns.ItemKind(itemID)] == true
 end
 
 -- The sorted catch of FISH_CAUGHT's items (data-model.md "Sorted catch"): base[i] = pieces (the first slot that is
 -- not a fished quest item, at its loot source's quantity), camp[i] = true, talent[i] = pieces (later slots, and the
 -- base slot's merge), procs (1 when the talent has any), state (Luremaster.CastState). Rules (spec 028 FR-005 to
 -- FR-007, run over the spike's 667 catches without a slot on the wrong side):
---   without a lure, a later slot is the camp's; with a lure and no camp bonus (known), the talent's;
---   with a lure and a camp bonus, or a lure or camp state not known, the second slot by its kind, a third the camp's.
+--   without a lure or with rank 0 (the tree answered), nothing is the talent's: the base slot whole, a later slot the
+--   camp's; with a lure and no camp bonus (known), a later slot is the talent's; with a lure and a camp bonus, or a
+--   lure or camp state not known, a later slot by its kind, and the talent has one extra at most (a merge or a
+--   slot): once it has one, the rest are the camp's.
 function Luremaster.Sort(items, castID)
     if lastSort and lastSort.castID == castID and lastSort.items == items then
         return lastSort.sorted
@@ -153,27 +163,29 @@ function Luremaster.Sort(items, castID)
     local mask = ns.Camp.CastMask(castID)
     local noCamp = mask == 0 and ns.Camp.CastKnown(castID)
     local sorted = { base = {}, camp = {}, talent = {}, procs = 0, state = state }
-    local later = 0 -- the non-quest slots after the base
+    local noTalent = state.lure == false or state.rank == 0
+    local hasBase = false
     for i, item in ipairs(items or {}) do
         local itemID = item.itemID
         if itemID and not ns.Camp.IsFishedQuestItem(itemID) then
             local quantity = math.max(1, item.quantity or 1)
-            if later == 0 and next(sorted.base) == nil then
+            if not hasBase then
+                hasBase = true
                 local source = item.sourceQuantity
-                local base = (type(source) == "number" and source >= 1) and math.min(quantity, source) or quantity
+                local base = (type(source) == "number" and source >= 1 and not noTalent) and math.min(quantity, source)
+                    or quantity
                 sorted.base[i] = base
                 if quantity > base then
                     sorted.talent[i] = quantity - base
                 end
             else
-                later = later + 1
                 local camp
-                if state.lure == false then
+                if noTalent then
                     camp = true
                 elseif state.lure == true and noCamp then
                     camp = false
                 else
-                    camp = later >= 2 or CampItem(itemID)
+                    camp = next(sorted.talent) ~= nil or CampItem(itemID)
                 end
                 if camp then
                     sorted.camp[i] = true
@@ -238,11 +250,14 @@ end
 ---------------------------------------------------------------------------
 local warned = false -- the notice was decided for this entry into fishing mode
 
--- Whether the bags hold any lure the addon knows, on cooldown or not (the key applies the best one it can).
+-- Whether the bags hold any item that puts a lure on (GameData.LureEnchants), on cooldown or not, or the player wears
+-- one (the Wide-Brimmed Fishing Hat).
 local function LureInBags()
-    for itemID in pairs(ns.GameData.Lures) do
-        if (C_Item.GetItemCount(itemID) or 0) > 0 then
-            return true
+    for _, items in pairs(LURES) do
+        for _, itemID in ipairs(items) do
+            if (C_Item.GetItemCount(itemID) or 0) > 0 or (C_Item.IsEquippedItem and C_Item.IsEquippedItem(itemID)) then
+                return true
+            end
         end
     end
     return false
@@ -251,16 +266,19 @@ end
 -- At the first cast after fishing mode starts (the pole is equipped by then): with the talent known, no lure enchant
 -- on the pole and no lure in the bags, one LURE_WARNING. The text is read when it fires.
 local function CheckLure()
-    if warned or not ns.Mode.IsActive() then
-        return
+    if warned or not ns.Mode.IsActive() or (rank == nil and source == "none") then
+        return -- the rank not read yet (the tree answers a few seconds after a login): a later cast decides
+    end
+    local enchant = Luremaster.LureEnchant()
+    if enchant == nil then
+        return -- the pole's enchant not readable: a later cast decides
     end
     warned = true
     local known = (rank or 0) >= 1 or source == "spell"
     if not (known and ns.db and ns.db.settings.luremasterWarning) then
         return
     end
-    local enchant = Luremaster.LureEnchant()
-    if enchant ~= nil and not Luremaster.IsLure(enchant or nil) and not LureInBags() then
+    if not Luremaster.IsLure(enchant or nil) and not LureInBags() then
         ns.Fire("LURE_WARNING", ns.L["Luremaster works only with a lure on the pole, and there is none in your bags."])
     end
 end

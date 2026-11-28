@@ -127,14 +127,15 @@ The "What can be caught here" page ([catch-db.md](catch-db.md)):
   (`settings.hiddenKinds`) and shared with the catalog; with items in the view and every kind hidden the message
   is "The kind filter hides every item."
 
-The Luremaster switch (spec 028): `CatchHere.CreateTalentButton` makes a small button with the talent's icon at the
-end of the first row of the three tabs (What can be caught here, the catalog, the best places; a text button did not
-fit the best places' rows), shown once `CatchDB.HasTalentData` holds a rank, grey while off; its tooltip names the
-state (`Catalog.TalentLabel`) and what it does; `CatchHere.OpenTalentMenu` (`ns.OpenRadioMenu`) offers Off and each
+The Luremaster switch (spec 028): `CatchHere.CreateTalentButton` makes a filter button worded like the others
+("Luremaster: Off / Rank N", `Catalog.TalentLabel`), after Source in row A of What can be caught here and the
+catalog, and in a row C of its own in the best places (its rows A and B are full), shown once
+`CatchDB.HasTalentData` holds a rank; its tooltip names the state and what it does; `CatchHere.OpenTalentMenu` (`ns.OpenRadioMenu`) offers Off and each
 rank with data, the own rank as "Rank N (yours)"; the choice is in memory, per tab. A row of an item that came as a
 talent slot shows the talent's icon left of the camp tag, or in its place when there is none (`ns.ShowTalentTag`,
 the name gives up its width),
-and the row's tooltip the line of `Catalog.TalentLine` (`ns.ShowItemTooltip`'s fifth argument; the game's item hook
+and the row's tooltip the line of `Catalog.TalentLine` (from the chance the row shows, a camp bonus tag's when it
+has one; `ns.ShowItemTooltip`'s fifth argument; the game's item hook
 then adds none of its own, `ns.TooltipHasTalent`; with the switch on, a row without a line passes false, so the hook
 adds none either). The statistics window has three rows, "Luremaster procs" and
 "Luremaster extra fish" after the camp rows and "Luremaster value" after "Gold per hour", shown once the total has

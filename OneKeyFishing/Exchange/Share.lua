@@ -175,10 +175,14 @@ local function CleanCell(cell)
     end
     if cell.l then
         -- The Luremaster part (spec 028), keyed by the rank's text: fresh tables of c and i only. A client before 028
-        -- drops l here and relays the totals, which hold the clean base (l is outside them).
+        -- drops l here and relays the totals, which hold the clean base (l is outside them). Only the ranks' keys
+        -- ("1", "2") are kept, whatever came.
         out.l = {}
-        for key, part in pairs(cell.l) do
-            out.l[key] = { c = part.c, i = CleanItems(part.i) }
+        for rank = 1, ns.GameData.Luremaster.maxRank do
+            local part = cell.l[tostring(rank)]
+            if type(part) == "table" then
+                out.l[tostring(rank)] = { c = part.c, i = CleanItems(part.i) }
+            end
         end
     end
     return out
@@ -605,6 +609,7 @@ P.MESSAGE_UNIT, P.UnitOf, P.Absorbed, P.OtherPlaces = MESSAGE_UNIT, UnitOf, Abso
 P.storeVersions, P.Changed, P.WasEvicted, P.Pending = storeVersions, Changed, WasEvicted, Pending
 P.OwnRecord, P.BucketIndex = OwnRecord, BucketIndex
 P.HashSlice, P.HASH_START = HashSlice, HASH_START
+P.CleanCell = CleanCell -- for the tests: the copy of a cell a stored record keeps
 -- A node's session rules (specs/027-import-export research R7, contracts/extension-points.md): the defaults are the
 -- constants above; Share.SetSessionRules (ShareGame.lua) changes the game node's, within these clamps.
 P.MIN_SESSION_GAP = 15 -- the floor of a session rule's gap; one session at a time and the pause per peer still hold

@@ -140,7 +140,18 @@ test("an unknown lure or camp state is sorted as a lure and a camp", function()
     local id = cast(nil, false)
     temp_enchant = { enchantID = 265 }
     local sorted = Luremaster.Sort({ item(13758, 1, 1), item(2772, 1, 1), item(8365, 1, 1) }, id)
-    eq(sides(sorted, 3), "base camp camp", "by kind, the third the camp's")
+    eq(sides(sorted, 3), "base camp talent", "each later slot by its kind: the ore the camp's, the fish the talent's")
+    finish()
+    id = cast(nil, false)
+    temp_enchant = { enchantID = 265 }
+    sorted = Luremaster.Sort({ item(13758, 1, 1), item(8365, 1, 1), item(6358, 1, 1) }, id)
+    eq(sides(sorted, 3), "base talent camp", "the talent has one extra at most")
+    finish()
+    id = cast(nil, false)
+    temp_enchant = { enchantID = 265 }
+    sorted = Luremaster.Sort({ item(13758, 2, 1), item(8365, 1, 1) }, id)
+    eq(sorted.talent[1], 1, "a merge is the talent's extra")
+    eq(sorted.camp[2], true, "so a later fish is the camp's")
     finish()
     id = cast(nil, false)
     temp_enchant = { enchantID = 265 }
@@ -173,6 +184,37 @@ test("a quest fish of class 15 (the quest kind by ID) is outside the sort too", 
     eq(sorted.procs, 0, "no proc")
     finish()
     item_classes[19805] = nil
+end)
+
+test("under a lure and the Hut, an item the client does not know yet is the talent's", function()
+    unknown_items[250001] = true -- a hidden item: no class, not in ItemKinds
+    local id = cast(265, true)
+    local sorted = Luremaster.Sort({ item(13758, 1, 1), item(250001, 1, 1) }, id)
+    eq(sides(sorted, 2), "base talent", "a new fish of the water, not a camp's reagent")
+    finish()
+    unknown_items[250001] = nil
+    hut(false)
+end)
+
+test("rank 0 read from the tree: nothing is the talent's", function()
+    traits = { configs = { [TREE] = 4711 }, nodes = { [NODE] = { activeRank = 0 } } }
+    fire("TRAIT_CONFIG_LIST_UPDATED")
+    local id = cast(265, false)
+    local sorted = Luremaster.Sort({ item(13758, 2, 1), item(8365, 1, 1) }, id)
+    eq(sorted.base[1], 2, "the stack whole")
+    eq(sides(sorted, 2), "base camp", "a later slot the camp's")
+    eq(sorted.procs, 0, "no proc")
+    finish()
+    traits = { configs = { [TREE] = 4711 }, nodes = { [NODE] = { activeRank = 1 } } }
+    fire("TRAIT_CONFIG_LIST_UPDATED")
+end)
+
+test("no lure: the stack whole in the base", function()
+    local id = cast(nil, false)
+    local sorted = Luremaster.Sort({ item(13758, 2, 1) }, id)
+    eq(sorted.base[1], 2, "no merge without a lure")
+    eq(sorted.procs, 0, "no proc")
+    finish()
 end)
 
 test("the same cast asked twice gives the same table", function()

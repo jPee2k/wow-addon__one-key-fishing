@@ -1,5 +1,5 @@
--- The Luremaster switch in "What can be caught here" (spec 028 FR-016 to FR-018, research P13): a button with the
--- talent's icon at the end of the first row, shown once talent data exists, grey while off; its menu Off and each
+-- The Luremaster switch in "What can be caught here" (spec 028 FR-016 to FR-018, research P13): a filter button
+-- "Luremaster: Off / Rank N" after Source, shown once talent data exists; its menu Off and each
 -- rank with data, the own rank marked; a rank requeries with the extras; the talent tag on a row that came as an
 -- extra, and its line in the row's tooltip, once. The tests run in order and share one login.
 
@@ -56,11 +56,11 @@ end
 
 local line = (L["Without Luremaster: %s, with rank %d: %s"]):format("40%", 1, "50%")
 
-test("the button shows with talent data, grey while off", function()
+test("the button shows with talent data after Source, its state in its text", function()
     local button = here.talentButton
     assert(button:IsShown(), "shown")
-    eq(button.icon.texture, 555, "the talent's icon")
-    eq(button.icon.desaturated, true, "grey while off")
+    eq(button:GetText(), L["Luremaster: Off"], "off, worded like the other filters")
+    eq(button.points[1][2], here.sourceButton, "after Source")
 end)
 
 test("its menu: Off and the rank with data; the player's rank marked", function()
@@ -86,7 +86,7 @@ test("rank 1 chosen: the extras join the numbers; Off brings the base back", fun
     menuTexts(here.talentButton)
     menu_entry((L["Rank %d (yours)"]):format(1)).onClick()
     tick(window)
-    eq(here.talentButton.icon.desaturated, false, "in colour")
+    eq(here.talentButton:GetText(), L["Luremaster: Rank 1"], "rank 1 in its text")
     eq(rowOf(TROUT).chance.text, ns.Catalog.ChanceText(0.5, false), "Trout with the talent")
     menuTexts(here.talentButton)
     menu_entry(L["Off"]).onClick()
@@ -100,6 +100,23 @@ test("the button's tooltip names the state and what it does", function()
     eq(count(
         L["Adds the extra fish of the Luremaster talent at the chosen rank to the chances, pieces and gold per hour."]),
         1, "the explanation")
+end)
+
+test("an item the client does not know yet keeps its talent line in the row's tooltip", function()
+    unknown_items[TROUT] = true
+    ns.Fire("SHARED_DATA_CHANGED")
+    tick(window)
+    local trout
+    for _, row in ipairs(list_rows(here.list)) do
+        if row:IsShown() and row.unknown and row.unknown.itemID == TROUT then
+            trout = row
+        end
+    end
+    assert(trout, "Trout's row, unknown")
+    trout.scripts.OnEnter(trout)
+    eq(count(line), 1, "the line")
+    GameTooltip:Hide()
+    unknown_items[TROUT] = nil
 end)
 
 test("without talent data the button hides", function()

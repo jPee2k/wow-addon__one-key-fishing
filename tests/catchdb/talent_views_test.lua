@@ -148,3 +148,15 @@ test("ScanItems lists an item three other players caught only as a talent extra"
     local _, others = CatchDB.ScanItems()
     eq(others[21153], true, "Raw Greater Sagefish, only in the others' l")
 end)
+
+test("the chance with the talent stays at most 100%", function()
+    local full = catch_cell(10, 0, { [REDGILL] = { 10, 10 } })
+    full.k = 3
+    full.l = { ["1"] = { c = 10, i = { [REDGILL] = { 1, 1 } } } }
+    setSeed({ ["1415:3:47"] = cell(), ["1417:3:47"] = full })
+    local v = CatchDB.Query(1417, "47", { range = 3, source = "all", talent = 1 })
+    local redgill = item(v, REDGILL)
+    near(redgill.chance, 1, "capped at 1, not 1.1")
+    near(redgill.baseChance, 1, "the base")
+    near(redgill.chance * redgill.pieces, 1 + 1 / 10, "the pieces per catch keep the extra")
+end)

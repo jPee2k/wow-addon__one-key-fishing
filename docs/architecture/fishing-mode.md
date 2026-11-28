@@ -249,21 +249,23 @@ P1 to P18 of [specs/028-luremaster](../../specs/028-luremaster/research.md).
   talent, and at a cast's start while unknown. `Luremaster.Rank()` answers the rank (0, 1, 2, or nil) and its source
   (`"traits"`, `"spell"`: `C_SpellBook.IsSpellKnown` with the tree unreadable, `"none"`). Kept for the session only.
 - The lure: `Luremaster.LureEnchant()` is the main hand's temporary enchant ID with a fishing pole equipped
-  (`C_PaperDollInfo.GetTemporaryEnchantmentInfo`, else `GetWeaponEnchantInfo`'s fourth value), false without one,
-  nil when not readable; `IsLure` matches it against `GameData.LureEnchants`. The time left is never read (it read 0
+  (`C_PaperDollInfo.GetTemporaryEnchantmentInfo`, else `GetWeaponEnchantInfo`'s fourth value), false without one
+  (an empty answer of the first counts as none only on the second's explicit answer), nil when not readable; `IsLure` matches it against `GameData.LureEnchants`. The time left is never read (it read 0
   for lures the key applied).
 - A cast's state: `FISHING_CAST_START` keeps `{ rank, enchant }` under the cast's ID (eight casts kept);
   `CastState(castID)` answers `{ rank, lure }`, the lure nil when not readable or changed by the settle, the first
   answer kept; `CouldProc(state)` is a lure and rank 1 or 2.
 - The sort: `Luremaster.Sort(items, castID)` gives the sorted catch of `FISH_CAUGHT`'s items (`base`, `camp`,
   `talent` by slot index, `procs`, `state`; data-model.md of spec 028): the first slot that is not a fished quest item
-  is the base at its `sourceQuantity` (a slot quantity above it is a merge, the talent's); a later slot is the camp's
-  without a lure, the talent's with a lure and no camp bonus, and with both (or either state unknown) the camp's when
-  it is a known camp bonus item or of the kinds `reagents` / `other` (`ns.ItemKind`), the talent's otherwise, a third
-  slot always the camp's. The last sort per cast is kept, so `Catch/Stats.lua` and `CatchDB/Events.lua` get one
+  is the base at its `sourceQuantity` (a slot quantity above it is a merge, the talent's); without a lure or with
+  rank 0 read nothing is the talent's (the stack whole, later slots the camp's); a later slot is the talent's with a
+  lure and no camp bonus, and with both (or either state unknown) the camp's when it is a known camp bonus item or of
+  the kinds `reagents` / `other` (`ns.ItemKind`; an item the client does not know yet is no camp item), the talent's
+  otherwise, the talent taking one extra at most. The last sort per cast is kept, so `Catch/Stats.lua` and `CatchDB/Events.lua` get one
   answer.
-- The notice: at the first cast after fishing mode starts, with the talent known (a rank of 1 or 2, or the spell
-  known), `settings.luremasterWarning` on, no lure enchant on the pole and no lure of `GameData.Lures` in the bags (on
-  cooldown counts), it fires `LURE_WARNING(text)` once per entry; the text is read when it fires.
+- The notice: at the first cast after fishing mode starts once the rank is read (a cast before the tree answers
+  leaves it to the next), with the talent known (a rank of 1 or 2, or the spell known), `settings.luremasterWarning`
+  on, no lure enchant on the pole and no item of `GameData.LureEnchants` in the bags or worn (on cooldown counts), it
+  fires `LURE_WARNING(text)` once per entry; the text is read when it fires.
 - `Luremaster.Describe()` gives the debug report's "Luremaster" lines (English): the rank and its source,
   `loadDeprecationFallbacks`, the pole's enchant, the last three sorted catches with each slot's side, the setting.

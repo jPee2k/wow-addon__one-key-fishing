@@ -36,7 +36,8 @@ end
 
 test("the button shows after Source with talent data", function()
     assert(tab.talentButton:IsShown(), "shown")
-    eq(tab.talentButton.icon.desaturated, true, "off")
+    eq(tab.talentButton:GetText(), L["Luremaster: Off"], "off")
+    eq(tab.talentButton.points[1][2], tab.sourceButton, "after Source")
 end)
 
 test("a row that came as an extra carries the talent tag and its tooltip line", function()

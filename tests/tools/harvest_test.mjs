@@ -1069,6 +1069,27 @@ export const tests = [
     },
   },
   {
+    name: "a scaled contributor's two ranks together keep within its catches after rounding",
+    fn() {
+      const root = fs.mkdtempSync(path.join(os.tmpdir(), "okf-harvest-talent-ranks-"));
+      const file = path.join(root, "author.lua");
+      const records = {};
+      for (const id of ["caaaaaa2", "daaaaaa2", "eaaaaaa2", "faaaaaa2"]) {
+        records[id] = oneCell(id, 0, 3, "1415:3:47", cell(10, 10, { 6291: [10, 10] }, { l: { 1: { c: 10, i: {} } } }));
+      }
+      // 20 catches capped at 10 (a factor of 0.5): 5 and 15 rank catches round to 3 and 8, one above its 10.
+      records.gaaaaaa2 = oneCell("gaaaaaa2", 0, 3, "1415:3:47", cell(20, 6, { 6291: [20, 20] },
+        { l: { 1: { c: 5, i: {} }, 2: { c: 15, i: {} } } }));
+      const outDir = path.join(root, "out");
+      fs.writeFileSync(file, savedFile(records));
+      harvest({ files: [file], outDir, now: NOW });
+      const c = parseSeed(readSeed(outDir).text).cells["1415:3:47"];
+      assert.equal(c.c, 50, "40 and the capped 10");
+      assert.equal(c.l["1"].c + c.l["2"].c, 50, "the ranks hold every catch, not 51");
+      checkCell(c, "1415:3:47");
+    },
+  },
+  {
     name: "a 500-place record with two subzones per place encodes under 28 KB (V18)",
     fn() {
       const cells = {};

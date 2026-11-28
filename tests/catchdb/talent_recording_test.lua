@@ -108,7 +108,7 @@ test("no lure, rank 0 or an unknown lure write no l; the base still counts", fun
     fish_cast({ { REDGILL, 1 }, { TROUT, 1 } }, nil, nil, { 1, 1 })
     eq(own().l["1"].c, before, "rank 0")
     eq(own().c, c + 1, "the catch counts")
-    eq(own().i[TROUT][1], 1, "rank 0: the talent's slot leaves the base anyway")
+    eq(own().i[TROUT][1], 2, "rank 0: nothing is the talent's, the second slot stays in i")
     talent(1)
     temp_enchant = nil
     ns.Fire("FISHING_CAST_START", 7620)
@@ -138,13 +138,19 @@ end)
 
 test("a talent slot recorded nowhere is not the own catch's (spec 023 R3): a /reload changes nothing", function()
     local CATFISH = 6363 -- 26 Pound Catfish: a trophy, never caught before here
-    talent(0) -- rank 0 with a lure: the second slot leaves the base and goes to no rank
-    temp_enchant = { enchantID = 265 }
     local first = {}
     ns.On("ITEM_FIRST_CAUGHT", function(itemID) first[itemID] = true end)
-    fish_cast({ { REDGILL, 1 }, { CATFISH, 1 } }, nil, nil, { 1, 1 })
+    temp_enchant = nil
+    ns.Fire("FISHING_CAST_START", 7620)
+    temp_enchant = { enchantID = 265 } -- put on during the cast: the state unknown, the trophy the talent's by kind
+    advance(10)
+    loot = { fishing = true, items = { { REDGILL, 1 }, { CATFISH, 1 } } }
+    loot_source_quantities = { 1, 1 }
+    fire("LOOT_READY")
+    loot, loot_source_quantities = nil, {}
+    ns.Fire("FISHING_CAST_STOP", 7620)
+    advance(2)
     eq(own().i[CATFISH], nil, "not in the shared numbers")
     eq(ns.CatchDB.IsOwnItem(CATFISH), false, "not the own catch's")
     eq(first[CATFISH], nil, "no first catch told that a rebuild would tell again")
-    talent(1)
 end)

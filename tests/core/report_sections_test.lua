@@ -155,7 +155,8 @@ test("the Luremaster section", function()
     traits = { configs = { [1187] = 4711 }, nodes = { [110293] = { activeRank = 1 } } }
     fire("TRAIT_CONFIG_LIST_UPDATED")
     temp_enchant = { enchantID = 265 }
-    fish_cast({ { 13758, 2 }, { 8365, 1 } }, nil, nil, { 1, 1 })
+    fish_cast({ { 13758, 2 } }, nil, nil, { 1 }) -- the talent has one extra at most: a merge here
+    fish_cast({ { 13758, 1 }, { 8365, 1 } }, nil, nil, { 1, 1 }) -- and a later slot here
     text = made()
     assert(text:find("rank: 1 (source traits)", 1, true), "rank 1:\n" .. text)
     assert(text:find("pole enchant: 265, a lure", 1, true), "the lure:\n" .. text)

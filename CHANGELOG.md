@@ -11,8 +11,9 @@ All notable changes to OneKeyFishing are listed here. The format follows
 - **Luremaster.** The Legacy talent gives an extra fish now and then while a lure is on your pole. The addon tells
   that extra fish apart from the catch itself: the shared chances, pieces and gold per hour no longer grow with the
   talent, so players with and without it see the same numbers for a water, and the talent's part is kept on its own.
-- A small button with the talent's icon on "What can be caught here", the catch catalog and the best places adds the
-  talent's extra fish at the rank you choose (Rank 1 or Rank 2, yours marked), to see what it brings at a water.
+- A **Luremaster** filter button ("Luremaster: Off") on "What can be caught here", the catch catalog and the best
+  places adds the talent's extra fish at the rank you choose (Rank 1 or Rank 2, yours marked), to see what it
+  brings at a water.
   Items that came as an extra fish carry the talent's icon, and their tooltip shows the chance without and with
   the talent.
 - The statistics window counts the talent's procs, its extra fish and their value, once it brought one; Top catches

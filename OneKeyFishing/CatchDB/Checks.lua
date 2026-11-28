@@ -161,6 +161,7 @@ local function CheckTalent(cell)
     if type(l) ~= "table" then
         return false, "the talent part is not a table"
     end
+    local ranked = 0 -- every catch counts in one rank at most
     for key, part in pairs(l) do
         if not TALENT_RANKS[key] then
             return false, "talent part " .. tostring(key) .. ": not a rank"
@@ -168,7 +169,8 @@ local function CheckTalent(cell)
         if type(part) ~= "table" or not IsCount(part.c) then
             return false, "talent part " .. key .. ": not a part"
         end
-        if part.c > cell.c then
+        ranked = ranked + part.c
+        if part.c > cell.c or ranked > cell.c then
             return false, "talent part " .. key .. ": more catches than the cell"
         end
         if part.i ~= nil and type(part.i) ~= "table" then

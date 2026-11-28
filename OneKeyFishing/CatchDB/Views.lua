@@ -560,8 +560,8 @@ local function BonusNumbers(key, entry, view)
     if not entry then
         return { key = key, littleData = true, catches = 0, players = 0 }
     end
-    return { key = key, chance = entry.chance, littleData = view.littleData, catches = view.catches,
-        players = view.players }
+    return { key = key, chance = entry.chance, baseChance = entry.baseChance, pieces = entry.pieces,
+        littleData = view.littleData, catches = view.catches, players = view.players }
 end
 
 local function Contains(list, value)
@@ -681,12 +681,14 @@ function BuildView(scope, sum, rules, missSum)
     -- The Luremaster part (spec 028, research P13): each listed item's extras per catch of every rank with data, from
     -- the scope's l (another player's weighted as its catches); with the switch on a rank, its extras join the shown
     -- chance and pieces (the base kept in baseChance / basePieces), and an item only in l joins the list with its raw
-    -- extra catches as its catches (as a listed item's are raw).
+    -- extra catches as its catches (as a listed item's are raw). Another player's l is cell-wide, so its weight comes
+    -- from its catches before the water and camp filters (tc), as the time's does.
+    local talentFactors = WeightFactors(sum, players, function(part) return part.tc end)
     local talentSum, talentRaw = {}, {}
     AddTalent(talentSum, sum.l)
     AddTalent(talentRaw, sum.l)
     for id, part in pairs(sum.parts) do
-        AddTalent(talentSum, part.l, factors[id])
+        AddTalent(talentSum, part.l, talentFactors[id])
         AddTalent(talentRaw, part.l)
     end
     local talents, rawTalents = {}, {}
@@ -724,7 +726,8 @@ function BuildView(scope, sum, rules, missSum)
             local extra = item.talent and item.talent[sum.talent]
             if extra then
                 item.baseChance, item.basePieces = item.chance, item.pieces
-                local chance = item.chance + extra.chance
+                -- At most 1: a water filter's chance comes from its sample, the talent's from the whole cell.
+                local chance = math.min(1, item.chance + extra.chance)
                 if chance > 0 then
                     item.pieces = (item.chance * item.pieces + extra.perCatch) / chance
                 end

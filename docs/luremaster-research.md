@@ -173,7 +173,9 @@ a revision and an earlier decision disagree, the revision holds.
   an extra: a **merge** (the slot's quantity less the source's, always Luremaster's) and every later slot.
 - **R2. Whose later slot** (replaces L7): without a lure on the pole, the camp's; with a lure and no camp bonus,
   Luremaster's; with both, by the item's kind: a Bloated fish of `GameData/CampBonuses.lua`, a "reagents" or an
-  "other" item is the camp's, a fish, trophy, container or potion Luremaster's; a third slot is always the camp's.
+  "other" item is the camp's, a fish, trophy, container or potion Luremaster's; a third slot is always the camp's
+  (built as "Luremaster has one extra at most, the rest the camp's", and nothing is Luremaster's with rank 0 read:
+  the code review of spec 028, `specs/028-luremaster/spec.md` FR-007).
 - **R3. `Camp.IsBonusCatch`** (replaces L7): a catch is a camp bonus catch when one of its slots is the camp's by
   R2. A merge or a fish of the water is not.
 - **R4. Storage** (replaces L10): a cell's `i` holds the base and the camp's extras only (the camp's stay in `i` and

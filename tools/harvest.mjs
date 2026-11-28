@@ -343,6 +343,7 @@ function checkTalent(cell, where) {
   if (typeof l !== "object" || l === null) {
     throw new Error(`${where}: the talent part is not a table`);
   }
+  let ranked = 0; // every catch counts in one rank at most
   for (const [key, part] of Object.entries(l)) {
     if (!TALENT_RANKS.has(key)) {
       throw new Error(`${where}: talent part ${key}: not a rank`);
@@ -350,7 +351,8 @@ function checkTalent(cell, where) {
     if (typeof part !== "object" || part === null || !isCount(part.c)) {
       throw new Error(`${where}: talent part ${key}: not a part`);
     }
-    if (part.c > cell.c) {
+    ranked += part.c;
+    if (part.c > cell.c || ranked > cell.c) {
       throw new Error(`${where}: talent part ${key}: more catches than the cell`);
     }
     if (part.i !== undefined && (typeof part.i !== "object" || part.i === null)) {
@@ -629,8 +631,10 @@ function scaleBonusCell(cell, factor, missFactor) {
 // rank's, pieces at least the catches and at most MAX_PIECES per catch; an item scaled to no piece leaves.
 function scaleTalent(l, factor, cellCatches) {
   const out = {};
+  let left = cellCatches; // the ranks together hold the cell's catches at most, also after rounding
   for (const [rank, part] of Object.entries(l)) {
-    const c = Math.min(Math.round(part.c * factor), cellCatches);
+    const c = Math.min(Math.round(part.c * factor), left);
+    left -= c;
     const i = {};
     for (const [itemID, entry] of Object.entries(part.i || {})) {
       const extra = Math.min(Math.round(entry["1"] * factor), c);

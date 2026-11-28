@@ -53,6 +53,13 @@ test("each broken rule is refused with its reason", function()
     end
 end)
 
+test("the two ranks together hold the cell's catches at most", function()
+    eq((check({ ["1"] = rank(4), ["2"] = rank(6) })), true, "4 + 6 of 10")
+    local ok, reason = check({ ["1"] = rank(6), ["2"] = rank(6) })
+    eq(ok, false, "6 + 6 of 10")
+    assert(reason:find("more catches than the cell", 1, true), "the reason: " .. tostring(reason))
+end)
+
 test("the own record written with the talent passes the check", function()
     ns.IsFishingPoleEquipped = function() return true end
     traits = { configs = { [1187] = 4711 }, nodes = { [110293] = { activeRank = 1 } } }

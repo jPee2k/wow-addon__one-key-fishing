@@ -70,11 +70,12 @@ them. Each entry: Decision, Rationale, Alternatives considered.
      sort: it counts in the totals as today and is neither base, camp nor talent (spec 020 decision 33).
   2. The first other slot is the **base**, at `item.sourceQuantity` (new, P6), or its `quantity` when the source
      gave none; its `quantity - sourceQuantity` above 0 is a **merge**, the talent's.
-  3. A later slot: with the lure false, the camp's; with the lure true and the camp mask known and 0, the talent's;
-     with the lure true and a camp bonus (mask above 0) or the camp state unknown, a third non-quest slot or later is
-     the camp's, a second is the camp's when `ns.ItemKind(itemID)` is `"reagents"` or `"other"` or the item is a
-     known camp bonus item (`Camp.KnownBonuses`), else the talent's; a lure or camp state that is unknown is sorted
-     as a lure and a camp (by kind, the third slot the camp's), as FR-007 says.
+  3. A later slot: with the lure false or rank 0 read from the tree, the camp's (and the first slot whole in the
+     base); with the lure true and the camp mask known and 0, the talent's; with the lure true and a camp bonus (mask
+     above 0) or the camp state unknown, the camp's when `ns.ItemKind(itemID)` is `"reagents"` or `"other"` or
+     the item is a known camp bonus item (`Camp.KnownBonuses`), else the talent's, and once the talent has one extra
+     (a merge or a slot) every further slot is the camp's; a lure or camp state that is unknown is sorted as a lure
+     and a camp, as FR-007 says. (Built first as "a third slot is always the camp's"; changed in the code review.)
   The talent's pieces go into the shared numbers nowhere (P8); the camp's and the base stay where they are today.
 - **Rationale**: section 6 ran exactly these rules over the spike's 667 catches: no slot sorted wrong, the base of
   the lure sessions equals the catches without one. Sorting an unknown lure or camp as "maybe both" keeps the camp's
@@ -164,7 +165,7 @@ them. Each entry: Decision, Rationale, Alternatives considered.
   - `AddCell` adds the raw cell's `l` (every rank) into `sum.l` before the camp and water filters, and into every tag
     sub-sum it adds the cell to (`sum.subs`, `rawAll`): `l` is cell-wide, so every camp choice and every pool or open
     water choice takes the same talent rate (P8). Another player's `l` goes into its part of the sum and is weighted
-    by the factor of its catches (`WeightFactors`), as the harvest scales a contributor's `l` (changed in the code
+    by the factor of its catches before the filters (`WeightFactors` over `tc`), as the harvest scales a contributor's `l` (changed in the code
     review: unweighted, one record could set a place's talent rate however many players fished there).
   - `BuildView` gives each item, for every rank `r` whose `sum.l[r].c` is above 0, `item.talent[r] = { chance,
     perCatch }`, the extras per catch of that rank (`x / l.c`, `p / l.c`); an item that only came as an extra joins
@@ -183,9 +184,9 @@ them. Each entry: Decision, Rationale, Alternatives considered.
     (the default index, the switch off) adds a line from `item.talent` for the player's rank, or rank 1 when the
     player has none, the same text as the row tooltip's (one key): "Without Luremaster: <chance>, with rank r:
     <chance>".
-  - UI (as built): a small button with the talent's icon at the end of the first row of buttons in the three tabs
-    (What can be caught here, the catalog, the best places), grey while off, its state ("Luremaster: Off / Rank 1 /
-    Rank 2") in its tooltip: a text button did not fit the best places' rows (580 wide, both rows full). A menu like the
+  - UI (as built): a filter button "Luremaster: Off / Rank 1 / Rank 2" like the others, after Source in row A of What
+    can be caught here and the catalog, and in a row C of its own in the best places (580 wide, rows A and B full;
+    an icon button first built there was replaced for the same wording as the other filters). A menu like the
     Skill menu (`ns.OpenRadioMenu`; the entries "Off", "Rank %d", the own rank
     "Rank %d (yours)": new keys, since the Skill menu's "Up to %d (yours)" does not fit); a rank offered when `HasTalentData(rank)`; the button hidden when neither rank has data. A second tag
     icon (the talent spell's icon, `C_Spell.GetSpellTexture(1225455)`, a lure's icon when it gives none) on an item row
