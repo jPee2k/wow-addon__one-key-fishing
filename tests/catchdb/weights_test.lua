@@ -171,4 +171,5 @@ test("another player's Luremaster part is weighted like its catches (spec 028)",
     assert(rare and rare.talent and rare.talent[1], "the extra is listed")
     -- The 10,000 catches are capped at a fifth, (600 + T) / 5 = T = 150: its l counts 150 / 10,000 too.
     near(rare.talent[1].chance, 150 / 750, "capped, not 10,000 / 10,600")
+    eq(rare.catches, 10000, "its catches are the raw ones, as a listed item's")
 end)

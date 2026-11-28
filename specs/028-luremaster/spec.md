@@ -167,7 +167,9 @@ with a lure in the bags: none (the key applies it); with the setting off: none.
 
 - **The rank or the lure unknown at a cast** (the talent data not readable yet after login, or the lure changed
   between the cast's start and its loot): the base and the camp's extras are recorded as always; the talent's extras
-  are recorded nowhere, and the catch counts in no rank's catches that could have had one (R7).
+  are recorded nowhere, and the catch counts in no rank's catches that could have had one (R7). Recorded nowhere,
+  they are not the account's own catch either (a trophy among them is not marked caught and gets no first-catch
+  notice): the limit spec 023 accepts for a catch the database does not record; the item counts when caught again.
 - **The lure or the camp state unknown at a cast**: its later slots are sorted as under a lure and a camp (FR-007): a
   camp item stays in the shared numbers, a fish of the water leaves them.
 - **Rank 0 read, extras seen anyway** (a wrong read): the extras still leave the shared numbers (by the loot), and

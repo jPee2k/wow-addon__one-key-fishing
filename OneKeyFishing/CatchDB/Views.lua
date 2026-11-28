@@ -680,17 +680,20 @@ function BuildView(scope, sum, rules, missSum)
     end
     -- The Luremaster part (spec 028, research P13): each listed item's extras per catch of every rank with data, from
     -- the scope's l (another player's weighted as its catches); with the switch on a rank, its extras join the shown
-    -- chance and pieces (the base kept in baseChance / basePieces), and an item only in l joins the list.
-    local talentSum = {}
+    -- chance and pieces (the base kept in baseChance / basePieces), and an item only in l joins the list with its raw
+    -- extra catches as its catches (as a listed item's are raw).
+    local talentSum, talentRaw = {}, {}
     AddTalent(talentSum, sum.l)
+    AddTalent(talentRaw, sum.l)
     for id, part in pairs(sum.parts) do
         AddTalent(talentSum, part.l, factors[id])
+        AddTalent(talentRaw, part.l)
     end
-    local talents = {}
+    local talents, rawTalents = {}, {}
     for key, part in pairs(talentSum) do
         local rank = tonumber(key)
         if rank and part.c > 0 then
-            talents[rank] = part
+            talents[rank], rawTalents[rank] = part, talentRaw[key]
         end
     end
     if next(talents) then
@@ -702,8 +705,9 @@ function BuildView(scope, sum, rules, missSum)
         for itemID, extra in pairs(chosen and chosen.i or {}) do
             local shown = rules.mine or seed[itemID] or own[itemID] or (reporters[itemID] or 0) >= NEW_ITEM_REPORTERS
             if not byID[itemID] and shown and extra[1] > 0 then
-                byID[itemID] = { itemID = itemID, catches = extra[1], chance = 0, pieces = 0,
-                    reporters = reporters[itemID] or 0, inSeed = seed[itemID] == true, ranges = sum.ranges[itemID] }
+                byID[itemID] = { itemID = itemID, catches = rawTalents[sum.talent].i[itemID][1], chance = 0,
+                    pieces = 0, reporters = reporters[itemID] or 0, inSeed = seed[itemID] == true,
+                    ranges = sum.ranges[itemID] }
                 table.insert(items, byID[itemID])
             end
         end

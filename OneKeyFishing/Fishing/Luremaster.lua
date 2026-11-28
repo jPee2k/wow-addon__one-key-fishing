@@ -67,7 +67,7 @@ function Luremaster.LureEnchant()
         return false
     end
     if C_PaperDollInfo and C_PaperDollInfo.GetTemporaryEnchantmentInfo then
-        local info = C_PaperDollInfo.GetTemporaryEnchantmentInfo(INVSLOT_MAINHAND or 16)
+        local info = C_PaperDollInfo.GetTemporaryEnchantmentInfo(ns.GameData.EquipSlots.mainHand)
         if info == nil then
             return false
         end

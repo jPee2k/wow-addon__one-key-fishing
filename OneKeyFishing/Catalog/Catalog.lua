@@ -855,7 +855,7 @@ end
 -- The talent's icon (its spell's, the same in every language), or a lure's when the game gives none (spec 028).
 function Catalog.TalentIcon()
     local icon = C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(ns.GameData.Luremaster.spell)
-    return icon or C_Item.GetItemIconByID(6532) -- Bright Baubles
+    return icon or C_Item.GetItemIconByID(ns.GameData.Luremaster.iconItem)
 end
 
 -- The "Caught in" lines of an item tooltip (FR-017): up to three { zone, right } pairs from the default index, stale

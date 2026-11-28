@@ -624,10 +624,9 @@ end
 
 -- Item ID -> pieces of one catch, each capped at MAX_PIECES. With the sorted catch (Luremaster.Sort, spec 028) the
 -- talent's slots are left out and the base slot counts at its base pieces: the shared numbers hold the base and the
--- camp's extras only (research P8); the fished quest items count as before. Second value: item ID -> true for the
--- items left out, still the own catch's (Settle), even when the talent's part records them nowhere (FR-012).
+-- camp's extras only (research P8); the fished quest items count as before.
 local function CatchItems(items, sorted)
-    local pieces, left = {}, {}
+    local pieces = {}
     for i, item in ipairs(items) do
         local itemID = item.itemID
         local count = math.max(1, item.quantity or 1)
@@ -635,15 +634,12 @@ local function CatchItems(items, sorted)
             count = sorted.base[i]
         elseif sorted and sorted.talent[i] then
             count = nil
-            if itemID then
-                left[itemID] = true
-            end
         end
         if itemID and count then
             pieces[itemID] = math.min(MAX_PIECES, (pieces[itemID] or 0) + count)
         end
     end
-    return pieces, left
+    return pieces
 end
 
 -- The talent's part of one catch for Settle, or nil when the cast could not have had a proc (spec 028 FR-011, FR-012):
@@ -746,9 +742,10 @@ end
 -- An item new to the account's own catch fires ITEM_FIRST_CAUGHT(itemID, castID) once the cast is written (spec 023);
 -- the own items are read before the write, so the first catch is seen even before any view built them.
 -- talent (spec 028): the catch's talent part from TalentItems, written into l[rank] of both tables (a caught cast
--- that could have had a proc); its items count as the own catch's too (a trophy that came as an extra), as do the
--- items of left (CatchItems' second value: the talent's slots of a cast whose state was not known).
-local function Settle(cast, caught, castID, talent, left)
+-- that could have had a proc); its items count as the own catch's too (a trophy that came as an extra). The talent's
+-- slots of a cast whose state was not known are recorded nowhere (FR-012), so they are not the own catch's either:
+-- the limit of spec 023 research R3 for a catch the database does not record; the item counts when caught again.
+local function Settle(cast, caught, castID, talent)
     local own = caught and P.OwnItems()
     local seconds = math.max(1, math.floor((cast.stop or GetTime()) - cast.start + 0.5))
     local cells, build = TargetCells(cast.key)
@@ -783,7 +780,7 @@ local function Settle(cast, caught, castID, talent, left)
         end
     end
     local first = {}
-    for _, list in ipairs({ caught or {}, talent and talent.items or {}, caught and left or {} }) do
+    for _, list in ipairs({ caught or {}, talent and talent.items or {} }) do
         for itemID in pairs(list) do
             if not own[itemID] then
                 own[itemID] = true

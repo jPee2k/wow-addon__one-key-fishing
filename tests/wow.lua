@@ -2211,7 +2211,6 @@ function GetWeaponEnchantInfo()
     return weapon_enchant
 end
 
-INVSLOT_MAINHAND = 16
 C_PaperDollInfo = {
     GetTemporaryEnchantmentInfo = function(slot)
         local enchant = rawget(_G, "temp_enchant")
