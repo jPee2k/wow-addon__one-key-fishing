@@ -46,3 +46,24 @@ test("a caught item carries the loot slot's quality, else the item's, else none"
     eq(caught[2].quality, 3, "the item's quality when the slot has none")
     eq(caught[3].quality, nil, "an unknown item without a slot quality has none")
 end)
+
+-- Spec 028, research P6: each item carries the quantity its loot source gives (GetLootSourceInfo's GUID, quantity
+-- pairs, summed), nil when the source gives none.
+test("a caught item carries the quantity of its loot source", function()
+    local caught
+    ns.On("FISH_CAUGHT", function(items) caught = items end)
+    fish_cast({ { KNOWN, 2 }, { 13422, 3 }, { 6358, 2 } }, nil, nil, { 1, 3, { 1, 1 } })
+    eq(caught[1].sourceQuantity, 1, "a merged slot of 2 from a source of 1")
+    eq(caught[1].quantity, 2, "the slot's quantity stays")
+    eq(caught[2].sourceQuantity, 3, "a stack by nature")
+    eq(caught[3].sourceQuantity, 2, "two pairs summed")
+end)
+
+test("without a source quantity the item has none, and nothing else changes", function()
+    local caught
+    ns.On("FISH_CAUGHT", function(items) caught = items end)
+    fish_cast({ { KNOWN, 2 } })
+    eq(caught[1].sourceQuantity, nil, "no source quantity")
+    eq(caught[1].quantity, 2, "the quantity")
+    eq(caught[1].itemID, KNOWN, "the ID")
+end)

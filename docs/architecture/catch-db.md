@@ -180,6 +180,35 @@ kept apart inside the cell.
   builds the cell's totals as their sum, and drops a contribution's pool part beside bonus parts
   (`withoutPoolBesideBonus`: their overlap is not in the data).
 
+## The Luremaster part
+
+A cell's optional `l` (spec 028, data-model.md of specs/028-luremaster): `l["<rank>"] = { c, i = { [itemID] = {
+extra catches, extra pieces } } }`, the rank as a string. `c` counts the catches that could have had a proc (a lure
+on and rank 1 or 2, `Luremaster.CouldProc`), `i` the talent's extras: a later slot is an extra catch and its pieces,
+a merge pieces only. It is exclusive: `CatchItems(items, sorted)` writes the base slot at its base pieces and the
+camp's slots into `c`, `i` and `q` as before, and leaves the talent's slots out; `Settle(cast, caught, castID,
+talent)` writes `l` into both target cells (`TalentPart`, which resets `P.talentData`). A cast whose state is unknown
+writes no `l`; a miss neither. The own items (`AddItemsOf`) read `l` too, so a trophy that came as an extra is
+caught, and `ITEM_FIRST_CAUGHT` fires for it.
+
+- The check (`CheckTalent` in `CheckCell`, mirrored by `checkTalent` in `tools/harvest.mjs`): keys "1" or "2" only, `c`
+  a count, the ranks' together within the cell's (a catch counts in one rank; the harvest's scaling keeps it), each item two counts with the extra catches at most `c`, the pieces at least the
+  catches, at least 1, at most `MAX_PIECES * c`.
+- The views: `AddCell` sums every cell's `l` into `sum.l` before the filters (another player's into its part of the
+  sum, weighted in `BuildView` by the factor of its catches before the water and camp filters, `tc`, as the harvest
+  scales it), also into the tag sub-sums,
+  since the talent and the camp roll apart; `BuildView` gives each listed item `item.talent[rank] = { chance, perCatch }` (the
+  extras per catch of the rank, scaled by the item's base in the whole scope, `sum.lb`, over its base in the cells
+  that hold the rank, `bc` and `bi` of `sum.l`, both before the water and camp filters: a proc is a second roll of
+  the water's loot; never scaled up from fewer than `MIN_TALENT_BASE` base catches), and with `filter.talent` a rank adds its extras to the item's chance and pieces (the
+  base kept in `baseChance` / `basePieces`, the chance at most 1: a water filter's base comes from its sample, the
+  talent's rate from the whole cell); an item only in `l` is listed only then. `FilterKey` has a fifth field
+  (the rank, `-` when off). `CatchDB.HasTalentData(rank)` answers whether a counted cell holds the rank (cached in
+  `P.talentData` like `P.bonusData`); `AddReports` counts the items of `l`, so `Reporters` and `ScanItems` see them.
+- `CatchDB.DescribeTalentData()`: the own talent part by rank for the debug report.
+- The harvest carries `l`: `cleanCell`, `checkCell`, `sumContributions` (per rank), `scaleCell` (`scaleTalent`, with
+  the cell's factor) and `cellLines` (after `q`).
+
 ## Checking a received record
 
 `CatchDB.CheckRecord(record)` checks a received record like the harvest's `checkRecord`, but rejects it whole.

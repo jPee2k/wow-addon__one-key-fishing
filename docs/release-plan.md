@@ -25,6 +25,7 @@ goes into [tech-debt.md](tech-debt.md) and a 1.2.x patch.
 | V36 | Search folds accents on deDE / frFR clients | Search a name with an accent typed without it on such a client | `specs/005-catch-catalog/verification.md` |
 | V44 | Lure and pole requirements read the base Fishing skill | A character whose base skill is below a lure's requirement but above it with the pole's bonus | `specs/008-architecture-alignment/verification.md` |
 | V78 | An export near 256 KB shows, copies and pastes whole in the settings page's edit box (149 KB seen) | Export from a store that gives a string above 200 KB (the hint says its size), paste and import it on another account: every record counted, no "incomplete" | `specs/027-import-export/verification.md` |
+| A3 (028) | A Luremaster merge shows the same way in a pool | Fish a pool with a lure: a fish of quantity 2 reads source 1 in `/okf debug` | `specs/028-luremaster/verification.md` |
 | R11 | Journeyman from skill 50; Artisan from skill 225 and level 35 | At Nat Pagle with skill 225 and level 35: the quest is offered | `specs/001-interface-language/verification.md` |
 | R12 | The German name of Old Man Heming | A deDE client at Heming before his tooltip loaded | `specs/001-interface-language/verification.md` |
 
@@ -43,7 +44,9 @@ goes into [tech-debt.md](tech-debt.md) and a 1.2.x patch.
 - [checklists/interface-language.md](checklists/interface-language.md): the rank notices at skill 225 and level 35
   (Nat Pagle); Korean and Chinese on a client in another language (deferred until a player reports it).
 - [checklists/item-kinds.md](checklists/item-kinds.md): a new trophy (steps 5-7: the gold notice, the rare sound, the
-  count), accepted on 2026-11-23 until a weighed fish new to the account bites.
+  count), accepted on 2026-11-23 until a weighed fish new to the account bites. **The gold notice confirmed on
+  2026-11-27** (42 Pound Redgill, Moonglade) and its check mark in the catalog (7/36, step 7, 2026-11-28); the rare
+  sound, the notice with catch notifications off and a second catch of it (step 6) stay accepted.
 
 ## 1.6.0 (released 2026-11-23)
 
@@ -78,7 +81,10 @@ upload (`OneKeyFishing-1.5.2-forever.zip`). No `VERIFY` marker.
 - Next harvest: the seed of epoch 9 keeps a weighted cell's time scaled by its casts' factor; `tools/harvest.mjs` now
   scales it with its catches (spec 024: the best places' pace): done by the harvest of 1.6.0 (epoch 10).
 - Open after the release: `FishedQuestItems` lists 19806 but not 19803 and 19805, the other Extravaganza fish; check
-  at the contest of 2026-11-29 whether they come as an extra loot slot (spec 024).
+  at the contest of 2026-11-29 whether they come as an extra loot slot (spec 024). Since spec 028 `Camp` takes every
+  item of the quest kind (`GameData/ItemKinds.lua`, which lists 19803 to 19805) as a fished quest item too, and
+  the Luremaster sort leaves it out: if one of them comes as the catch itself (alone, or first beside another fish),
+  the sort needs it as the base instead.
 
 ## 1.5.1 (released 2026-11-22)
 

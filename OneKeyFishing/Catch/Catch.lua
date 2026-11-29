@@ -1,10 +1,30 @@
 -- Catch: turns casts and fishing loot into FISH_CAUGHT / FISH_MISSED messages, and the game's fish lines into
 -- FISH_ESCAPED (castID: the fish got away or none was hooked, the answer of a hook press without a catch).
--- FISH_CAUGHT items are { link, itemID, quantity, quality }; quality is the loot slot's (or the item's) quality.
+-- FISH_CAUGHT items are { link, itemID, quantity, quality, sourceQuantity }; quality is the loot slot's (or the
+-- item's) quality; sourceQuantity is what the slot's loot source gives (GetLootSourceInfo), nil when it gives none: a
+-- Luremaster merge shows as a slot quantity above it (spec 028, research P6).
 -- Casts are numbered: FISH_CAUGHT (items, castID) and FISH_MISSED (castID) name the cast they settle, and every
 -- earlier cast is settled with it (no message comes for those). Whether a catch came from a pool is not known: in
 -- Forever a pool catch has the bobber (35591) as its loot source, like open water (V3, seen 2026-11-06).
 local _, ns = ...
+
+-- The quantity the slot's loot sources give: GetLootSourceInfo returns GUID, quantity pairs (seen in the spike of
+-- 2026-11-27/28: a Luremaster merge reads 2 in the slot and 1 from the bobber, a stack by nature the same in both).
+-- nil when the call is missing or gives no quantity.
+local function SourceQuantity(slot)
+    if not GetLootSourceInfo then
+        return nil
+    end
+    local values = { GetLootSourceInfo(slot) }
+    local total
+    for i = 2, #values, 2 do
+        local quantity = values[i]
+        if type(quantity) == "number" and not ns.IsSecret(quantity) then
+            total = (total or 0) + quantity
+        end
+    end
+    return total
+end
 
 -- How long after the channel ends fishing loot may still arrive.
 local LOOT_GRACE = 1
@@ -40,7 +60,8 @@ ns.RegisterEvent("LOOT_READY", function()
             if quality == nil and itemID and C_Item.GetItemQualityByID then
                 quality = C_Item.GetItemQualityByID(itemID)
             end
-            table.insert(items, { link = link, itemID = itemID, quantity = quantity or 1, quality = quality })
+            table.insert(items, { link = link, itemID = itemID, quantity = quantity or 1, quality = quality,
+                sourceQuantity = SourceQuantity(i) })
         end
     end
     ns.Fire("FISH_CAUGHT", items, castID)

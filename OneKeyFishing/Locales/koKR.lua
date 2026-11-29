@@ -530,4 +530,27 @@ ns.AddTranslation("koKR", "한국어", function(L)
         "이 텍스트는 더 새로운 버전의 애드온에서 왔습니다: OneKeyFishing을 업데이트하세요."
     L["The text is damaged: copy the whole string again."] = "텍스트가 손상되었습니다: 전체 텍스트를 다시 복사하세요."
     L["Imported: %d new, %d already known, %d your own, %d refused."] = "가져옴: 새 기록 %d개, 이미 있음 %d개, 내 기록 %d개, 거부 %d개."
+
+    -- The Luremaster switch and its tooltip line (spec 028): Catalog.lua
+    L["Luremaster: Off"] = "미끼의 대가: 끔"
+    L["Luremaster: Rank 1"] = "미끼의 대가: 1등급"
+    L["Luremaster: Rank 2"] = "미끼의 대가: 2등급"
+    L["Without Luremaster: %s, with rank %d: %s"] = "미끼의 대가 없이: %s, %d등급: %s"
+
+    -- The Luremaster button's menu and tooltip (spec 028): CatchHere.lua
+    L["Rank %d"] = "%d등급"
+    L["Rank %d (yours)"] = "%d등급 (내 등급)"
+    L["Adds the extra fish of the Luremaster talent at the chosen rank to the chances, pieces and gold per hour."] =
+        "선택한 등급의 미끼의 대가 특성이 주는 추가 물고기를 확률, 개수, 시간당 골드에 더합니다."
+
+    -- The Luremaster rows of the statistics (spec 028): StatsFrame.lua
+    L["Luremaster extra fish"] = "미끼의 대가 추가 물고기"
+    L["Luremaster value"] = "미끼의 대가 가치"
+    L["Extra pieces the Luremaster talent brought."] = "미끼의 대가 특성이 더 가져온 개수."
+    L["Value of the extra pieces of the Luremaster talent."] = "미끼의 대가 특성으로 더 나온 개수의 가치."
+
+    -- The Luremaster notice and its setting (spec 028): Fishing/Luremaster.lua, Settings.lua
+    L["Luremaster works only with a lure on the pole, and there is none in your bags."] =
+        "미끼의 대가는 낚싯대에 미끼가 있어야 작동하는데, 가방에 미끼가 없습니다."
+    L["Warn when Luremaster has no lure"] = "미끼의 대가에 쓸 미끼가 없으면 알림"
 end)

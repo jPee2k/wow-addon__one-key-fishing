@@ -8,6 +8,8 @@
 --
 -- Game data a test can set (before load_addon() where a module reads it at load time):
 --   bag_items[itemID] = count           C_Item.GetItemCount
+--   worn_items[itemID] = true           C_Item.IsEquippedItem
+
 --   item_cooldowns[itemID] = { start, duration }   C_Container.GetItemCooldown
 --   item_prices[itemID] = copper        vendor price from C_Item.GetItemInfo
 --   weapon_enchant = true               GetWeaponEnchantInfo (a lure on the pole)
@@ -22,6 +24,11 @@
 --   player_map_position = { x, y }      C_Map.GetPlayerMapPosition (nil: no position, as in an instance)
 --   fishing_rank = 150                  the Fishing rank from GetProfessions / GetProfessionInfo (nil: not learned)
 --   loot_sources[slot] = guid           GetLootSourceInfo of the open loot window
+--   loot_source_quantities[slot] = n    GetLootSourceInfo also returns the quantity (n, or a list { n1, n2 } of
+--                                       several sources: GUID, quantity pairs); nil: the GUID only (spec 028)
+--   temp_enchant = { enchantID = n }    the main hand's temporary enchant: C_PaperDollInfo's
+--                                       GetTemporaryEnchantmentInfo(16) and GetWeaponEnchantInfo's 4th value
+--   traits = { configs = { [treeID] = configID }, nodes = { [nodeID] = { activeRank = n } } }   C_Traits (spec 028)
 --   soft_target_guid = guid             UnitGUID("softinteract") (default nil: no soft target)
 --   build_version = "1.60.2"            the version string of GetBuildInfo (default "1.60.1")
 --   commodity_results[itemID] = { { unitPrice, quantity } }, commodity_total[itemID] = n,
@@ -644,6 +651,11 @@ function Frame:SetTexture(texture)
     self.texture = texture
 end
 
+-- A texture shown in grey (spec 028: the Luremaster button while off).
+function Frame:SetDesaturated(desaturated)
+    self.desaturated = desaturated and true or false
+end
+
 -- A frame's or texture's alpha (1 until set).
 function Frame:SetAlpha(alpha)
     self.alpha = alpha
@@ -1100,6 +1112,8 @@ Settings = {
 -- Game state and API
 ---------------------------------------------------------------------------
 bag_items = {}
+worn_items = {}
+
 bindings = {} -- binding name -> its keys, in the game's order
 item_cooldowns = {}
 item_prices = {}
@@ -1237,7 +1251,11 @@ C_QuestLog = {
 }
 
 requested_spells = {}
+spell_textures = {} -- spellID -> fileID for C_Spell.GetSpellTexture (spec 028); nil: no icon
 C_Spell = {
+    GetSpellTexture = function(spellID)
+        return spell_textures[spellID]
+    end,
     GetSpellSubtext = function(spellID)
         return spell_subtexts[spellID] or ""
     end,
@@ -1306,6 +1324,9 @@ end
 C_Item = {
     GetItemCount = function(itemID)
         return bag_items[itemID] or 0
+    end,
+    IsEquippedItem = function(itemID)
+        return worn_items[itemID] == true
     end,
     IsUsableItem = function()
         return true
@@ -2164,8 +2185,22 @@ function GetUnitName(unit)
     end
 end
 loot_sources = {}
+loot_source_quantities = {}
 function GetLootSourceInfo(slot)
-    return loot_sources[slot]
+    local quantity = loot_source_quantities[slot]
+    if quantity == nil then
+        return loot_sources[slot]
+    end
+    local guid = loot_sources[slot] or "GameObject-0-0-0-0-35591-0000000000"
+    if type(quantity) == "table" then
+        local values = {}
+        for _, n in ipairs(quantity) do
+            values[#values + 1] = guid
+            values[#values + 1] = n
+        end
+        return unpack(values)
+    end
+    return guid, quantity
 end
 function UnitChannelInfo(unit)
     local info = rawget(_G, "channel_info")
@@ -2176,8 +2211,36 @@ end
 function UnitCastingInfo() end
 
 function GetWeaponEnchantInfo()
+    local enchant = rawget(_G, "temp_enchant")
+    if enchant then
+        return true, 600000, 0, enchant.enchantID
+    end
     return weapon_enchant
 end
+
+C_PaperDollInfo = {
+    GetTemporaryEnchantmentInfo = function(slot)
+        local enchant = rawget(_G, "temp_enchant")
+        if slot == 16 and enchant then
+            return { enchantID = enchant.enchantID, remainingTimeMs = 0, chargesRemaining = 0,
+                hasExpirationTime = true }
+        end
+    end,
+}
+
+-- The Legacy talent trees (spec 028): traits.configs[treeID] -> configID, traits.nodes[nodeID] -> the node info.
+traits = { configs = {}, nodes = {} }
+C_Traits = {
+    GetConfigIDByTreeID = function(treeID)
+        return traits.configs[treeID]
+    end,
+    GetNodeInfo = function(configID, nodeID)
+        if configID == nil then
+            return nil
+        end
+        return traits.nodes[nodeID]
+    end,
+}
 
 function GetBindingKey(name)
     return unpack(bindings[name] or {})
@@ -2293,15 +2356,17 @@ end
 -- Fishing
 ---------------------------------------------------------------------------
 -- One cast in fishing mode: start, `seconds` (default 10), the loot `items` ({ { itemID, quantity } }) or none
--- (a miss), stop, and the second Catch.lua waits before it counts a miss. `sources`: loot_sources of that loot.
-function fish_cast(items, seconds, sources)
+-- (a miss), stop, and the second Catch.lua waits before it counts a miss. `sources`: loot_sources of that loot,
+-- `quantities`: its loot_source_quantities (spec 028).
+function fish_cast(items, seconds, sources, quantities)
     ns.Fire("FISHING_CAST_START", 7620)
     advance(seconds or 10)
     if items then
         loot = { fishing = true, items = items }
         loot_sources = sources or {}
+        loot_source_quantities = quantities or {}
         fire("LOOT_READY")
-        loot, loot_sources = nil, {}
+        loot, loot_sources, loot_source_quantities = nil, {}, {}
     end
     ns.Fire("FISHING_CAST_STOP", 7620)
     advance(2)

@@ -147,6 +147,50 @@ local function CheckBonusParts(cell)
     return true
 end
 
+-- The talent part l of a cell (specs/028-luremaster data-model.md "Validation", research P9): absent, or a table keyed
+-- "1" or "2" (the Luremaster ranks: a talent has no hidden ranks, so another key is a fault); each rank a count c of
+-- catches within the cell's, and items whose extra catches fit c, with at least as many pieces as catches, at least
+-- one, and at most MAX_PIECES per catch of the rank (a merge adds pieces without a catch).
+local TALENT_RANKS = { ["1"] = true, ["2"] = true }
+
+local function CheckTalent(cell)
+    local l = cell.l
+    if l == nil then
+        return true
+    end
+    if type(l) ~= "table" then
+        return false, "the talent part is not a table"
+    end
+    local ranked = 0 -- every catch counts in one rank at most
+    for key, part in pairs(l) do
+        if not TALENT_RANKS[key] then
+            return false, "talent part " .. tostring(key) .. ": not a rank"
+        end
+        if type(part) ~= "table" or not IsCount(part.c) then
+            return false, "talent part " .. key .. ": not a part"
+        end
+        ranked = ranked + part.c
+        if part.c > cell.c or ranked > cell.c then
+            return false, "talent part " .. key .. ": more catches than the cell"
+        end
+        if part.i ~= nil and type(part.i) ~= "table" then
+            return false, "talent part " .. key .. ": items are not a table"
+        end
+        for itemID, entry in pairs(part.i or {}) do
+            if not (IsCount(itemID) and itemID > 0 and itemID <= MAX_ITEM_ID) then
+                return false, "talent part " .. key .. ": item ID " .. tostring(itemID)
+                    .. " is not a positive 32-bit number"
+            end
+            local extra, pieces = type(entry) == "table" and entry[1], type(entry) == "table" and entry[2]
+            if not (IsCount(extra) and IsCount(pieces)) or extra > part.c or pieces < extra or pieces < 1
+                or pieces > MAX_PIECES * part.c then
+                return false, "talent part " .. key .. ": item " .. itemID .. " has impossible counts"
+            end
+        end
+    end
+    return true
+end
+
 local POSITION_FIELDS = { "px", "py" }
 
 local function CheckCell(cell)
@@ -192,6 +236,10 @@ local function CheckCell(cell)
         if not ok then
             return false, "open water: " .. reason
         end
+    end
+    ok, reason = CheckTalent(cell)
+    if not ok then
+        return false, reason
     end
     return CheckBonusParts(cell)
 end

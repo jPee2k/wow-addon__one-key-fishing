@@ -552,6 +552,21 @@ Facts read from the same export for the catch catalog (`specs/005-catch-catalog`
   - A placed Fishing Rack is opened like a container (spell 6247 "Opening"); its loot source is
     `GameObject-...-612090-...`.
   - `C_VignetteInfo.GetVignettes()` returns an empty table there.
+- **The Luremaster talent and the lure** (spike of 2026-11-27/28, build 1.60.1.71139,
+  [luremaster-research.md](luremaster-research.md) section 6; spec 028):
+  - The rank: `C_Traits.GetConfigIDByTreeID(1187)` and `C_Traits.GetNodeInfo(configID, 110293).activeRank`, without
+    Blizzard's Legacy UI loaded. At a login the config is nil until `TRAIT_CONFIG_LIST_UPDATED` (4 to 6 s later); after
+    a `/reload` it is readable at once. `C_SpellBook.IsSpellKnown(1225455)` is true with the talent; `IsPlayerSpell`
+    is a deprecated wrapper (CVar `loadDeprecationFallbacks`, 1 in Forever).
+  - The lure: `C_PaperDollInfo.GetTemporaryEnchantmentInfo(INVSLOT_MAINHAND)` and `GetWeaponEnchantInfo()` give the
+    same enchant ID (265 Bright Baubles, 8773 Camper's Lure); `remainingTimeMs` read 0 for a lure the fishing key
+    applied, still 0 minutes later: the time left is not to be trusted, the enchant ID is. The lures' hidden aura
+    1277246 is not visible to `C_UnitAuras.GetPlayerAuraBySpellID`.
+  - A proc is a second roll of the water's loot: a different item comes as a later loot slot, the same item merges
+    into the slot, whose quantity then exceeds the quantity `GetLootSourceInfo(slot)` returns (GUID, quantity pairs:
+    a merged Raw Redgill reads 2 in the slot and 1 from the bobber); a stack by nature reads the same in both
+    (Stonescale Eel 2 or 3, the Hut's Mageweave Cloth 2). Every slot's source is the bobber.
+  - Neither the talent nor a camp bonus gave anything in Riverglades (map 2548) during the spike.
 
 ## Open questions
 

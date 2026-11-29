@@ -144,12 +144,21 @@ function Bags.DescribeLures()
     return lines
 end
 
--- A lure skipped by mistake gets another chance with every new fishing mode session.
+-- A lure skipped by mistake gets another chance with every new fishing mode session. An attempt still pending when
+-- the mode changes, a fight starts or the character dies is dropped: judged later (with the weapon back in the hand,
+-- or after the use was cut short), it would skip a lure that never had its chance.
 ns.On("MODE_CHANGED", function(isActive)
+    lastLure = nil
     if isActive then
         wipe(skippedLures)
     end
 end)
+
+local function DropLureAttempt()
+    lastLure = nil
+end
+ns.RegisterEvent("PLAYER_REGEN_DISABLED", DropLureAttempt)
+ns.RegisterEvent("PLAYER_DEAD", DropLureAttempt)
 
 -- And once the Fishing skill reaches a requirement that it did not meet at the refusal (a lure offered while the skill
 -- was not known yet). A lure refused with its requirement met was refused for another reason: it stays skipped, so it

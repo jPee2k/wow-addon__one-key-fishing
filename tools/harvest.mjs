@@ -333,6 +333,45 @@ function checkBonusParts(cell, where) {
   checkItems(restItems(cell), cell.c - catches, `${where} (no bonus)`);
 }
 
+// The Luremaster part l of a cell (spec 028, CatchDB/Checks.lua CheckTalent): keyed "1" or "2" (the talent's
+// ranks), each a count c of catches within the cell's and items whose extra catches fit c, with at least as many
+// pieces as catches, at least one, and at most MAX_PIECES per catch of the rank (a merge adds pieces only).
+const TALENT_RANKS = new Set(["1", "2"]);
+
+function checkTalent(cell, where) {
+  const l = cell.l;
+  if (typeof l !== "object" || l === null) {
+    throw new Error(`${where}: the talent part is not a table`);
+  }
+  let ranked = 0; // every catch counts in one rank at most
+  for (const [key, part] of Object.entries(l)) {
+    if (!TALENT_RANKS.has(key)) {
+      throw new Error(`${where}: talent part ${key}: not a rank`);
+    }
+    if (typeof part !== "object" || part === null || !isCount(part.c)) {
+      throw new Error(`${where}: talent part ${key}: not a part`);
+    }
+    ranked += part.c;
+    if (part.c > cell.c || ranked > cell.c) {
+      throw new Error(`${where}: talent part ${key}: more catches than the cell`);
+    }
+    if (part.i !== undefined && (typeof part.i !== "object" || part.i === null)) {
+      throw new Error(`${where}: talent part ${key}: items are not a table`);
+    }
+    for (const [itemID, entry] of Object.entries(part.i || {})) {
+      if (!/^[1-9]\d*$/.test(itemID) || Number(itemID) > MAX_ITEM_ID) {
+        throw new Error(`${where}: talent part ${key}: item ID ${itemID} is not a positive 32-bit number`);
+      }
+      const extra = entry && entry["1"];
+      const pieces = entry && entry["2"];
+      if (!isCount(extra) || !isCount(pieces) || extra > part.c || pieces < extra || pieces < 1
+        || pieces > MAX_PIECES * part.c) {
+        throw new Error(`${where}: talent part ${key}: item ${itemID} has impossible counts`);
+      }
+    }
+  }
+}
+
 // Only the fields the client reads (as Share.lua's CleanCell rebuilds a received cell), as own properties.
 function cleanCell(cell) {
   const items = (source) => Object.fromEntries(Object.entries(source || {})
@@ -352,6 +391,9 @@ function cleanCell(cell) {
   if (cell.q !== undefined) {
     clean.q = Object.fromEntries(Object.entries(cell.q)
       .map(([mask, part]) => [mask, { c: part.c, m: part.m, i: items(part.i) }]));
+  }
+  if (cell.l !== undefined) {
+    clean.l = Object.fromEntries(Object.entries(cell.l).map(([rank, part]) => [rank, { c: part.c, i: items(part.i) }]));
   }
   return clean;
 }
@@ -394,6 +436,9 @@ export function checkCell(cell, key) {
   checkAreas(cell.a, casts, where);
   if (cell.q !== undefined) {
     checkBonusParts(cell, where);
+  }
+  if (cell.l !== undefined) {
+    checkTalent(cell, where);
   }
 }
 
@@ -582,6 +627,27 @@ function scaleBonusCell(cell, factor, missFactor) {
   return { c, m, i, q };
 }
 
+// The Luremaster part l scaled with its cell (spec 028): catches within the scaled cell's, extra catches within the
+// rank's, pieces at least the catches and at most MAX_PIECES per catch; an item scaled to no piece leaves.
+function scaleTalent(l, factor, cellCatches) {
+  const out = {};
+  let left = cellCatches; // the ranks together hold the cell's catches at most, also after rounding
+  for (const [rank, part] of Object.entries(l)) {
+    const c = Math.min(Math.round(part.c * factor), left);
+    left -= c;
+    const i = {};
+    for (const [itemID, entry] of Object.entries(part.i || {})) {
+      const extra = Math.min(Math.round(entry["1"] * factor), c);
+      const pieces = Math.min(Math.max(Math.round(entry["2"] * factor), extra), MAX_PIECES * c);
+      if (pieces >= 1) {
+        i[itemID] = { 1: extra, 2: pieces };
+      }
+    }
+    out[rank] = { c, i };
+  }
+  return out;
+}
+
 function scaleCell(cell, factor, missFactor = factor) {
   const bonus = cell.q ? scaleBonusCell(cell, factor, missFactor) : null;
   const c = bonus ? bonus.c : Math.round(cell.c * factor);
@@ -627,6 +693,9 @@ function scaleCell(cell, factor, missFactor = factor) {
       total -= cut;
     }
     scaled.a = Object.fromEntries(Object.entries(a).filter(([, count]) => count > 0));
+  }
+  if (cell.l) {
+    scaled.l = scaleTalent(cell.l, factor, c);
   }
   return scaled;
 }
@@ -711,6 +780,14 @@ function sumContributions(store) {
         if (raw.c > 0) {
           total.players.add(id);
         }
+      }
+      // The Luremaster part (spec 028), summed per rank: the views read it as extras per catch of that rank.
+      for (const [rank, part] of Object.entries(cell.l || {})) {
+        sum.l = sum.l || {};
+        const total = sum.l[rank] || { c: 0, i: {} };
+        sum.l[rank] = total;
+        total.c += part.c;
+        addItems(total.i, part.i);
       }
     }
     if (sum.q) {
@@ -898,6 +975,9 @@ function cellLines(key, cell) {
       "        ", " },"));
   }
   const items = itemParts(cell.i);
+  // The Luremaster part (spec 028) comes last, so the cell's closing moves after it.
+  const talent = cell.l && Object.keys(cell.l).length > 0;
+  const end = talent ? "," : " },";
   if (cell.q) {
     // The camp bonus parts (spec 020), keyed by the mask as a string: q = { ["1"] = { c, m, [x, r,] k, i } }.
     lines.push(...wrap("      i = {", items, "        ", " },"));
@@ -915,13 +995,22 @@ function cellLines(key, cell) {
       lines.push(...wrap(`        ["${mask}"] = { ${head.join(", ")}, i = {`, itemParts(part.i), "          ",
         " } },"));
     }
-    lines.push("      } },");
+    lines.push(`      }${end}`);
   } else if (cell.p) {
     lines.push(...wrap("      i = {", items, "        ", " },"));
     lines.push(...wrap(`      p = { c = ${cell.p.c}, i = {`, itemParts(cell.p.i), "        ",
-      " } } },"));
+      ` } }${end}`));
   } else {
-    lines.push(...wrap("      i = {", items, "        ", " } },"));
+    lines.push(...wrap("      i = {", items, "        ", ` }${end}`));
+  }
+  if (talent) {
+    // l = { ["1"] = { c, i } }, keyed by the rank as a string.
+    lines.push("      l = {");
+    for (const rank of Object.keys(cell.l).sort(byNumber)) {
+      const part = cell.l[rank];
+      lines.push(...wrap(`        ["${rank}"] = { c = ${part.c}, i = {`, itemParts(part.i), "          ", " } },"));
+    }
+    lines.push("      } },");
   }
   return lines;
 }

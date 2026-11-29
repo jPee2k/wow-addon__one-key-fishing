@@ -14,10 +14,11 @@ local castStart -- GetTime() when the current cast began
 local castChannelStart -- channel start time (ms) of the current cast, which identifies it across a /reload
 
 -- bonusCasts, bonusCatches (spec 020): casts with a camp bonus, and those of them that caught a known bonus item
--- (Fishing/Camp.lua); a bucket saved before them reads them as 0 (Add).
+-- (Fishing/Camp.lua); a bucket saved before them reads them as 0 (Add). talentProcs, talentItems (spec 028): catches
+-- with a Luremaster extra and the extra pieces per item (items keeps every piece); missing in an older bucket.
 local function NewBucket()
     return { casts = 0, catches = 0, misses = 0, modeTime = 0, castTime = 0, items = {}, bonusCasts = 0,
-        bonusCatches = 0 }
+        bonusCatches = 0, talentProcs = 0, talentItems = {} }
 end
 
 local function NewSession()
@@ -171,6 +172,15 @@ function Stats.GetValue(bucket)
     return value
 end
 
+-- The value of a bucket's Luremaster extras (spec 028), as GetValue values its items.
+function Stats.GetTalentValue(bucket)
+    local value = 0
+    for itemID, count in pairs(bucket.talentItems or {}) do
+        value = value + count * ns.Prices.Get(itemID)
+    end
+    return value
+end
+
 function Stats.ResetSession()
     FlushTime()
     ns.charDB.session = NewSession()
@@ -209,13 +219,32 @@ ns.On("FISHING_CAST_STOP", function()
     end
 end)
 
--- The camp bonus of the cast (spec 020): asked from Camp, which keeps a cast's mask until it settles.
+-- The camp bonus of the cast (spec 020): asked from Camp, which keeps a cast's mask until it settles. A catch's loot
+-- is sorted by Luremaster (spec 028), so the talent's second fish is no camp bonus catch.
 local function AddBonus(castID, items)
     local mask = ns.Camp.CastMask(castID)
     if mask > 0 then
         Add("bonusCasts", 1)
-        if ns.Camp.IsBonusCatch(mask, items) then
+        if ns.Camp.IsBonusCatch(mask, items, items and ns.Luremaster.Sort(items, castID)) then
             Add("bonusCatches", 1)
+        end
+    end
+end
+
+-- The Luremaster extras of a catch (spec 028): counted whatever the cast's state, since the loot shows them.
+local function AddTalent(castID, items)
+    local sorted = ns.Luremaster.Sort(items, castID)
+    if sorted.procs == 0 then
+        return
+    end
+    Add("talentProcs", sorted.procs)
+    for i, pieces in pairs(sorted.talent) do
+        local itemID = items[i] and items[i].itemID
+        if itemID then
+            ForEachLiveBucket(function(bucket)
+                bucket.talentItems = bucket.talentItems or {}
+                bucket.talentItems[itemID] = (bucket.talentItems[itemID] or 0) + pieces
+            end)
         end
     end
 end
@@ -223,6 +252,7 @@ end
 ns.On("FISH_CAUGHT", function(items, castID)
     Add("catches", 1)
     AddBonus(castID, items)
+    AddTalent(castID, items)
     for _, item in ipairs(items) do
         local itemID = item.itemID
         if itemID then

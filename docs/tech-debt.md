@@ -117,6 +117,24 @@ Review of the Auctionator prices (spec 019, `/code-review high`, three rounds an
 - **Small repetitions in the scan entries and the scan time** (low, found by review). "No scan while Auctionator is
   in use" is asked in `Auction.CanScan` / `WhyNot`, `ns.UpdateScanButton` and the minimap menu; the last scan's
   date format is written in `UI/Settings.lua` and `UI/StatsFrame.lua`. Direction: one helper for each.
+- **A quick second press after a cast opens a fished container** (medium, seen by the author 2026-11-29). With
+  "Open fished containers" on and a container in the bags, casting and pressing the key again at once opens the
+  container instead of waiting for the bite, and the cast is lost. `Action.Resolve` (`Fishing/Action.lua`) offers
+  "open" whenever `Bags.FindContainer` finds one; the likely cause is a press that reaches the secure button before the
+  key switches to `INTERACTTARGET` for the channel, and the item's use ends the fishing channel. To check in game
+  first: the timing, and whether the channel was already running. Direction: offer "open" only when no fishing channel
+  runs and none started a moment ago (the cast's start time of `Catch/Catch.lua` or `UnitChannelInfo`).
+- **The harvest's outlier report does not read the Luremaster part** (low, spec 028 review). `outlierReport` in
+  `tools/harvest.mjs` flags odd items and pieces of `i` only; an item only in `l`, or extra pieces per catch far above
+  the others', passes without a line, though `l` goes into the seed. Every `l` passed `checkTalent`, and the views
+  weight another player's `l` like its catches. Direction: feed `l`'s items into the item owners and the pieces check.
+- **The statistics window keeps the place of hidden rows** (low, spec 028 review). The camp bonus rows and the three
+  Luremaster rows keep their place while hidden, so Top catches lists 5 items for every player since spec 028 (8
+  before). Direction: lay the rows out from the shown ones and give the room back to Top catches.
+- **The Luremaster rank stays unknown when the talent tree never answers and the spell is not known** (low, spec 028
+  review). The sort then treats a cast as one that could hold the talent's extras (they leave the shared numbers and
+  go into no rank) instead of as rank 0. The tree answered within 6 seconds of every login of the spike. Direction:
+  once the game shows `C_SpellBook.IsSpellKnown` is reliable at login, read "spell not known" as rank 0.
 
 ## History
 

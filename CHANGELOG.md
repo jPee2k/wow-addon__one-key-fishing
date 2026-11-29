@@ -4,6 +4,37 @@ All notable changes to OneKeyFishing are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **Luremaster.** The Legacy talent gives an extra fish now and then while a lure is on your pole. The addon tells
+  that extra fish apart from the catch itself: the shared chances, pieces and gold per hour no longer grow with the
+  talent, so players with and without it see the same numbers for a water, and the talent's part is kept on its own.
+- A **Luremaster** filter button ("Luremaster: Off") on "What can be caught here", the catch catalog and the best
+  places adds the talent's extra fish at the rank you choose (Rank 1 or Rank 2, yours marked), to see what it
+  brings at a water.
+  Items that came as an extra fish carry the talent's icon, and their tooltip shows the chance without and with
+  the talent.
+- The statistics window counts the talent's extra fish and their value, once it brought one; Top catches lists 6
+  items to make room.
+- A notice when you start fishing with the talent, no lure on the pole and none in your bags (**Warn when
+  Luremaster has no lure** in the settings).
+- `/okf debug` has a Luremaster section: the rank, the lure and how the last catches were sorted.
+
+### Fixed
+
+- With a lure and the talent under a Fishing Rack or a Fishing Hut, the talent's extra fish was counted as a camp
+  bonus catch. Only the camp's own extras (a Bloated fish, ore, a herb, cloth and the like) count now.
+- "Cannot apply <lure>, skipping it" no longer comes for a lure whose use was cut short: by leaving fishing mode (it
+  was judged at the next start, with the weapon back in the hand), by a fight or by a death; such a lure was skipped
+  for the whole session.
+
+### Changed
+
+- Players with the Luremaster talent: please update. Older versions share the talent's extra fish as ordinary
+  catches.
+
 ## [1.7.2] - 2026-11-27
 
 ### Fixed

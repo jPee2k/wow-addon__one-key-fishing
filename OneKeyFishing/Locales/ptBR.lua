@@ -566,4 +566,27 @@ ns.AddTranslation("ptBR", "Português", function(L)
     L["The text is damaged: copy the whole string again."] = "O texto está danificado: copie o texto inteiro de novo."
     L["Imported: %d new, %d already known, %d your own, %d refused."] =
         "Importado: %d novos, %d já conhecidos, %d seus, %d recusados."
+
+    -- The Luremaster switch and its tooltip line (spec 028): Catalog.lua
+    L["Luremaster: Off"] = "Mestre das Iscas: Não"
+    L["Luremaster: Rank 1"] = "Mestre das Iscas: grau 1"
+    L["Luremaster: Rank 2"] = "Mestre das Iscas: grau 2"
+    L["Without Luremaster: %s, with rank %d: %s"] = "Sem Mestre das Iscas: %s, com grau %d: %s"
+
+    -- The Luremaster button's menu and tooltip (spec 028): CatchHere.lua
+    L["Rank %d"] = "Grau %d"
+    L["Rank %d (yours)"] = "Grau %d (o seu)"
+    L["Adds the extra fish of the Luremaster talent at the chosen rank to the chances, pieces and gold per hour."] =
+        "Soma os peixes extras do talento Mestre das Iscas, no grau escolhido, às chances, às peças e ao ouro por hora."
+
+    -- The Luremaster rows of the statistics (spec 028): StatsFrame.lua
+    L["Luremaster extra fish"] = "Mestre das Iscas: peixes extras"
+    L["Luremaster value"] = "Mestre das Iscas: valor"
+    L["Extra pieces the Luremaster talent brought."] = "Peças extras trazidas pelo talento Mestre das Iscas."
+    L["Value of the extra pieces of the Luremaster talent."] = "Valor das peças extras do talento Mestre das Iscas."
+
+    -- The Luremaster notice and its setting (spec 028): Fishing/Luremaster.lua, Settings.lua
+    L["Luremaster works only with a lure on the pole, and there is none in your bags."] =
+        "Mestre das Iscas só funciona com uma isca na vara, e não há nenhuma nas suas bolsas."
+    L["Warn when Luremaster has no lure"] = "Avisar quando o Mestre das Iscas estiver sem isca"
 end)
