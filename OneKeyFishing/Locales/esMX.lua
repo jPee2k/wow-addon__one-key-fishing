@@ -214,8 +214,7 @@ ns.AddTranslation("esMX", "Español (AL)", function(L)
     L["Show session fishing time under the indicator"] = "Mostrar el tiempo de pesca de la sesión bajo el indicador"
     L["Pause the fishing timer while AFK"] = "Pausar el temporizador de pesca mientras estás ausente"
     L["Remind me about the next Fishing rank"] = "Recordarme el siguiente nivel de Pesca"
-    L["Use scanned auction prices for catch value"] =
-        "Usar los precios de subasta escaneados para el valor de las capturas"
+    L["Use auction prices for catch value"] = "Usar los precios de subasta para el valor de las capturas"
     L["Zoom the camera while fishing"] = "Acercar la cámara al pescar"
     L["Show the minimap button"] = "Mostrar el botón del minimapa"
     L["not bound"] = "sin asignar"
@@ -481,6 +480,7 @@ ns.AddTranslation("esMX", "Español (AL)", function(L)
     L["Auction prices"] = "Precios de subasta"
     L["Take prices from Auctionator"] = "Tomar los precios de Auctionator"
     L["Auctionator is not installed."] = "Auctionator no está instalado."
+    L["This version of Auctionator is not supported."] = "Esta versión de Auctionator no es compatible."
     L["Auctionator failed this session: the addon's own scan is in use."] =
         "Auctionator falló en esta sesión: se usa el escaneo propio del addon."
     L["Prices come from the addon's own scan (last scan %s)."] =

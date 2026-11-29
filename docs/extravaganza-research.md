@@ -4,7 +4,7 @@ Pre-spec research (2026-11-23) for two roadmap items taken together: the helper 
 Extravaganza (the Booty Bay fishing contest) and new item kinds in the catch lists (a group for quest fish, a kind for
 the weighed "N Pound" fish). No code is written yet. The design quiz with the author's decisions is
 [section 11](#11-decisions-agreed-with-the-author-2026-11-23); the specs (023 kinds, released in 1.5.2; 025 the helper, after 024 the best places) are listed in
-[ROADMAP.md](ROADMAP.md), "Planned".
+[ROADMAP.md](ROADMAP.md).
 
 Sources and tags used below:
 

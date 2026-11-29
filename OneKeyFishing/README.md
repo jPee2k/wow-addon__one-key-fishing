@@ -110,8 +110,9 @@ Statistics tab.
   **Results** (casts, catches, nothing caught, catches per hour; and, once you fished with a [camp
   bonus](#camp-bonus), casts with a camp bonus and bonus catches; once the [Luremaster](#luremaster) talent brought
   an extra fish, the Luremaster extra fish) and **Money** (value, gold per hour, and the value of Luremaster's extra
-  fish). Top catches lists six items. Hover a row name to see how it is counted. Decimal numbers use your game
-  client's separator (2,5 on a German client), whatever the interface language.
+  fish). Rows that have nothing to show yet stay out and leave no gap; Top catches lists 8 items, or 6 once both
+  the camp bonus and the Luremaster rows are shown. Hover a row name to see how it is counted. Decimal numbers use
+  your game client's separator (2,5 on a German client), whatever the interface language.
 - **Top catches** and **zones** of all time. Items your game client does not know yet are counted too and show by
   their number until the game knows them.
 - **Refresh** recomputes everything now. Otherwise the numbers change only when something happens (a cast, a
@@ -417,7 +418,8 @@ The tooltip of an item in the statistics window's lists shows this price as **Au
 auction addon's own line in the same tooltip may differ: it usually shows the single cheapest auction.
 
 The catch value uses the higher of the vendor and the auction price. To use vendor prices only, turn off **Use
-scanned auction prices for catch value** on the **Auction prices** settings page.
+auction prices for catch value** on the **Auction prices** settings page (it switches Auctionator's prices off as
+well).
 
 ### Prices from Auctionator
 
@@ -444,8 +446,10 @@ the statistics window, the catalog and the catch values follow at once, without 
 The **Auction prices** settings page (**Options → AddOns → OneKeyFishing → Auction prices**) holds both switches,
 says which source is in use and counts your catches by where their price comes from: Auctionator, the addon's
 scan, a vendor only, or no price at all (bound items, which cannot be sold at auction, are not counted). The
-second switch is grey while auction prices are off or Auctionator is not installed. Should Auctionator fail, the
-page says so and the addon's own scan is used until you log in again.
+second switch is grey while auction prices are off or Auctionator is not installed; a version of Auctionator the
+addon cannot use is named as such ("This version of Auctionator is not supported."). Should Auctionator fail, the
+page says so and the addon's own scan is used until you log in again. The counts follow your catches while the page
+is open.
 
 ## Sound effects
 
@@ -519,7 +523,7 @@ The same entry is in the Addon Compartment (the addons button next to the minima
   while the first is off) with the channel's state, what is shared and the current state; see [Shared catch
   database](#shared-catch-database).
 - **Sound effects**: a page of its own, see [Sound effects](#sound-effects).
-- **Auction prices**: a page of its own: **Use scanned auction prices for catch value**, **Take prices from
+- **Auction prices**: a page of its own: **Use auction prices for catch value**, **Take prices from
   Auctionator**, the price source in use and the counts of your catches; see [Auction prices](#auction-prices).
 - **Import and export**: a page of its own, see [Import and export](#import-and-export).
 

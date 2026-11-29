@@ -62,15 +62,21 @@ function Auction.GetState()
     return scanning and "scanning" or "ready"
 end
 
--- The one "can scan now" rule of every scan button and the scan command. Never while the prices come from
--- Auctionator (specs/019-auctionator-prices): the addon then sends no auction request at all.
+-- The one rule whether the addon offers its own scan at all: never while the prices come from Auctionator
+-- (specs/019-auctionator-prices), when the addon sends no auction request. The scan buttons, the minimap menu, the
+-- scan command (through WhyNot) and CanScan ask it (spec 031).
+function Auction.IsOffered()
+    return not ns.Prices.UsesAuctionator()
+end
+
+-- The one "can scan now" rule of every scan button and the scan command.
 function Auction.CanScan()
-    return Auction.GetState() == "ready" and not ns.Prices.UsesAuctionator()
+    return Auction.IsOffered() and Auction.GetState() == "ready"
 end
 
 -- The reason a scan cannot start, in the addon's language; nil when it can or one is running.
 function Auction.WhyNot()
-    if ns.Prices.UsesAuctionator() then
+    if not Auction.IsOffered() then
         return L["Prices come from Auctionator."]
     end
     local state = Auction.GetState()

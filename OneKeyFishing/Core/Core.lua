@@ -96,8 +96,17 @@ local function RecordError(context, err, stack)
         first = now, last = now, count = 1 })
 end
 
+-- The entries ns.RecordEntry recorded this session (the blocked actions, or code loaded after the addon), by context
+-- and message: a repeat of theirs keeps the newest stack and state, also across the attach below. By both, since a Lua
+-- error of the event handler itself runs under the event's name (ns.Safe). In memory only, set by RecordEntry.
+local latestStack = {}
+local function EntryKey(context, message)
+    return tostring(context) .. "\n" .. tostring(message)
+end
+
 -- The saved log at ADDON_LOADED: entries of another version are of code that changed; the ones recorded before the
--- load join them. The result is the log from then on.
+-- load join them. The result is the log from then on. An entry ns.RecordEntry recorded before the load (a blocked
+-- action) gives the saved entry its newer stack (spec 031); a Lua error keeps the first stack it was seen with.
 local function AttachErrorLog(saved)
     local log = {}
     for _, entry in ipairs(saved) do
@@ -106,7 +115,11 @@ local function AttachErrorLog(saved)
         end
     end
     for _, entry in ipairs(errorLog) do
+        local stack = entry.stack
         AddError(log, entry)
+        if latestStack[EntryKey(entry.context, entry.message)] then
+            log[#log].stack = stack -- AddError moved the entry it counted into, or the new one, to the end
+        end
     end
     errorLog = log
     return log
@@ -208,6 +221,7 @@ end
 function ns.RecordEntry(context, message, stack)
     pcall(function()
         stack = stack or ""
+        latestStack[EntryKey(context, message)] = true
         RecordError(context, message, stack)
         local entry = errorLog[#errorLog] -- AddError moves the entry it counted into, or the new one, to the end
         if entry and entry.context == context and entry.message == tostring(message) then

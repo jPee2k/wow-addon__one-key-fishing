@@ -168,8 +168,8 @@ water where mobs can attack (for the combat steps); the auction house for the pr
   a time; the statistics show the scan date and the catch value uses auction prices.
 - [x] **Closed auction house.** `/okf scan` away from the auction house. Expected: a chat line that it must be open;
   the scan button in the settings and the minimap menu is disabled.
-- [x] **Vendor only.** Turn "Use scanned auction prices for catch value" off. Expected: the value falls back to
-  vendor prices.
+- [x] **Vendor only.** Turn "Use auction prices for catch value" ("Use scanned auction prices for catch value" until
+  1.8.0) off. Expected: the value falls back to vendor prices.
 
 ## 8. Next rank reminder
 

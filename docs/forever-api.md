@@ -567,6 +567,12 @@ Facts read from the same export for the catch catalog (`specs/005-catch-catalog`
     a merged Raw Redgill reads 2 in the slot and 1 from the bobber); a stack by nature reads the same in both
     (Stonescale Eel 2 or 3, the Hut's Mageweave Cloth 2). Every slot's source is the bobber.
   - Neither the talent nor a camp bonus gave anything in Riverglades (map 2548) during the spike.
+- **Windows and settings pages** (2026-11-29, build 71139; spec 031, V84 and V85):
+  - After `StopMovingOrSizing`, a dragged window's `GetLeft()` and `GetTop()` give the place it was dropped at in the
+    coordinates `SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)` takes: the statistics window, anchored that
+    way on `OnDragStop`, stays where it was dropped, also after it is closed and opened again.
+  - A canvas page of the Settings panel left selected when the panel closes gets `OnShow` again when the panel
+    reopens on it. Opening the Settings panel closes the addon's statistics window.
 
 ## Open questions
 
@@ -583,8 +589,9 @@ move to "Verified in game":
   ("History", 2026-11-16).
 - Does `GetLootSlotInfo(i)` give the item quality as its 5th value for fishing loot, also for an item the client has
   not cached (the rare sound of spec 013, V51, `docs/checklists/sounds.md` step 3)?
-- Is the auction house in Forever per game mode, per faction or shared? This decides whether auction prices can
-  ever be shared between players (`docs/ROADMAP.md`).
+- Is the auction house in Forever per game mode, per faction or shared? This decides whether the saved auction
+  prices must be kept per game mode (`docs/ROADMAP.md`, "Auction prices per game mode"; sharing prices between
+  players was dropped on 2026-11-29).
 
 Answered on 2026-11-16 (`/run`, see "Verified in game"): addon messages in a custom channel pass again between
 players, also in `OneKeyFishingShare` and from a level 4 character (V19). The channel comes back in its own feature

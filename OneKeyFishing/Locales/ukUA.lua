@@ -210,7 +210,7 @@ ns.AddTranslation("ukUA", "Українська", function(L)
     L["Show session fishing time under the indicator"] = "Показувати час риболовлі за сесію під індикатором"
     L["Pause the fishing timer while AFK"] = "Ставити таймер риболовлі на паузу під час AFK"
     L["Remind me about the next Fishing rank"] = "Нагадувати про наступний ранг риболовлі"
-    L["Use scanned auction prices for catch value"] = "Рахувати вартість улову за сканованими цінами аукціону"
+    L["Use auction prices for catch value"] = "Рахувати вартість улову за цінами аукціону"
     L["Zoom the camera while fishing"] = "Наближати камеру під час риболовлі"
     L["Show the minimap button"] = "Показувати кнопку біля мінікарти"
     L["not bound"] = "не призначено"
@@ -472,6 +472,7 @@ ns.AddTranslation("ukUA", "Українська", function(L)
     L["Auction prices"] = "Ціни аукціону"
     L["Take prices from Auctionator"] = "Брати ціни з Auctionator"
     L["Auctionator is not installed."] = "Auctionator не встановлено."
+    L["This version of Auctionator is not supported."] = "Ця версія Auctionator не підтримується."
     L["Auctionator failed this session: the addon's own scan is in use."] =
         "Auctionator дав збій у цій сесії: використовується власне сканування аддона."
     L["Prices come from the addon's own scan (last scan %s)."] =

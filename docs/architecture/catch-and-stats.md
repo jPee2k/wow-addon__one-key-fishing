@@ -52,16 +52,19 @@ is in use, else the addon's own scanned price; an item Auctionator has no price 
   `Prices.FEW_PIECES` (5) and `Prices.FEW_LOTS` (3); the scan's paging rule reads them too.
 - **Auctionator** (optional; `## OptionalDeps: Auctionator` in the TOC loads it first): only its public
   `Auctionator.API.v1`, every call in `pcall` with the caller name `"OneKeyFishing"`, nothing of its data kept (its
-  database object can be replaced in a session). `Prices.HasAuctionator()`: both `GetAuctionPriceByItemID` and
-  `RegisterForDBUpdate` are functions (read at each call, never at load) and no call failed this session.
+  database object can be replaced in a session). `Prices.AuctionatorStatus()` (spec 031): `"failed"` (a call failed
+  this session), `"missing"` (no global table `Auctionator`), `"unsupported"` (the table is there, but `API.v1` is
+  not, or lacks `GetAuctionPriceByItemID` or `RegisterForDBUpdate`), else `"ready"`, read at each call, never at
+  load; the settings page names the reason by it, and `/okf debug` shows it first on its Auctionator line.
+  `Prices.HasAuctionator()`: the status is `"ready"`.
   `Prices.UsesAuctionator()`: that, with `settings.auctionPrices` and `settings.auctionatorPrices` on.
   `Prices.GetSource()`: `"off"`, `"auctionator"` or `"own"`. Its price is the cheapest unit price of its last scan
   or search, used at any age and without the few-lots rule; a result that is not a number above 0 is no price.
 - **The switches** are written only by `Prices.SetAuctionPrices(on)` and `Prices.SetAuctionator(on)`, which fire
   `SETTINGS_CHANGED` with the key when the value changed.
-- **A failing call**: the first one in a session is logged once (`ns.Safe`), its message kept
-  (`Prices.GetAuctionatorFailure()`), and Auctionator counts as not installed until the next login: the own scan
-  and prices are back. One `PRICES_CHANGED` follows on the next frame (a price is often read in the middle of a
+- **A failing call**: the first one in a session is logged once (`ns.Safe`), its message kept (the "failed:" line of
+  `Prices.Describe()`, the status `"failed"`), and Auctionator counts as not installed until the next login: the own
+  scan and prices are back. One `PRICES_CHANGED` follows on the next frame (a price is often read in the middle of a
   redraw); no `SETTINGS_CHANGED`, since no setting changed.
 - **The update notice**: one `RegisterForDBUpdate` at `PLAYER_LOGIN` (it cannot be removed). Its notices come after
   each of Auctionator's searches and at the end of its scan; while Auctionator is in use a burst of them gives one
@@ -125,9 +128,10 @@ Rebuilt in spec 018 ([specs/018-auction-scan](../../specs/018-auction-scan/), th
 - **The guard**: the item of the scan's request that was unanswered when the line stalled is remembered in
   `scanGuard.items[itemID] = group`, also when the window was closed and opened again on a silent line; a late
   response forgets it. `scanGuard.version` is the addon version: another version empties the table.
-- `Auction.GetState()` (`"closed"`, `"ready"`, `"scanning"`, `"stalled"`), `Auction.CanScan()` (the one "can scan
-  now" rule of every entry), `Auction.WhyNot()` (the localized reason), `Auction.GetProgress()` (scanning, done,
-  total), `Auction.Describe()` (the debug report's "Auction scan" lines). `AUCTION_STATE` fires on every change of
-  the state and the progress.
+- `Auction.GetState()` (`"closed"`, `"ready"`, `"scanning"`, `"stalled"`), `Auction.IsOffered()` (spec 031: the
+  one rule whether the addon offers its scan at all, false while `Prices.UsesAuctionator()`; the scan buttons, the
+  minimap menu, `CanScan` and `WhyNot` ask it), `Auction.CanScan()` (the one "can scan now" rule of every entry),
+  `Auction.WhyNot()` (the localized reason), `Auction.GetProgress()` (scanning, done, total), `Auction.Describe()`
+  (the debug report's "Auction scan" lines). `AUCTION_STATE` fires on every change of the state and the progress.
 - Never: `C_AuctionHouse.SearchForItemKeys` (never answered), `SendBrowseQuery`, `ReplicateItems`; no scan starts
   without a press.

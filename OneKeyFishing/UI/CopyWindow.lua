@@ -7,19 +7,8 @@ local WINDOW_NAME = "OneKeyFishingCopyWindow"
 local window
 
 local function CreateWindow()
-    -- BasicFrameTemplateWithInset gives a title bar and close button; fall back to a plain backdrop (ns.SetupWindow
-    -- adds the close button it lacks).
-    local ok, frame = pcall(CreateFrame, "Frame", nil, UIParent, "BasicFrameTemplateWithInset")
-    if not ok then
-        frame = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
-        frame:SetBackdrop({
-            bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
-            edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
-            tile = true, tileSize = 32, edgeSize = 32,
-            insets = { left = 8, right = 8, top = 8, bottom = 8 },
-        })
-    end
-    frame:SetSize(680, 500)
+    -- The game's window template, or a plain frame with a backdrop (ns.SetupWindow adds the close button it lacks).
+    local frame = ns.CreateWindow(680, 500)
     frame:SetPoint("CENTER")
     ns.SetupWindow(frame, WINDOW_NAME)
 
