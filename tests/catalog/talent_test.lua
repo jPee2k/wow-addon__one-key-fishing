@@ -76,6 +76,9 @@ test("the tooltip line takes the player's rank, rank 1 without the talent", func
     tagged.bonus = { key = 2, chance = 0.7, baseChance = 0.6 }
     eq(Catalog.TalentLine(tagged), (L["Without Luremaster: %s, with rank %d: %s"]):format("60%", 1, "70%"),
         "the tag's base while the switch is on")
+    tagged.bonus.talent = { [1] = { chance = 0.25, perCatch = 0.25 } }
+    eq(Catalog.TalentLine(tagged), (L["Without Luremaster: %s, with rank %d: %s"]):format("60%", 1, "85%"),
+        "the tag view's extras with the tag's base")
     eq(Catalog.TalentLine({ chance = 0.2, talent = trout.talent, bonus = { key = 2, plain = true } }),
         (L["Without Luremaster: %s, with rank %d: %s"]):format("20%", 1, "30%"), "a plain tag: the item's")
     eq(Catalog.TalentLine({ chance = 0.95, talent = trout.talent }),
@@ -115,8 +118,8 @@ test("Bonus catches only: a tagged item's chance and pieces come from the same v
     flush_timers()
     local spotOff = assert(ns.BestPlaces.Spots(3102, off)[1], "the spot")
     local spotOn = assert(ns.BestPlaces.Spots(3102, on)[1], "the spot with the switch")
-    -- Under the Hut: 0.4 Trout a catch, 0.6 with rank 1 (0.5 catches of 1.2 pieces); not 0.5 times the pieces of all
-    -- catches (1.33).
+    -- Under the Hut: 0.4 Trout a catch, 0.6 with rank 1 (0.5 catches of 1.2 pieces: the talent's rate is the cell's,
+    -- before the camp filter); not 0.5 times the pieces of all catches.
     near(spotOn.goldPerHour / spotOff.goldPerHour, 0.6 / 0.4, "the talent counted once")
     item_prices[TROUT], item_prices[REDGILL] = nil, nil
 end)

@@ -12,7 +12,9 @@ ns.StatsFrame = StatsFrame
 -- 736: the two camp bonus rows (spec 020) keep their place, so the zone lines keep their room above the buttons.
 local WIDTH, HEIGHT = 580, 736
 local LABEL_X = 20
-local COLUMN_X = { 210, 330, 450 }
+-- The labels' column ends at 232 (spec 028: the Luremaster rows' labels, 212 px). The value columns keep their 110 px
+-- and overlap by 5 px on the left: their texts are right-aligned and never that wide.
+local COLUMN_X = { 240, 345, 450 }
 local COLUMN_WIDTH = 110
 local LINE_HEIGHT = 18
 local SECTION_GAP = 6

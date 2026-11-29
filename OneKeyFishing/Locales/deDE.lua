@@ -591,7 +591,7 @@ ns.AddTranslation("deDE", "Deutsch", function(L)
 
     -- The Luremaster rows of the statistics (spec 028): StatsFrame.lua
     L["Luremaster procs"] = "Meister der Köder: Auslösungen"
-    L["Luremaster extra fish"] = "Meister der Köder: zusätzliche Fische"
+    L["Luremaster extra fish"] = "Meister der Köder: Extrafische"
     L["Luremaster value"] = "Meister der Köder: Wert"
     L["Catches with an extra fish of the Luremaster talent."] =
         "Fänge mit einem zusätzlichen Fisch des Talents Meister der Köder."

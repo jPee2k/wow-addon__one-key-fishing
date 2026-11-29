@@ -21,6 +21,37 @@ to the bobber by itself.
   Nightfin Snapper rose from 11 % to 34 % near 18:00 server time, the Luremaster spike of 2026-11-27/28,
   [luremaster-research.md](luremaster-research.md) section 6). The catch database mixes both, so a place's chances
   are an average over the hours its players fished; a filter or a note would need the cast's game time stored.
+- **Honest misses**: today every cast whose channel ends without loot is a miss (`FISH_MISSED` after
+  `FISHING_CAST_STOP`, `Catch/Catch.lua`; "a quick recast must not hide the miss"), so a cast the player cut short
+  before a bite (a recast to land the bobber in a pool, a step, a fight) counts like a fish that got away. A miss
+  should be only a cast the game ended: the fish got away (`ERR_FISH_ESCAPED`), none was hooked
+  (`ERR_FISH_NOT_HOOKED`), or the channel ran out without a hook press; a cast cut short is neither a catch nor a miss.
+  Then "Nothing caught" in the statistics, the views' miss rate and the best places' pace are honest. Evidence: pool
+  cells at Azshara hold 151 misses to 33 catches ([fishing-investigation.md](fishing-investigation.md), "Water
+  essences and misses by zone"). To decide in its spec: how a cut-short channel is told from one that ran out (its
+  length, the stop events, the lines the game shows); what becomes of the cut cast's time; the misses already in the
+  records and the seed (a mark for the new rule, or a harvest reset).
+- **Pool catches apart from open water**: a cell has its pool part `p` and the Water filter reads it, but no catch
+  writes it: a pool's loot has the bobber as its source, like open water (V3). Pools have loot of their own (Azshara's
+  water essences come only from its pool) and draw recasts, so mixed with open water they skew a place's chances and
+  misses. To find in game first: what tells a cast into a pool (the pool's game object near the bobber or as the soft
+  target, the bobber's position against the pool's, a loot table no open water has); then `Settle` writes `p`, and the
+  Water filter, the catalog and the best places follow. The idea "Fishing pools" below would use the same detection.
+- **The weapons after a death while fishing** (a bug, seen 2026-11-29 at Azshara): after the character died in
+  fishing mode the pole stayed in the hands; `/okf debug` showed fishing mode off and `pending restore: slot 16
+  [Bigger Rock on Bigger Stick] -> 6367 (restoring)`. `Fishing/Gear.lua` and `Fishing/Mode.lua` listen to no death
+  event (`PLAYER_DEAD`, `PLAYER_ALIVE`, `PLAYER_UNGHOST`); an equip is likely refused while dead or a ghost, and a
+  refused swap sends no `PLAYER_EQUIPMENT_CHANGED` (spec 030), so the restore waits for an answer that never comes.
+  Direction: finish the pending restore once the character is alive again and out of combat; check in game what the
+  swap answers while dead or a ghost. Constitution Principle III lists what may start or finish a gear swap (a fight,
+  a logout, the resume after a `/reload`, a login): a resurrection is not among them, so its spec settles that too.
+- **A settings page for the notifications**: one page for every notice ([notifications.md](notifications.md)). The
+  switches that are spread over other pages move there with their saved keys unchanged ("Show catch notifications",
+  "Remind me about the next Fishing rank", "Warn when a camp bonus is ending", "Warn when Luremaster has no lure",
+  and the sounds' switch or a link to their page). The toasts get a place of their own: today `UI/Toast.lua` anchors
+  them above the indicator; they would be dragged like the indicator, locked like it (`settings.lockIndicator`'s
+  pattern) and reset to the default place. To decide in its spec: a sample toast to place them by, whether a notice
+  may pick its channel (toast, chat line, raid warning), and the saved fields (the position and the lock).
 - **Hostile towns in the best places** (after spec 026): "Safe for me" hides the other faction's zones but not its
   towns inside contested zones (Tarren Mill and Southshore, Astranaar and Splintertree Post, Theramore and
   Brackenwall Village, Dalaran). The game's area data marks only Dalaran, so this needs a list of area IDs and their

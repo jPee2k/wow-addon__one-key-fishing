@@ -74,7 +74,17 @@ water at Lake Elune'ara (Moonglade) or any old zone with fish of your skill; abo
 
 ## Results
 
-- Date: ____
-- Client language: ____
-- Build: ____
-- Problems found: ____
+- Date: 2026-11-29 (steps 1 to 11 and 13; step 12, the Fishing Rack, left for later: A1 stays accepted)
+- Client language: enUS, the addon in Ukrainian, German and Spanish
+- Build: `028-luremaster` (after the code review, commit e29af89, and the fixes below), game 1.60.1.71139, Luremaster
+  rank 2 (bought during the session)
+- Results: the notice and its setting as written (steps 2, 3); the sort right in every case seen: a merge as
+  `base 1, talent 1`, a second fish as `talent`, a container as the base (step 4); rank 2 offered once its data
+  existed, 34 extra pieces in 60 catches, about one catch in two (A2 confirmed); under the Hut with a lure 91 casts
+  gave 1 bonus catch and 33 Luremaster procs (step 11); the best places' Azshara rose from 18g 99s to 22g 12s with
+  Rank 2, Moonglade (rank 1 data only) stayed (step 10).
+- Problems found and fixed in the session: the statistics' Luremaster labels were cut in Ukrainian (the labels'
+  column widened by 30 px; the German "extra fish" label shortened); the talent's extras were added
+  to a whole zone as measured at one rich spot (Darkclaw Lobster in Azshara 8 % to 23 %): they now follow the item's
+  base before the filters (8.2 % to 11 % in game after the fix). Found, not of this feature: the weapons are not
+  restored after a death in fishing mode (`docs/ROADMAP.md`).

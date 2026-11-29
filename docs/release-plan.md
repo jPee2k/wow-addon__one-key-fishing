@@ -26,16 +26,14 @@ goes into [tech-debt.md](tech-debt.md) and a 1.2.x patch.
 | V44 | Lure and pole requirements read the base Fishing skill | A character whose base skill is below a lure's requirement but above it with the pole's bonus | `specs/008-architecture-alignment/verification.md` |
 | V78 | An export near 256 KB shows, copies and pastes whole in the settings page's edit box (149 KB seen) | Export from a store that gives a string above 200 KB (the hint says its size), paste and import it on another account: every record counted, no "incomplete" | `specs/027-import-export/verification.md` |
 | A1 (028) | The Fishing Rack's extra takes the Hut's form, so the sort by kind holds under the Rack | Fish under a Fishing Rack with a lure and the talent: a second slot that is a fish of the water or a potion would count as the talent's (`/okf debug`, the Luremaster section) | `specs/028-luremaster/verification.md` |
-| A2 (028) | Luremaster rank 2 gives the same procs more often | With rank 2: the "Rank 2" choice appears and the procs come about one catch in two | `specs/028-luremaster/verification.md` |
 | A3 (028) | A Luremaster merge shows the same way in a pool | Fish a pool with a lure: a fish of quantity 2 reads source 1 in `/okf debug` | `specs/028-luremaster/verification.md` |
 | R11 | Journeyman from skill 50; Artisan from skill 225 and level 35 | At Nat Pagle with skill 225 and level 35: the quest is offered | `specs/001-interface-language/verification.md` |
 | R12 | The German name of Old Man Heming | A deDE client at Heming before his tooltip loaded | `specs/001-interface-language/verification.md` |
 
 ## Checklist steps still open
 
-- [checklists/luremaster-feature.md](checklists/luremaster-feature.md): the whole checklist (spec 028, not run yet):
-  the notice, the sort in `/okf debug`, the statistics rows, the button, the tag and the tooltip line, the Hut with a
-  lure, German.
+- [checklists/luremaster-feature.md](checklists/luremaster-feature.md): step 12, the Fishing Rack with a lure (A1);
+  the rest passed on 2026-11-29.
 
 - [checklists/catch-exchange.md](checklists/catch-exchange.md): the popup on a fresh account (step 1); the group path
   and the character-friends path each alone (steps 2, 3: every partner so far was also on a Battle.net list); the

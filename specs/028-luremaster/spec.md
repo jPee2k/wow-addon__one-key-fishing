@@ -255,7 +255,10 @@ with a lure in the bags: none (the key applies it); with the setting off: none.
   Rank 2; the player's own rank is marked as theirs; a rank no counted data holds is not offered, and the switch is
   hidden when neither has data; it starts Off.
 - **FR-017**: With a rank chosen, each item's chance and pieces MUST add that rank's extras per catch that could have
-  had one, over the same scope, for any camp bonus choice, and the gold per hour MUST follow; the auction scan's items
+  had one, over the same scope, for any camp bonus choice, and the gold per hour MUST follow. A proc is a second roll
+  of the water's loot, so the extras MUST follow the item's base: measured against the item's base in the places that
+  hold the talent's data and scaled to its base in the shown scope, both before the water and camp filters (found in game on 2026-11-29: one rich spot's data
+  raised a whole zone's Darkclaw Lobster from 8 % to 23 %); the auction scan's items
   (spec 018) MUST include the items known only as talent extras, so their price is known when the switch is on.
 - **FR-018**: An item that came as a talent extra in the shown scope MUST carry the talent's icon in its row, and its
   tooltip MUST state its chance without and with the talent (built: for a later slot of the talent; a merge alone

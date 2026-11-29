@@ -37,25 +37,44 @@ local NEW_ITEM_REPORTERS = 3 -- other contributions that must report an item nei
 -- so a record claiming a cast a second cannot set a place's pace (a real cast and bite take longer). A seed cell the
 -- harvest weighted has its t scaled with its c (tools/harvest.mjs scaleCell, from the seed after epoch 9; epoch 9
 -- scaled it by its casts' factor, a slightly slower pace), so its c, not its raw r, goes with it.
--- l: the Luremaster part of the cells (spec 028, research P13), rank key -> { c, i }, summed before the filters: the
--- talent and the camp roll apart, so one cell-wide rate serves every camp and water choice. Another player's is kept
--- in its part and weighted by the same factor as its catches (BuildView), as the harvest scales it. talent: the
--- switch's rank (nil: off).
+-- l: the Luremaster part of the cells (spec 028, research P13), rank key -> { c, i, bc, bi }, summed before the
+-- filters: the talent and the camp roll apart, so one rate serves every camp and water choice. bc and bi are the base
+-- catches of the cells that hold the rank and each item's catches among them; lb = { c, i } the base of every cell
+-- of the scope, also before the filters: the talent's extras are measured against the base where they were seen and
+-- scaled to the scope's (BuildView). Another player's are kept in its part and weighted by the same factor as its
+-- catches (BuildView), as the harvest scales them. talent: the switch's rank (nil: off).
 local MIN_CAST_SECONDS = 5
+local MIN_TALENT_BASE = 5 -- an item's base catches where the talent was seen before its extras are scaled up
 local function NewSum()
     return { c = 0, m = 0, x = 0, i = {}, a = {}, ids = {}, seedK = 0, seedUnweighted = 0, parts = {}, px = 0,
-        py = 0, n = 0, ranges = {}, water = "all", bonus = "all", t = 0, tc = 0, l = {} }
+        py = 0, n = 0, ranges = {}, water = "all", bonus = "all", t = 0, tc = 0, l = {}, lb = { c = 0, i = {} } }
 end
 
--- Adds a Luremaster part (a cell's l, or a sum's) into a rank key -> { c, i } table, times factor (1 when nil).
-local function AddTalent(into, l, factor)
+-- Adds a base (a raw cell's c and items' catches, or a sum's lb) into a { c, i } table, times factor (1 when nil).
+local function AddBase(into, c, items, factor, fromCell)
+    factor = factor or 1
+    into.c = into.c + (tonumber(c) or 0) * factor
+    for itemID, entry in pairs(type(items) == "table" and items or {}) do
+        local catches
+        if fromCell then
+            catches = type(entry) == "table" and tonumber(entry[1]) or 0
+        else
+            catches = tonumber(entry) or 0
+        end
+        into.i[itemID] = (into.i[itemID] or 0) + catches * factor
+    end
+end
+
+-- Adds a Luremaster part into a rank key -> { c, i, bc, bi } table, times factor (1 when nil): a raw cell's l with
+-- the cell's base (cell given: bc its catches, bi its items' catches), or a sum's l with its own bc and bi.
+local function AddTalent(into, l, factor, cell)
     if type(l) ~= "table" then
         return
     end
     factor = factor or 1
     for key, part in pairs(l) do
         if type(part) == "table" then
-            local total = into[key] or { c = 0, i = {} }
+            local total = into[key] or { c = 0, i = {}, bc = 0, bi = {} }
             into[key] = total
             total.c = total.c + (tonumber(part.c) or 0) * factor
             for itemID, entry in pairs(type(part.i) == "table" and part.i or {}) do
@@ -66,6 +85,13 @@ local function AddTalent(into, l, factor)
                     total.i[itemID] = sum
                 end
             end
+            local base = { c = total.bc, i = total.bi }
+            if cell then
+                AddBase(base, cell.c, cell.i, factor, true)
+            else
+                AddBase(base, part.bc, part.bi, factor)
+            end
+            total.bc = base.c
         end
     end
 end
@@ -74,7 +100,7 @@ end
 local function OtherPart(sum, id)
     local part = sum.parts[id]
     if not part then
-        part = { c = 0, m = 0, x = 0, i = {}, a = {}, t = 0, tc = 0, l = {} }
+        part = { c = 0, m = 0, x = 0, i = {}, a = {}, t = 0, tc = 0, l = {}, lb = { c = 0, i = {} } }
         sum.parts[id] = part
     end
     return part
@@ -279,7 +305,9 @@ local function AddCell(sum, cell, source, range)
             end
         end
     end
-    AddTalent(source.other and OtherPart(sum, source.id).l or sum.l, cell.l) -- the raw cell's, before the filters
+    local talentInto = source.other and OtherPart(sum, source.id) or sum -- the raw cell's, before the filters
+    AddTalent(talentInto.l, cell.l, 1, cell)
+    AddBase(talentInto.lb, cell.c, cell.i, 1, true)
     local seconds, counted = tonumber(cell.t) or 0, tonumber(cell.c) or 0 -- before the water and bonus filters
     -- the seed too: a weighted cell's time may be pushed down to a second a cast; a cell without time keeps none
     if seconds > 0 and (source.other or source.seed) then
@@ -561,7 +589,7 @@ local function BonusNumbers(key, entry, view)
         return { key = key, littleData = true, catches = 0, players = 0 }
     end
     return { key = key, chance = entry.chance, baseChance = entry.baseChance, pieces = entry.pieces,
-        littleData = view.littleData, catches = view.catches, players = view.players }
+        talent = entry.talent, littleData = view.littleData, catches = view.catches, players = view.players }
 end
 
 local function Contains(list, value)
@@ -679,17 +707,24 @@ function BuildView(scope, sum, rules, missSum)
         end
     end
     -- The Luremaster part (spec 028, research P13): each listed item's extras per catch of every rank with data, from
-    -- the scope's l (another player's weighted as its catches); with the switch on a rank, its extras join the shown
+    -- the scope's l (another player's weighted as its catches). A proc is a second roll of the water's loot, so an
+    -- item's extras follow its base chance: they are measured against the item's base in the cells that hold the
+    -- rank (bi / bc) and scaled to its base in the whole scope (lb), both before the water and camp filters, so one
+    -- rate serves every filter and the extras seen at one rich spot do not raise a whole zone by as much. An item
+    -- without a base there keeps its extras as measured, and one with fewer than MIN_TALENT_BASE base catches there
+    -- is never scaled up (a ratio of two small counts). With the switch on a rank, its extras join the shown
     -- chance and pieces (the base kept in baseChance / basePieces), and an item only in l joins the list with its raw
     -- extra catches as its catches (as a listed item's are raw). Another player's l is cell-wide, so its weight comes
     -- from its catches before the water and camp filters (tc), as the time's does.
     local talentFactors = WeightFactors(sum, players, function(part) return part.tc end)
-    local talentSum, talentRaw = {}, {}
+    local talentSum, talentRaw, scopeBase = {}, {}, { c = 0, i = {} }
     AddTalent(talentSum, sum.l)
     AddTalent(talentRaw, sum.l)
+    AddBase(scopeBase, sum.lb.c, sum.lb.i)
     for id, part in pairs(sum.parts) do
         AddTalent(talentSum, part.l, talentFactors[id])
         AddTalent(talentRaw, part.l)
+        AddBase(scopeBase, part.lb.c, part.lb.i, talentFactors[id])
     end
     local talents, rawTalents = {}, {}
     for key, part in pairs(talentSum) do
@@ -717,8 +752,15 @@ function BuildView(scope, sum, rules, missSum)
             for itemID, extra in pairs(part.i) do
                 local item = byID[itemID]
                 if item then
+                    local seenCatches = part.bi[itemID] or 0
+                    local seen = part.bc > 0 and seenCatches / part.bc or 0
+                    local here = scopeBase.c > 0 and (scopeBase.i[itemID] or 0) / scopeBase.c or 0
+                    local scale = seen > 0 and here / seen or 1
+                    if seenCatches < MIN_TALENT_BASE then
+                        scale = math.min(scale, 1)
+                    end
                     item.talent = item.talent or {}
-                    item.talent[rank] = { chance = extra[1] / part.c, perCatch = extra[2] / part.c }
+                    item.talent[rank] = { chance = extra[1] / part.c * scale, perCatch = extra[2] / part.c * scale }
                 end
             end
         end
@@ -726,7 +768,7 @@ function BuildView(scope, sum, rules, missSum)
             local extra = item.talent and item.talent[sum.talent]
             if extra then
                 item.baseChance, item.basePieces = item.chance, item.pieces
-                -- At most 1: a water filter's chance comes from its sample, the talent's from the whole cell.
+                -- At most 1: a water filter's chance comes from its sample, the talent's from the scope before it.
                 local chance = math.min(1, item.chance + extra.chance)
                 if chance > 0 then
                     item.pieces = (item.chance * item.pieces + extra.perCatch) / chance

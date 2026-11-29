@@ -16,5 +16,5 @@ once a stack (Mageweave Cloth x2); the talent and the Hut rolling apart; no proc
 | ID | Assumption | Status | If it is wrong |
 |---|---|---|---|
 | A1 | The Fishing Rack's extra takes the Hut's form (a later slot from its own table, never a merge), so the sort by kind holds under the Rack | Accepted 2026-11-28 (R12) | a Rack item of a fish or potion kind would count as the talent's under a lure: it leaves the base and the camp count, and goes to `l` |
-| A2 | Rank 2 gives the same kind of procs more often (the spell's text changes only its chance) | Accepted 2026-11-28 (R12, L12) | none for the base (the loot is sorted, not the rank); the rank 2 view would show what rank 2 players actually caught |
+| A2 | Rank 2 gives the same kind of procs more often (the spell's text changes only its chance) | Confirmed in game 2026-11-29: "Rank 2 (yours)" offered once its data existed, 34 extra pieces in 60 catches with a lure (about one catch in two), the same kinds of extras (a second slot, a merge) | none for the base (the loot is sorted, not the rank); the rank 2 view would show what rank 2 players actually caught |
 | A3 | A merge shows the same way in a pool (the bobber as the source) | Accepted 2026-11-28 (R12) | a merge in a pool would stay in the base as a stack; the base in pools would keep some extra pieces |

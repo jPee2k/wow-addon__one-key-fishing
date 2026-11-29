@@ -168,7 +168,12 @@ them. Each entry: Decision, Rationale, Alternatives considered.
     by the factor of its catches before the filters (`WeightFactors` over `tc`), as the harvest scales a contributor's `l` (changed in the code
     review: unweighted, one record could set a place's talent rate however many players fished there).
   - `BuildView` gives each item, for every rank `r` whose `sum.l[r].c` is above 0, `item.talent[r] = { chance,
-    perCatch }`, the extras per catch of that rank (`x / l.c`, `p / l.c`); an item that only came as an extra joins
+    perCatch }`, the extras per catch of that rank (`x / l.c`, `p / l.c`), scaled by the item's base in the
+    whole scope over its base in the cells that hold the rank (`(lb.i / lb.c) / (bi / bc)`, `bc` and `bi` summed
+    with `l` from those cells' `c` and `i`, `lb` from every cell of the scope, all before the water and camp
+    filters, so one rate still serves every filter; never scaled up from fewer than 5 base catches; added after the in-game check of 2026-11-29: a proc is a second roll of the water's
+    loot, so its extras follow the base, and one rich spot's data no longer raises a whole zone as much; an item
+    without a base there keeps its extras as measured); an item that only came as an extra joins
     the view with a base chance of 0 only while the switch picks a rank; with the switch off it is left out of the
     list (FR-015), and its `item.talent` is still kept for the tooltip of a listed item. With `filter.talent == r`, the item's shown numbers become the sums: chance =
     base chance + extra chance, pieces = (base chance x base pieces + extra pieces per catch) / that chance; the base

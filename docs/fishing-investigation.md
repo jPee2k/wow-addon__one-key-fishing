@@ -213,6 +213,24 @@ Why a second loot slot can stand for the camp bonus in the statistics (spec 020 
 - **Game, 2026-11-20 (H14 in part).** 50 casts under the Hut at Hillsbrad Foothills (open water) gave no second slot
   at all, against about 8 % at Lake Elune'ara: the Hut's extra item may depend on the water or its level.
 
+### Water essences and misses by zone (2026-11-29)
+
+- **Game.** At Azshara's Bay of Storms (map 1447) Essence of Water (7080), Elemental Water (7070) and Globe of Water
+  (7079) come from a fishing pool on the water, not from open water: an hour of open water at `1447:4:77` (13
+  catches) brought none, and the author saw them come from the pool. With or without a camp bonus alike (the data
+  holds them in both), so they are no camp bonus item.
+- **Data.** In the catch database they sit only in the coastal cells of the bay (`1447:3:53`, `4:53`, `4:54`, `4:55`,
+  `4:66`, `4:75`, `4:77`), mixed with the open water's fish: a pool's loot has the bobber as its source too, so the
+  cell cannot tell them apart (V3, no pool part written). Those cells hold far more misses per catch (33 catches to
+  151 misses, 41 to 119 for two players): recasting until the bobber lands in the pool ends each cast without loot,
+  and the addon counts every cast without loot as a miss.
+- **Data, misses at skill 300+** (every player's cells of the seed and the records, 2026-11-29): Stranglethorn Vale
+  (1434) 50 % of 4102 casts, Tanaris (1446) 48 % of 4859, Azshara (1447) 27 % of 7939, Feralas (1444) 23 % of 7573,
+  Moonglade (1450) 9 % of 367, the Barrens (1413) 9 % of 2519, Felwood (1448) 5 % of 689. The rate is the zone's
+  more than the player's: a miss is a fish that got away, a hook press too early or too late, or a cast cut short.
+  Open: whether skill above 300 plus the bonuses lowers it in Forever, and which share of the misses is "Your fish got
+  away" (`ERR_FISH_ESCAPED`) and which "No fish are hooked" (`ERR_FISH_NOT_HOOKED`).
+
 ## The camp features of Fishing
 
 How a camp works, in short: **campfire + Fishing Rack = "Camp Benefits" + "Uncommon Fishing"**.

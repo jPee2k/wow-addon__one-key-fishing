@@ -1,6 +1,8 @@
 # Architecture: UI
 
-The frames in `UI/`.
+The frames in `UI/`. Every notice the addon shows (toasts, chat lines, popups, sounds, the indicator, tooltips), with
+its channel, text, source and setting: [notifications.md](../notifications.md).
+
 
 ## Indicator
 

@@ -149,6 +149,49 @@ test("ScanItems lists an item three other players caught only as a talent extra"
     eq(others[21153], true, "Raw Greater Sagefish, only in the others' l")
 end)
 
+test("a zone's extras follow its base: one rich spot's talent data does not raise the zone by as much", function()
+    -- Spot 47 (talent data): Redgill 50 of 100 catches, rank 1 adds 10 extra Redgill over 100 catches (+10 points).
+    local rich = catch_cell(100, 0, { [REDGILL] = { 50, 50 }, [TROUT] = { 50, 50 } })
+    rich.k = 3
+    rich.l = { ["1"] = { c = 100, i = { [REDGILL] = { 10, 10 } } } }
+    -- Spot 48 (no talent data): Redgill 10 of 400 catches.
+    local poor = catch_cell(400, 0, { [REDGILL] = { 10, 10 }, [TROUT] = { 390, 390 } })
+    poor.k = 3
+    setSeed({ ["1415:3:47"] = cell(), ["1418:3:47"] = rich, ["1418:3:48"] = poor })
+    local spot = CatchDB.Query(1418, "47", { range = 3, source = "all", talent = 1 })
+    near(item(spot, REDGILL).talent[1].chance, 0.10, "at the spot: as measured")
+    local zone = CatchDB.QueryMap(1418, { range = 3, source = "all", talent = 1 })
+    local redgill = item(zone, REDGILL)
+    -- The zone: Redgill 60 of 500 (0.12); measured 0.10 where it is 0.5, so 0.10 * 0.12 / 0.5 = 0.024.
+    near(redgill.baseChance, 0.12, "the zone's base")
+    near(redgill.talent[1].chance, 0.024, "scaled to the zone's base, not +0.10")
+    near(redgill.chance, 0.144, "with the talent")
+end)
+
+test("an item only in l under the Hut keeps its extras: the scale reads the bases before the filters", function()
+    local hutCell = catch_cell(100, 0, { [REDGILL] = { 60, 60 }, [TROUT] = { 40, 40 } })
+    hutCell.k = 3
+    hutCell.q = { ["2"] = { c = 10, m = 0, k = 3, i = { [REDGILL] = { 10, 10 } } } }
+    hutCell.l = { ["1"] = { c = 80, i = { [TROUT] = { 8, 8 } } } }
+    setSeed({ ["1415:3:47"] = cell(), ["1419:3:47"] = hutCell })
+    local hut = CatchDB.Query(1419, "47", { range = 3, source = "all", bonus = "hut", talent = 1 })
+    local trout = item(hut, TROUT)
+    assert(trout, "Trout listed with the switch (no catch of it under the Hut)")
+    near(trout.talent[1].chance, 0.10, "its extras as measured, not 0")
+end)
+
+test("a small base where the talent was seen never scales its extras up", function()
+    -- Redgill 2 of the talent cell's 100 catches, 10 extras; 300 of the other cell's 400.
+    local rich = catch_cell(100, 0, { [REDGILL] = { 2, 2 }, [TROUT] = { 98, 98 } })
+    rich.k = 3
+    rich.l = { ["1"] = { c = 100, i = { [REDGILL] = { 10, 10 } } } }
+    local other = catch_cell(400, 0, { [REDGILL] = { 300, 300 }, [TROUT] = { 100, 100 } })
+    other.k = 3
+    setSeed({ ["1415:3:47"] = cell(), ["1420:3:47"] = rich, ["1420:3:48"] = other })
+    local zone = CatchDB.QueryMap(1420, { range = 3, source = "all", talent = 1 })
+    near(item(zone, REDGILL).talent[1].chance, 0.10, "as measured: 2 base catches cannot carry a scale of 30")
+end)
+
 test("the chance with the talent stays at most 100%", function()
     local full = catch_cell(10, 0, { [REDGILL] = { 10, 10 } })
     full.k = 3
