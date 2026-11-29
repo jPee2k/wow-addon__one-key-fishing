@@ -139,9 +139,10 @@ the name gives up its width),
 and the row's tooltip the line of `Catalog.TalentLine` (from the chance the row shows, a camp bonus tag's when it
 has one; `ns.ShowItemTooltip`'s fifth argument; the game's item hook
 then adds none of its own, `ns.TooltipHasTalent`; with the switch on, a row without a line passes false, so the hook
-adds none either). The statistics window has three rows, "Luremaster procs" and
-"Luremaster extra fish" after the camp rows and "Luremaster value" after "Gold per hour", shown once the total has
-a proc (`talentOnly`, their place kept); Top catches lists 5 items since then (8 before). The toast shows
+adds none either). The statistics window has two rows, "Luremaster extra fish"
+after the camp rows and "Luremaster value" after "Gold per hour", shown once the total has a proc (`talentOnly`,
+their place kept; a third row with the procs was dropped after the in-game check: it read the same as the extra
+fish); Top catches lists 6 items since then (8 before). The toast shows
 `LURE_WARNING` like `CAMP_BONUS_WARNING`; the Features page has the `luremasterWarning` checkbox after the camp one.
 
 ## CatalogTab

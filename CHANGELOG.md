@@ -16,8 +16,8 @@ All notable changes to OneKeyFishing are listed here. The format follows
   brings at a water.
   Items that came as an extra fish carry the talent's icon, and their tooltip shows the chance without and with
   the talent.
-- The statistics window counts the talent's procs, its extra fish and their value, once it brought one; Top catches
-  lists 5 items to make room.
+- The statistics window counts the talent's extra fish and their value, once it brought one; Top catches lists 6
+  items to make room.
 - A notice when you start fishing with the talent, no lure on the pole and none in your bags (**Warn when
   Luremaster has no lure** in the settings).
 - `/okf debug` has a Luremaster section: the rank, the lure and how the last catches were sorted.
@@ -26,6 +26,9 @@ All notable changes to OneKeyFishing are listed here. The format follows
 
 - With a lure and the talent under a Fishing Rack or a Fishing Hut, the talent's extra fish was counted as a camp
   bonus catch. Only the camp's own extras (a Bloated fish, ore, a herb, cloth and the like) count now.
+- "Cannot apply <lure>, skipping it" no longer comes for a lure whose use was cut short: by leaving fishing mode (it
+  was judged at the next start, with the weapon back in the hand), by a fight or by a death; such a lure was skipped
+  for the whole session.
 
 ### Changed
 

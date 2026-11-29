@@ -594,11 +594,8 @@ ns.AddTranslation("frFR", "Français", function(L)
         "par heure."
 
     -- The Luremaster rows of the statistics (spec 028): StatsFrame.lua
-    L["Luremaster procs"] = "Maître des appâts : déclenchements"
     L["Luremaster extra fish"] = "Maître des appâts : poissons en plus"
     L["Luremaster value"] = "Maître des appâts : valeur"
-    L["Catches with an extra fish of the Luremaster talent."] =
-        "Prises avec un poisson en plus du talent Maître des appâts."
     L["Extra pieces the Luremaster talent brought."] = "Pièces en plus apportées par le talent Maître des appâts."
     L["Value of the extra pieces of the Luremaster talent."] = "Valeur des pièces en plus du talent Maître des appâts."
 

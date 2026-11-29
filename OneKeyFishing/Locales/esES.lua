@@ -584,11 +584,8 @@ ns.AddTranslation("esES", "Español (EU)", function(L)
         "piezas y el oro por hora."
 
     -- The Luremaster rows of the statistics (spec 028): StatsFrame.lua
-    L["Luremaster procs"] = "Maestro de los cebos: activaciones"
     L["Luremaster extra fish"] = "Maestro de los cebos: peces extra"
     L["Luremaster value"] = "Maestro de los cebos: valor"
-    L["Catches with an extra fish of the Luremaster talent."] =
-        "Capturas con un pez extra del talento Maestro de los cebos."
     L["Extra pieces the Luremaster talent brought."] = "Piezas extra que trajo el talento Maestro de los cebos."
     L["Value of the extra pieces of the Luremaster talent."] =
         "Valor de las piezas extra del talento Maestro de los cebos."

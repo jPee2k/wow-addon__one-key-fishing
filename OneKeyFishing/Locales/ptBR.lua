@@ -580,11 +580,8 @@ ns.AddTranslation("ptBR", "Português", function(L)
         "Soma os peixes extras do talento Mestre das Iscas, no grau escolhido, às chances, às peças e ao ouro por hora."
 
     -- The Luremaster rows of the statistics (spec 028): StatsFrame.lua
-    L["Luremaster procs"] = "Mestre das Iscas: ativações"
     L["Luremaster extra fish"] = "Mestre das Iscas: peixes extras"
     L["Luremaster value"] = "Mestre das Iscas: valor"
-    L["Catches with an extra fish of the Luremaster talent."] =
-        "Capturas com um peixe extra do talento Mestre das Iscas."
     L["Extra pieces the Luremaster talent brought."] = "Peças extras trazidas pelo talento Mestre das Iscas."
     L["Value of the extra pieces of the Luremaster talent."] = "Valor das peças extras do talento Mestre das Iscas."
 

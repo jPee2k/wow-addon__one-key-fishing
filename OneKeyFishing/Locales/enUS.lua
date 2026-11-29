@@ -498,10 +498,8 @@ L["Rank %d (yours)"] = true
 L["Adds the extra fish of the Luremaster talent at the chosen rank to the chances, pieces and gold per hour."] = true
 
 -- The Luremaster rows of the statistics (spec 028): StatsFrame.lua
-L["Luremaster procs"] = true
 L["Luremaster extra fish"] = true
 L["Luremaster value"] = true
-L["Catches with an extra fish of the Luremaster talent."] = true
 L["Extra pieces the Luremaster talent brought."] = true
 L["Value of the extra pieces of the Luremaster talent."] = true
 

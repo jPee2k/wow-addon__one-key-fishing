@@ -109,8 +109,8 @@ Statistics tab.
 - **Session**, **This zone** and **All time** columns in three sections: **Time** (time fishing, time casting),
   **Results** (casts, catches, nothing caught, catches per hour; and, once you fished with a [camp
   bonus](#camp-bonus), casts with a camp bonus and bonus catches; once the [Luremaster](#luremaster) talent brought
-  an extra fish, its procs and extra fish) and **Money** (value, gold per hour, and the value of Luremaster's extra
-  fish). Top catches lists five items. Hover a row
+  an extra fish, the Luremaster extra fish) and **Money** (value, gold per hour, and the value of Luremaster's extra fish). Top
+  catches lists six items. Hover a row
   name to see how it is counted. Decimal numbers use your game client's separator (2,5 on a German client),
   whatever the interface language.
 - **Top catches** and **zones** of all time. Items your game client does not know yet are counted too and show by
@@ -288,8 +288,7 @@ loot, or the same fish twice in one stack.
   tooltip reads "Without Luremaster: 40%, with rank 1: 50%" (your rank, or rank 1 without the talent).
 - Under a camp bonus with a lure, a second fish of the water is the talent's, not the camp's: the camp's **Bonus
   catches** count only the camp's own extras (a Bloated fish, ore, a herb, cloth and the like).
-- **Statistics**: **Luremaster procs**, **Luremaster extra fish** and **Luremaster value** show once the talent brought
-  an extra fish.
+- **Statistics**: **Luremaster extra fish** and **Luremaster value** show once the talent brought an extra fish.
 - **Notice**: with the talent, at your first cast in fishing mode without a lure on the pole or in the bags, a short
   message says the talent needs a lure (**Warn when Luremaster has no lure** in the settings).
 

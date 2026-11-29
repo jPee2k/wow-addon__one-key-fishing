@@ -18,7 +18,7 @@ local COLUMN_X = { 240, 345, 450 }
 local COLUMN_WIDTH = 110
 local LINE_HEIGHT = 18
 local SECTION_GAP = 6
-local TOP_ITEMS = 5 -- 8 until spec 028: its three Luremaster rows took the space of three
+local TOP_ITEMS = 6 -- 8 until spec 028: its two Luremaster rows took the space of two
 local TOP_ZONES = 5
 local TICK_INTERVAL = 1
 
@@ -76,9 +76,6 @@ local function BuildRows()
         { key = "bonusCatches", label = L["Bonus catches"], bonusOnly = true,
             text = function(c) return tostring(c.bucket.bonusCatches or 0) end },
         -- The Luremaster talent (spec 028): shown once the total has a proc (talentOnly), their place kept otherwise.
-        { key = "talentProcs", label = L["Luremaster procs"], talentOnly = true,
-            tip = L["Catches with an extra fish of the Luremaster talent."],
-            text = function(c) return tostring(c.bucket.talentProcs or 0) end },
         { key = "talentPieces", label = L["Luremaster extra fish"], talentOnly = true,
             tip = L["Extra pieces the Luremaster talent brought."],
             text = function(c)

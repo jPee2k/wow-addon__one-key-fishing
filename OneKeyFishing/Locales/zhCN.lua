@@ -530,10 +530,8 @@ ns.AddTranslation("zhCN", "简体中文", function(L)
         "把所选等级的诱饵大师天赋带来的额外鱼计入几率、数量和每小时金币。"
 
     -- The Luremaster rows of the statistics (spec 028): StatsFrame.lua
-    L["Luremaster procs"] = "诱饵大师触发"
     L["Luremaster extra fish"] = "诱饵大师额外的鱼"
     L["Luremaster value"] = "诱饵大师价值"
-    L["Catches with an extra fish of the Luremaster talent."] = "诱饵大师天赋多给一条鱼的渔获。"
     L["Extra pieces the Luremaster talent brought."] = "诱饵大师天赋多带来的数量。"
     L["Value of the extra pieces of the Luremaster talent."] = "诱饵大师天赋额外数量的价值。"
 

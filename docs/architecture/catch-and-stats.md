@@ -37,7 +37,7 @@ How casts become catch messages, how they are counted, and how items are valued.
   `Camp.IsBonusCatch(mask, items, sorted)` holds adds a bonus catch (with the sorted catch of `Luremaster.Sort`
   since spec 028). The window's rows are in [ui.md](ui.md).
 - The Luremaster talent (spec 028): each bucket also has `talentProcs` (catches with a talent slot or a merge,
-  whatever the cast's state: the loot shows them) and `talentItems` (item ID -> extra pieces), missing in an older
+  whatever the cast's state: the loot shows them; not shown, it decides when the window shows the talent's rows) and `talentItems` (item ID -> extra pieces), missing in an older
   bucket; `items` keeps every piece. `Stats.GetTalentValue(bucket)` values `talentItems` as `GetValue` values the
   items.
 

@@ -37,10 +37,10 @@ water at Lake Elune'ara (Moonglade) or any old zone with fish of your skill; abo
 4. [ ] Fish 20 catches with Bright Baubles at the water. Whenever a catch brings two fish of the water or "Raw Redgill
    x2", open `/okf debug`: the last catches show `talent` on that slot (or `base 1, talent 1` for the x2), the first
    slot `base` (FR-005 to FR-007).
-5. [ ] The statistics window: "Luremaster procs", "Luremaster extra fish" and "Luremaster value" appear after the first
-   proc, with the session, zone and total columns filled; hover each label for its explanation; the Catches and the
-   items keep every fish. Top catches lists 5 items now (it listed 8): the window must not run off the screen
-   (FR-019).
+5. [ ] The statistics window: "Luremaster extra fish" and "Luremaster value" appear after the first proc (a procs row
+   was dropped after the check of 2026-11-29), with the session, zone and total columns filled; hover each label for
+   its explanation; the Catches and the items keep every fish. Top catches lists 6 items now (it listed 8): the window
+   must not run off the screen (FR-019).
 
 ### The button, the tag and the tooltip
 
@@ -61,7 +61,7 @@ water at Lake Elune'ara (Moonglade) or any old zone with fish of your skill; abo
 
 11. [ ] Place the Fishing Hut by a campfire and fish 30 catches with Bright Baubles. The statistics' "Bonus catches"
    rises only for catches that brought a Bloated fish, ore, a herb, cloth, a recipe and the like, not for a second
-   fish of the lake. Note the counts: bonus catches ____, Luremaster procs ____ (SC-003).
+   fish of the lake. Note the counts: bonus catches ____, Luremaster extra fish ____ (SC-003).
 12. [ ] Optional (A1): the same with a Fishing Rack instead of the Hut; note any second slot of the Rack that is a fish
    of the lake or a potion (it would count as the talent's): ____
 
@@ -74,7 +74,7 @@ water at Lake Elune'ara (Moonglade) or any old zone with fish of your skill; abo
 
 ## Results
 
-- Date: 2026-11-29 (steps 1 to 11 and 13; step 12, the Fishing Rack, left for later: A1 stays accepted)
+- Date: 2026-11-29 (every step; step 12, the Fishing Rack, at Stranglethorn's coast after the others)
 - Client language: enUS, the addon in Ukrainian, German and Spanish
 - Build: `028-luremaster` (after the code review, commit e29af89, and the fixes below), game 1.60.1.71139, Luremaster
   rank 2 (bought during the session)
@@ -82,9 +82,14 @@ water at Lake Elune'ara (Moonglade) or any old zone with fish of your skill; abo
   `base 1, talent 1`, a second fish as `talent`, a container as the base (step 4); rank 2 offered once its data
   existed, 34 extra pieces in 60 catches, about one catch in two (A2 confirmed); under the Hut with a lure 91 casts
   gave 1 bonus catch and 33 Luremaster procs (step 11); the best places' Azshara rose from 18g 99s to 22g 12s with
-  Rank 2, Moonglade (rank 1 data only) stayed (step 10).
+  Rank 2, Moonglade (rank 1 data only) stayed (step 10); under the Rack with a lure (about 190 catches, open water
+  and pools) the Rack's extras were Bloated fish, sorted to the camp, and the pools' trunks and Rumsey Rum came as the
+  talent's second roll of the pool's loot (step 12, A1 holds).
 - Problems found and fixed in the session: the statistics' Luremaster labels were cut in Ukrainian (the labels'
   column widened by 30 px; the German "extra fish" label shortened); the talent's extras were added
   to a whole zone as measured at one rich spot (Darkclaw Lobster in Azshara 8 % to 23 %): they now follow the item's
-  base before the filters (8.2 % to 11 % in game after the fix). Found, not of this feature: the weapons are not
-  restored after a death in fishing mode (`docs/ROADMAP.md`).
+  base before the filters (8.2 % to 11 % in game after the fix). After the session: the statistics' procs row was
+  dropped (it read the same as the extra fish; Top catches lists 6), the Ukrainian "extra fish" label was reworded
+  ("additional" for "spare"); a lure whose use was cut short (leaving the mode, a fight, a death) was judged later and
+  skipped for the session ("Cannot apply ..." as the mode started), fixed. Found, not of this feature: the weapons
+  are not restored after a death in fishing mode (`docs/ROADMAP.md`).

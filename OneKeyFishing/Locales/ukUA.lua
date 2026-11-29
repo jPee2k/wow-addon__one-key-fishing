@@ -568,15 +568,13 @@ ns.AddTranslation("ukUA", "Українська", function(L)
     L["Rank %d"] = "Ранг %d"
     L["Rank %d (yours)"] = "Ранг %d (ваш)"
     L["Adds the extra fish of the Luremaster talent at the chosen rank to the chances, pieces and gold per hour."] =
-        "Додає зайву рибу таланту Майстер приманок на вибраному ранзі до шансів, штук і золота за годину."
+        "Додає додаткову рибу таланту Майстер приманок на вибраному ранзі до шансів, штук і золота за годину."
 
     -- The Luremaster rows of the statistics (spec 028): StatsFrame.lua
-    L["Luremaster procs"] = "Майстер приманок: спрацювання"
-    L["Luremaster extra fish"] = "Майстер приманок: зайва риба"
+    L["Luremaster extra fish"] = "Майстер приманок: додаткова риба"
     L["Luremaster value"] = "Майстер приманок: вартість"
-    L["Catches with an extra fish of the Luremaster talent."] = "Улови із зайвою рибою таланту Майстер приманок."
-    L["Extra pieces the Luremaster talent brought."] = "Зайві штуки, які приніс талант Майстер приманок."
-    L["Value of the extra pieces of the Luremaster talent."] = "Вартість зайвих штук таланту Майстер приманок."
+    L["Extra pieces the Luremaster talent brought."] = "Додаткові штуки, які приніс талант Майстер приманок."
+    L["Value of the extra pieces of the Luremaster talent."] = "Вартість додаткових штук таланту Майстер приманок."
 
     -- The Luremaster notice and its setting (spec 028): Fishing/Luremaster.lua, Settings.lua
     L["Luremaster works only with a lure on the pole, and there is none in your bags."] =

@@ -530,10 +530,8 @@ ns.AddTranslation("zhTW", "繁體中文", function(L)
         "把所選等級的誘餌大師天賦帶來的額外魚計入機率、數量和每小時金幣。"
 
     -- The Luremaster rows of the statistics (spec 028): StatsFrame.lua
-    L["Luremaster procs"] = "誘餌大師觸發"
     L["Luremaster extra fish"] = "誘餌大師額外的魚"
     L["Luremaster value"] = "誘餌大師價值"
-    L["Catches with an extra fish of the Luremaster talent."] = "誘餌大師天賦多給一條魚的漁獲。"
     L["Extra pieces the Luremaster talent brought."] = "誘餌大師天賦多帶來的數量。"
     L["Value of the extra pieces of the Luremaster talent."] = "誘餌大師天賦額外數量的價值。"
 

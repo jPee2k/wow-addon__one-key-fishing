@@ -113,10 +113,13 @@ The ideas below are not decided.
   which of its prices stands for an item's value (the market value or the lowest buyout); the order of the sources
   when both addons are installed; the settings page's second switch becoming a choice of three.
 - **What fished containers hold**: record what players take out of the containers they caught (chests, crates,
-  trunks, clams, Bloated fish) and show it in a window of its own: per container, the items with their counts and
-  chances. Nobody publishes these contents for WoW Forever, and they decide what a container is worth. The loot
-  of an opened container has the source `Item-...`, not the bobber
+  trunks, clams, Bloated fish) and show it on a page of its own, built like the catch catalog but by container: per
+  container, the items with their counts and chances. What is recorded (the author's choice, 2026-11-29): a container
+  caught in fishing mode and opened by the addon with "Open fished containers" on (`settings.openContainers`,
+  `Fishing/Bags.lua`), every item of its loot window. Nobody publishes these contents for WoW Forever, and they decide
+  what a container is worth. The loot of an opened container has the source `Item-...`, not the bobber
   ([fishing-investigation.md](fishing-investigation.md), "Checked in game"). To decide in its spec: own data only
-  or shared through the catch exchange too; how a container opened later, or one that was not fished, is told
-  apart; where the value of a container in the catch lists comes from.
+  or shared through the catch exchange too; how a container opened by hand, later, or one that was not fished is
+  left out; whether the page is a fourth tab or a view of the catalog; where the value of a container in the catch
+  lists comes from (its contents' average value).
 

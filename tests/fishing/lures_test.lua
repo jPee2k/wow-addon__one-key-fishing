@@ -86,6 +86,32 @@ test("a skipped lure is tried again when fishing mode is entered", function()
     eq(Bags.FindLure(), ATTRACTOR, "tried again")
 end)
 
+test("an attempt still pending when fishing mode ends is not judged at the next entry", function()
+    Reset()
+    ns.Fire("MODE_CHANGED", true)
+    Bags.NoteLureAttempt(ATTRACTOR)
+    ns.Fire("MODE_CHANGED", false) -- left before the lure landed (the weapon back in the hand)
+    advance(60)
+    ns.Fire("MODE_CHANGED", true)
+    eq(Bags.FindLure(), ATTRACTOR, "not skipped")
+    assert(not chat_contains("Cannot apply"), "no 'Cannot apply' message")
+end)
+
+test("an attempt cut short by a fight or a death while fishing mode stays on is not judged", function()
+    for _, event in ipairs({ "PLAYER_REGEN_DISABLED", "PLAYER_DEAD" }) do
+        Reset()
+        ns.Fire("MODE_CHANGED", true)
+        Bags.NoteLureAttempt(ATTRACTOR)
+        fire(event)
+        if event == "PLAYER_REGEN_DISABLED" then
+            fire("PLAYER_REGEN_ENABLED") -- the fight ends; fishing mode stays on
+        end
+        advance(30)
+        eq(Bags.FindLure(), ATTRACTOR, event .. ": not skipped")
+        assert(not chat_contains("Cannot apply"), event .. ": no 'Cannot apply' message")
+    end
+end)
+
 test("a lure that landed is not a failure when it wears off later", function()
     Reset()
     Bags.NoteLureAttempt(ATTRACTOR)

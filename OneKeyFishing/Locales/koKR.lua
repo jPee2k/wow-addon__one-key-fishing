@@ -544,10 +544,8 @@ ns.AddTranslation("koKR", "한국어", function(L)
         "선택한 등급의 미끼의 대가 특성이 주는 추가 물고기를 확률, 개수, 시간당 골드에 더합니다."
 
     -- The Luremaster rows of the statistics (spec 028): StatsFrame.lua
-    L["Luremaster procs"] = "미끼의 대가 발동"
     L["Luremaster extra fish"] = "미끼의 대가 추가 물고기"
     L["Luremaster value"] = "미끼의 대가 가치"
-    L["Catches with an extra fish of the Luremaster talent."] = "미끼의 대가 특성으로 물고기가 더 나온 어획."
     L["Extra pieces the Luremaster talent brought."] = "미끼의 대가 특성이 더 가져온 개수."
     L["Value of the extra pieces of the Luremaster talent."] = "미끼의 대가 특성으로 더 나온 개수의 가치."
 

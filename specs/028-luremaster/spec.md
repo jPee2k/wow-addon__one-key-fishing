@@ -267,7 +267,8 @@ with a lure in the bags: none (the key applies it); with the setting off: none.
 **The player's own view**
 
 - **FR-019**: The player's own statistics MUST keep the real amounts (base and all extras) and MUST add Luremaster
-  rows with the procs, the extra pieces and their value, for the session and in total, shown when there are procs.
+  rows with the extra pieces and their value, for the session and in total, shown when there are procs (as built
+  after the in-game check of 2026-11-29: the procs row was dropped, it read the same as the extra pieces).
 - **FR-020**: Entering fishing mode with the talent known, no lure on the pole and none in the bags MUST show one
   notice (built: at the first cast after entering, when the pole is surely equipped); a setting (on by default) MUST turn it off.
 - **FR-021**: `/okf debug` MUST show the rank and its source, the lure's enchant ID, and the last loot shapes with each
