@@ -60,6 +60,8 @@ One fishing round:
   with.
 - **Camp bonus**: catches made with the fishing buff of a Fishing Rack or a Fishing Hut are counted apart, the bonus
   catches are marked and can be filtered, and a notice comes before the buff ends.
+- **Luremaster**: the extra fish of the Legacy talent is kept apart from the catch, so the shared numbers stay the
+  same for every player; a button shows what the talent adds at a water.
 - **Shared catch database**: catch counts travel under a random ID between addon users in your guild, group and
   friends list, and through a hidden chat channel to every other addon user, in the background. Two settings turn it
   off.
@@ -106,9 +108,10 @@ Statistics tab.
 
 - **Session**, **This zone** and **All time** columns in three sections: **Time** (time fishing, time casting),
   **Results** (casts, catches, nothing caught, catches per hour; and, once you fished with a [camp
-  bonus](#camp-bonus), casts with a camp bonus and bonus catches) and **Money** (value, gold per hour). Hover a row
-  name to see how it is counted. Decimal numbers use your game client's separator (2,5 on a German client),
-  whatever the interface language.
+  bonus](#camp-bonus), casts with a camp bonus and bonus catches; once the [Luremaster](#luremaster) talent brought
+  an extra fish, the Luremaster extra fish) and **Money** (value, gold per hour, and the value of Luremaster's extra
+  fish). Top catches lists six items. Hover a row name to see how it is counted. Decimal numbers use your game
+  client's separator (2,5 on a German client), whatever the interface language.
 - **Top catches** and **zones** of all time. Items your game client does not know yet are counted too and show by
   their number until the game knows them.
 - **Refresh** recomputes everything now. Otherwise the numbers change only when something happens (a cast, a
@@ -268,7 +271,32 @@ enchanting dust.
 - **Camper's Lure**, from a placed Fishing Rack (+60, needs Fishing 50), is applied by the fishing key like any other
   lure: after the +75 lures and before the +50 ones.
 
+## Luremaster
+
+The **Luremaster** talent of the Legacy professions tree gives an extra fish now and then while a lure is on your
+pole (rank 1 about one catch in four, rank 2 about one in two). The extra fish is another roll of the water's catch:
+a second fish in the loot, or the same fish twice in one stack (from a pool, a pool's catch such as a trunk).
+
+- The addon keeps that extra fish out of the shared chances, pieces and gold per hour, so a water shows the same
+  numbers to players with and without the talent. Your own statistics keep every fish you brought home.
+- **The Luremaster button**: **Luremaster: Off** after **Source** in "What can be caught here" and the catch catalog,
+  and in a row of its own under the other filters in the best places, once the data holds the talent's catches.
+  Click it and choose **Rank 1** or **Rank 2** (yours is marked; a rank shows once the data holds catches with it):
+  the chances, pieces and gold per hour then include the talent's extra fish at that rank, with any camp bonus
+  choice. The extra fish follow each place's own catch, so what one rich spot shows does not raise a whole zone.
+  Choose **Off** for the plain numbers again.
+- An item that came as an extra fish carries the talent's icon in the lists (at the end of the name column, left of a
+  camp bonus icon when there is one), and its tooltip reads "Without Luremaster: 40%, with rank 1: 50%" (your
+  rank, or rank 1 without the talent).
+- Under a camp bonus with a lure, a second fish of the water is the talent's, not the camp's: the camp's **Bonus
+  catches** count only the camp's own extras (a Bloated fish, ore, a herb, cloth and the like).
+- **Statistics**: **Luremaster extra fish** and **Luremaster value** show once the talent brought an extra fish.
+- **Notice**: with the talent, at your first cast in fishing mode without a lure on the pole, in the bags ("Secret"
+  Bait counts) or worn (the Wide-Brimmed Fishing Hat), a short message says the talent needs a lure (**Warn when
+  Luremaster has no lure** in the settings).
+
 ## Shared catch database
+
 
 Players who fish together see each other's catches right away, without waiting for the next release:
 
@@ -474,6 +502,7 @@ The same entry is in the Addon Compartment (the addons button next to the minima
   - Pause the fishing timer while AFK
   - Remind me about the next Fishing rank
   - Warn when a camp bonus is ending (see [Camp bonus](#camp-bonus))
+  - Warn when Luremaster has no lure (see [Luremaster](#luremaster))
   - Zoom the camera while fishing (set the distance with **−** and **+**)
   - Show the minimap button
   - Show catch chances in tooltips (the zones in item tooltips, the likely catches in the minimap tooltip)

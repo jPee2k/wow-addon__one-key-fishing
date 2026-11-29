@@ -237,13 +237,18 @@ local function Numbers(view, bonus)
     local pace = view.catchesPerHour or 0
     for _, item in ipairs(view.items) do
         if ns.Catalog.IsKindShown(ns.Catalog.ItemKind(item.itemID)) and ns.Catalog.BonusShown(item.bonus, bonus) then
-            local chance, littleData = item.chance, view.littleData
+            local chance, littleData, itemPieces = item.chance, view.littleData, item.pieces
             if bonus == "bonusOnly" then
-                -- nil without data under its bonus: it earns nothing; its little data is the bonus's
+                -- nil without data under its bonus: it earns nothing; its little data is the bonus's. Its pieces
+                -- come from the same view as its chance (with the Luremaster switch both hold the talent's extras).
                 chance, littleData = ns.Catalog.ItemNumbers(item, view)
+                local tag = item.bonus
+                if tag and not tag.plain and tag.pieces then
+                    itemPieces = tag.pieces
+                end
             end
             reliable = reliable or (chance ~= nil and not littleData)
-            local perCatch = (chance or 0) * item.pieces
+            local perCatch = (chance or 0) * itemPieces
             local price = ns.Prices.Get(item.itemID)
             pieces = pieces + perCatch
             if price <= 0 then
@@ -322,7 +327,7 @@ local function Ranking(filter)
         -- A copy: the tab changes its own filter table in place, and a build in frame steps must keep querying the
         -- filter it was made for.
         local own = { range = viewFilter.range, source = viewFilter.source, water = viewFilter.water or "all",
-            bonus = viewFilter.bonus or "all" }
+            bonus = viewFilter.bonus or "all", talent = viewFilter.talent }
         ranking = { key = key, filter = own, bonus = filter.bonus, maps = {}, state = "empty" }
         rankings[key] = ranking
     end

@@ -987,6 +987,109 @@ export const tests = [
     },
   },
   {
+    name: "the Luremaster part: kept by the cleaned cell; a bad l skips its cell (spec 028)",
+    fn() {
+      const env = setup();
+      const P = "pppppppp";
+      fs.writeFileSync(env.friend, savedFile({
+        [P]: record(P, 0, 2, { "1.60.1": {
+          "1415:3:47": cell(10, 4, { 6291: [10, 10] }, { l: { 1: { c: 8, i: { 8365: [2, 2], 6291: [0, 1] } } } }),
+          "1415:3:21": cell(3, 0, { 6291: [3, 3] }, { l: { 3: { c: 1, i: {} } } }),
+          "1415:3:22": cell(3, 0, { 6291: [3, 3] }, { l: { 1: { c: 4, i: {} } } }),
+          "1415:3:23": cell(3, 0, { 6291: [3, 3] }, { l: { 1: { c: 2, i: { 8365: [3, 3] } } } }),
+          "1415:3:24": cell(3, 0, { 6291: [3, 3] }, { l: { 1: { c: 2, i: { 8365: [0, 0] } } } }),
+          "1415:3:25": cell(3, 0, { 6291: [3, 3] }, { l: { 1: { c: 1, i: { 8365: [1, 21] } } } }),
+          "1415:3:26": cell(3, 0, { 6291: [3, 3] }, { l: { 1: { i: {} } } }),
+        } }),
+      }));
+      const report = run(env).report.join("\n");
+      for (const key of ["21", "22", "23", "24", "25", "26"]) {
+        assert.match(report, new RegExp(`skipped {3}pppppppp cell 1415:3:${key}`), `cell ${key} skipped`);
+      }
+      const stored = readSeed(env.outDir).store.contributions[`${P}@0`].builds["1.60.1"];
+      assert.deepEqual(stored["1415:3:47"].l, { 1: { c: 8, i: { 6291: { 1: 0, 2: 1 }, 8365: { 1: 2, 2: 2 } } } },
+        "the part kept");
+    },
+  },
+  {
+    name: "the Luremaster part is summed per rank and written after q, and the seed passes the client's check",
+    fn() {
+      const root = fs.mkdtempSync(path.join(os.tmpdir(), "okf-harvest-talent-sum-"));
+      const file = path.join(root, "author.lua");
+      const records = {
+        caaaaaa2: oneCell("caaaaaa2", 0, 1, "1415:3:47", cell(5, 1, { 6291: [5, 5] },
+          { q: { 2: { c: 2, m: 1, i: { 6291: [2, 2] } } }, l: { 1: { c: 5, i: { 8365: [1, 1] } } } })),
+        daaaaaa2: oneCell("daaaaaa2", 0, 1, "1415:3:47", cell(4, 0, { 6291: [4, 4] },
+          { l: { 1: { c: 4, i: { 8365: [1, 1], 6291: [0, 1] } }, 2: { c: 0, i: {} } } })),
+        eaaaaaa2: oneCell("eaaaaaa2", 0, 1, "1415:3:47", cell(6, 0, { 6291: [6, 6] },
+          { l: { 2: { c: 6, i: { 8365: [3, 3] } } } })),
+        faaaaaa2: oneCell("faaaaaa2", 0, 1, "1416:2:x", cell(3, 0, { 6358: [3, 3] },
+          { l: { 1: { c: 3, i: { 6358: [0, 2] } } } })),
+      };
+      const outDir = path.join(root, "out");
+      fs.writeFileSync(file, savedFile(records));
+      harvest({ files: [file], outDir, now: NOW });
+      const text = readSeed(outDir).text;
+      const c = parseSeed(text).cells["1415:3:47"];
+      assert.equal(c.c, 15, "the totals");
+      assert.equal(c.l["1"].c, 9, "rank 1 catches summed");
+      assert.deepEqual(c.l["1"].i, { 8365: { 1: 2, 2: 2 }, 6291: { 1: 0, 2: 1 } }, "rank 1 items");
+      assert.equal(c.l["2"].c, 6, "rank 2");
+      assert.deepEqual(c.l["2"].i, { 8365: { 1: 3, 2: 3 } }, "rank 2 items");
+      assert.equal(c.q["2"].c, 2, "the camp part beside it");
+      assert.match(text, /l = \{\n {8}\["1"\] = \{ c = 9, i = \{/, "written with string keys");
+      checkCell(c, "1415:3:47");
+      const other = parseSeed(text).cells["1416:2:x"];
+      assert.deepEqual(other.l["1"].i, { 6358: { 1: 0, 2: 2 } }, "a merge only");
+      checkCell(other, "1416:2:x");
+    },
+  },
+  {
+    name: "a weighted contributor's Luremaster part is scaled with its cell",
+    fn() {
+      const root = fs.mkdtempSync(path.join(os.tmpdir(), "okf-harvest-talent-scale-"));
+      const file = path.join(root, "author.lua");
+      const records = {};
+      for (const id of ["caaaaaa2", "daaaaaa2", "eaaaaaa2", "faaaaaa2"]) {
+        records[id] = oneCell(id, 0, 3, "1415:3:47", cell(10, 10, { 6291: [10, 10] }));
+      }
+      // 27 catches: capped at 10 (10 / 27).
+      records.gaaaaaa2 = oneCell("gaaaaaa2", 0, 3, "1415:3:47", cell(27, 6, { 6291: [27, 27] },
+        { l: { 1: { c: 27, i: { 8365: [7, 8], 6291: [0, 3] } } } }));
+      const outDir = path.join(root, "out");
+      fs.writeFileSync(file, savedFile(records));
+      harvest({ files: [file], outDir, now: NOW });
+      const c = parseSeed(readSeed(outDir).text).cells["1415:3:47"];
+      const f = 10 / 27;
+      checkCell(c, "1415:3:47");
+      assert.equal(c.l["1"].c, Math.round(27 * f), "catches scaled");
+      assert.equal(c.l["1"].i["8365"]["1"], Math.round(7 * f), "extra catches scaled");
+      assert.equal(c.l["1"].i["8365"]["2"], Math.round(8 * f), "pieces scaled");
+      assert.equal(c.l["1"].i["6291"]["2"], Math.round(3 * f), "a merge's pieces scaled");
+    },
+  },
+  {
+    name: "a scaled contributor's two ranks together keep within its catches after rounding",
+    fn() {
+      const root = fs.mkdtempSync(path.join(os.tmpdir(), "okf-harvest-talent-ranks-"));
+      const file = path.join(root, "author.lua");
+      const records = {};
+      for (const id of ["caaaaaa2", "daaaaaa2", "eaaaaaa2", "faaaaaa2"]) {
+        records[id] = oneCell(id, 0, 3, "1415:3:47", cell(10, 10, { 6291: [10, 10] }, { l: { 1: { c: 10, i: {} } } }));
+      }
+      // 20 catches capped at 10 (a factor of 0.5): 5 and 15 rank catches round to 3 and 8, one above its 10.
+      records.gaaaaaa2 = oneCell("gaaaaaa2", 0, 3, "1415:3:47", cell(20, 6, { 6291: [20, 20] },
+        { l: { 1: { c: 5, i: {} }, 2: { c: 15, i: {} } } }));
+      const outDir = path.join(root, "out");
+      fs.writeFileSync(file, savedFile(records));
+      harvest({ files: [file], outDir, now: NOW });
+      const c = parseSeed(readSeed(outDir).text).cells["1415:3:47"];
+      assert.equal(c.c, 50, "40 and the capped 10");
+      assert.equal(c.l["1"].c + c.l["2"].c, 50, "the ranks hold every catch, not 51");
+      checkCell(c, "1415:3:47");
+    },
+  },
+  {
     name: "a 500-place record with two subzones per place encodes under 28 KB (V18)",
     fn() {
       const cells = {};

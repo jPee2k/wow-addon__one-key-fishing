@@ -388,3 +388,19 @@ test("an export while the own record's proof is still being built says so, not t
     eq(export().ownPending, false, "once the proof is ready it goes again")
 end)
 
+
+-- Spec 028 (FR-013): the Luremaster part travels through the export and the import.
+test("a record with a talent part keeps it through the export and the import", function()
+    local id = "laaaaaal"
+    local record = rec(id, 1, 3)
+    local cell = record.builds["1.60.1"]["1415:3:47"]
+    cell.l = { ["1"] = { c = 2, i = { [8365] = { 1, 1 }, [FISH] = { 0, 1 } } } }
+    record = prove({ id = id, epoch = 1, seq = record.seq, builds = record.builds }, nil, 4096)
+    local result = import(P.ExportText({ token(record) }))
+    eq(result.new, 1, "imported")
+    local stored = shared.records[id .. "@1"].builds["1.60.1"]["1415:3:47"]
+    assert(stored.l, "l kept")
+    eq(stored.l["1"].c, 2, "its catches")
+    eq(stored.l["1"].i[8365][1], 1, "an extra catch")
+    eq(stored.l["1"].i[FISH][2], 1, "a merge's piece")
+end)

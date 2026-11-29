@@ -327,6 +327,7 @@ local DB_DEFAULTS = {
         pauseOnAFK = true,
         skillCapWarning = true,
         campBonusWarning = true, -- the camp bonus notices: 5 minutes left and ended (Fishing/Camp.lua, spec 020)
+        luremasterWarning = true, -- the notice of Luremaster without a lure (Fishing/Luremaster.lua, spec 028)
         auctionPrices = true,
         -- Take auction prices from Auctionator when it is installed (Catch/Prices.lua); written only by
         -- Prices.SetAuctionator. auctionPrices above is written only by Prices.SetAuctionPrices.

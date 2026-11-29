@@ -96,6 +96,17 @@ parts" builds `item.bonus` in each view).
   best place's `bonus` table (or nil), for the explanation line of `UI/ItemHooks.lua`. `Catalog.MinimapLines()`
   queries with `bonus = "all"` and writes a tagged item's `right` with its bonus chance.
 
+## Luremaster
+
+The Luremaster switch (spec 028) is the filter's `talent` (nil, 1 or 2): `IndexFilter` / `ViewFilter`, the index's
+own filter and the best places' `Ranking` copy it, and the views add the rank's extras (catch-db.md "The Luremaster
+part"), so the catalog's rows and places and the best places' gold per hour follow without code of their own.
+`Catalog.TalentLabel(rank)` names the state ("Luremaster: Off", "Rank 1", "Rank 2"), `Catalog.TalentRank()` is the
+player's rank or 1, `Catalog.TalentLine(item, rank)` the line "Without Luremaster: X, with rank r: Y" for an item that
+came as a talent slot (a merge alone adds pieces, no line), `Catalog.TalentIcon()` the talent spell's icon (Bright
+Baubles' without one). `Catalog.TooltipLines` returns the best place's line third; a catalog row carries the best
+place's `talent`.
+
 ## Item kinds
 
 `specs/014-catch-filters` and `specs/023-item-kinds`: both lists ("What can be caught here" and the catalog's) are

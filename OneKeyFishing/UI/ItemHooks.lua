@@ -37,7 +37,7 @@ local function AddCatchLines(tooltip, itemID)
     if not ns.db.settings.tooltipChances then
         return
     end
-    local lines, bonus = ns.Catalog.TooltipLines(itemID)
+    local lines, bonus, talentLine = ns.Catalog.TooltipLines(itemID)
     if not lines then
         return
     end
@@ -47,6 +47,10 @@ local function AddCatchLines(tooltip, itemID)
     end
     if bonus and not ns.TooltipHasBonus(tooltip, itemID) then
         tooltip:AddLine(ns.Catalog.BonusTip(bonus.key, bonus.several), 1, 1, 1, true)
+    end
+    -- The best place's Luremaster line (spec 028), unless the addon's row tooltip holds its own.
+    if talentLine and not ns.TooltipHasTalent(tooltip, itemID) then
+        tooltip:AddLine(talentLine, 1, 1, 1, true)
     end
 end
 

@@ -140,7 +140,8 @@ local function IndexFilter(filter)
     if filter.bonus ~= "bonusOnly" then
         return filter
     end
-    return { range = filter.range, source = filter.source, water = filter.water, bonus = "all" }
+    return { range = filter.range, source = filter.source, water = filter.water, bonus = "all",
+        talent = filter.talent }
 end
 Catalog.ViewFilter = IndexFilter
 
@@ -156,7 +157,7 @@ local function IndexFor(filter)
             otherKey = key
         end
         index = { key = key, filter = { range = filter.range, source = filter.source, water = filter.water or "all",
-            bonus = filter.bonus or "all" },
+            bonus = filter.bonus or "all", talent = filter.talent },
             maps = {}, items = {}, state = "empty", stale = false, building = false, steps = 0, mostMapsInStep = 0 }
         indexes[key] = index
     end
@@ -283,8 +284,9 @@ ns.RegisterEvent("PLAYER_ENTERING_WORLD", function()
     end
 end)
 
--- The known items of an index, sorted by name ({ itemID, name, zones, key, poor, chance, littleData, players, bonus:
--- the item's best place in PlaceBefore order }); kept until the version moves.
+-- The known items of an index, sorted by name ({ itemID, name, zones, key, poor, chance, littleData, players, bonus,
+-- talent, baseChance: the item's best place in PlaceBefore order; baseChance its chance without the Luremaster switch's
+-- extra, for the talent line }); kept until the version moves.
 local function SortedItems(index)
     if index.sorted and index.sortedVersion == version then
         return index.sorted
@@ -295,7 +297,8 @@ local function SortedItems(index)
         if entry.known then
             table.insert(rows, { itemID = itemID, name = entry.name, zones = #places, key = entry.key,
                 poor = IsPoor(entry), chance = places[1].chance, littleData = places[1].littleData,
-                players = places[1].players, bonus = places[1].bonus })
+                players = places[1].players, bonus = places[1].bonus, talent = places[1].item.talent,
+                baseChance = places[1].item.baseChance or places[1].item.chance })
         end
     end
     table.sort(rows, function(a, b)
@@ -623,21 +626,10 @@ for _, kind in ipairs(Catalog.KINDS) do
     KNOWN_KIND[kind] = true
 end
 
--- The kind of an item: the list by ID (every item of the bundled seed and every fished container, a test makes
--- sure), then the client's class numbers, else "other" (also for an item the client does not know yet). Not cached: an
--- item the game learns during the session gets its class kind at the next draw. Never by name or quality
--- (Principle II, FR-005).
+-- The kind of an item: ns.ItemKind (Core/Data.lua: the list by ID, then the client's class numbers, else "other";
+-- never by name or quality, Principle II, FR-005).
 function Catalog.ItemKind(itemID)
-    local kinds = ns.GameData.ItemKinds
-    local listed = kinds.byItem[itemID]
-    if listed then
-        return listed
-    end
-    local _, _, _, _, _, classID, subClassID = C_Item.GetItemInfoInstant(itemID)
-    if classID then
-        return kinds.byClass[classID .. ":" .. tostring(subClassID)] or kinds.byClass[tostring(classID)] or "other"
-    end
-    return "other"
+    return ns.ItemKind(itemID)
 end
 
 -- A kind's text in the addon's language, looked up when drawn (never while the files load).
@@ -829,10 +821,58 @@ function Catalog.BonusIcon(key)
     return bonus and C_Item.GetItemIconByID(bonus.item)
 end
 
+-- The Luremaster switch's label by rank (spec 028): nil is off. Whole texts, so each language words them its own way.
+function Catalog.TalentLabel(rank)
+    if rank == 1 then
+        return L["Luremaster: Rank 1"]
+    elseif rank == 2 then
+        return L["Luremaster: Rank 2"]
+    end
+    return L["Luremaster: Off"]
+end
+
+-- The rank whose numbers the tooltip and the tag show: the player's rank, or rank 1 when the player has none (spec
+-- 028, research P13).
+function Catalog.TalentRank()
+    local rank = ns.Luremaster.Rank()
+    return (rank == 2) and 2 or 1
+end
+
+-- The item's Luremaster line (spec 028 FR-018): "Without Luremaster: <chance>, with rank r: <chance>" for an item that
+-- came as a later slot of the talent at the shown rank (a chance added; a merge adds pieces only, no line), or nil.
+-- item: a view's item or a catalog row (the base in baseChance while the switch is on); rank: the switch's, else the
+-- shown rank. The base and the extras are those of the chance the row shows (Catalog.ItemNumbers): a camp bonus
+-- tag's view when it has one, else the item's.
+function Catalog.TalentLine(item, rank)
+    rank = rank or Catalog.TalentRank()
+    if not item then
+        return nil
+    end
+    local bonus, base, talent = item.bonus, nil, nil
+    if bonus and not bonus.plain and bonus.chance then
+        base, talent = bonus.baseChance or bonus.chance, bonus.talent or item.talent
+    else
+        base, talent = item.baseChance or item.chance or 0, item.talent
+    end
+    local extra = talent and talent[rank]
+    if not extra or extra.chance <= 0 then
+        return nil
+    end
+    return (L["Without Luremaster: %s, with rank %d: %s"]):format(ns.Percent(base), rank,
+        ns.Percent(math.min(1, base + extra.chance)))
+end
+
+-- The talent's icon (its spell's, the same in every language), or a lure's when the game gives none (spec 028).
+function Catalog.TalentIcon()
+    local icon = C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(ns.GameData.Luremaster.spell)
+    return icon or C_Item.GetItemIconByID(ns.GameData.Luremaster.iconItem)
+end
+
 -- The "Caught in" lines of an item tooltip (FR-017): up to three { zone, right } pairs from the default index, stale
 -- or not; the zones with 50 catches or more, or only without any, the little-data ones. nil for an item outside
 -- the database and before any index exists. A tagged place's chance is in the bonus form (spec 020); the second value
--- is the best place's camp bonus table (the tag's explanation line, UI/ItemHooks.lua), or nil.
+-- is the best place's camp bonus table (the tag's explanation line, UI/ItemHooks.lua), or nil; the third its
+-- Luremaster line (spec 028), or nil.
 function Catalog.TooltipLines(itemID)
     local index = IndexFor(DEFAULT_FILTER)
     Freshen(index)
@@ -849,7 +889,7 @@ function Catalog.TooltipLines(itemID)
         table.insert(lines, { zone = Catalog.ZoneName(place.mapID),
             right = Catalog.ChanceText(place.chance, place.littleData, place.players, place.withBonus) })
     end
-    return lines, places[1].bonus
+    return lines, places[1].bonus, Catalog.TalentLine(places[1].item)
 end
 
 -- The likely catches of the current place for the minimap tooltip in fishing mode (FR-018), counted like the "What

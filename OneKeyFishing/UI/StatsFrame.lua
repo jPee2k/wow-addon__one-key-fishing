@@ -12,11 +12,13 @@ ns.StatsFrame = StatsFrame
 -- 736: the two camp bonus rows (spec 020) keep their place, so the zone lines keep their room above the buttons.
 local WIDTH, HEIGHT = 580, 736
 local LABEL_X = 20
-local COLUMN_X = { 210, 330, 450 }
+-- The labels' column ends at 232 (spec 028: the Luremaster rows' labels, 212 px). The value columns keep their 110 px
+-- and overlap by 5 px on the left: their texts are right-aligned and never that wide.
+local COLUMN_X = { 240, 345, 450 }
 local COLUMN_WIDTH = 110
 local LINE_HEIGHT = 18
 local SECTION_GAP = 6
-local TOP_ITEMS = 8
+local TOP_ITEMS = 6 -- 8 until spec 028: its two Luremaster rows took the space of two
 local TOP_ZONES = 5
 local TICK_INTERVAL = 1
 
@@ -73,6 +75,16 @@ local function BuildRows()
             text = function(c) return tostring(c.bucket.bonusCasts or 0) end },
         { key = "bonusCatches", label = L["Bonus catches"], bonusOnly = true,
             text = function(c) return tostring(c.bucket.bonusCatches or 0) end },
+        -- The Luremaster talent (spec 028): shown once the total has a proc (talentOnly), their place kept otherwise.
+        { key = "talentPieces", label = L["Luremaster extra fish"], talentOnly = true,
+            tip = L["Extra pieces the Luremaster talent brought."],
+            text = function(c)
+                local pieces = 0
+                for _, count in pairs(c.bucket.talentItems or {}) do
+                    pieces = pieces + count
+                end
+                return tostring(pieces)
+            end },
         { section = L["Money"] },
         { key = "value", label = L["Value"],
             tip = L["Items caught, at the higher of vendor and auction price; with few lots listed, the vendor price."],
@@ -83,6 +95,9 @@ local function BuildRows()
                 local perHour = PerHour(c.value, c.bucket.modeTime + c.liveMode)
                 return perHour and ns.FormatMoney(perHour) or "-"
             end },
+        { key = "talentValue", label = L["Luremaster value"], talentOnly = true,
+            tip = L["Value of the extra pieces of the Luremaster talent."],
+            text = function(c) return ns.FormatMoney(ns.Stats.GetTalentValue(c.bucket)) end },
     }
 end
 
@@ -408,11 +423,15 @@ end
 -- The column contexts for ROWS; values come from the last full refresh.
 local contexts = { {}, {}, {} }
 
--- The camp bonus rows show once the total has a bonus cast (spec 020); hidden, they keep their place.
+-- The camp bonus rows show once the total has a bonus cast (spec 020), the Luremaster rows once it has a proc (spec
+-- 028); hidden, they keep their place.
 local function ShowBonusRows()
-    local shown = (contexts[3].bucket and contexts[3].bucket.bonusCasts or 0) > 0
+    local bucket = contexts[3].bucket
+    local bonus = (bucket and bucket.bonusCasts or 0) > 0
+    local talent = (bucket and bucket.talentProcs or 0) > 0
     for _, definition in ipairs(ROWS) do
-        if definition.bonusOnly then
+        if definition.bonusOnly or definition.talentOnly then
+            local shown = (definition.bonusOnly and bonus) or (definition.talentOnly and talent) or false
             local parts = frame.rowParts[definition.key]
             parts.label:SetShown(shown)
             parts.hover:SetShown(shown)

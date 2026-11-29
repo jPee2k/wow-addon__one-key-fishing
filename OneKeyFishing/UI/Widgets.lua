@@ -108,6 +108,31 @@ function ns.ShowTag(tag, name, width, bonus)
     end
 end
 
+-- The Luremaster tag of a row (spec 028): the talent's icon, for an item that came as a talent extra at the rank
+-- (Catalog.TalentLine), left of the camp tag when it shows, else in its place at the column's end; the name, already
+-- sized by ShowTag, gives up the icon's width. Returns the tooltip line; else false with the switch on a rank (the
+-- row's tooltip then takes no line from the item hook), nil with it off.
+function ns.ShowTalentTag(tag, campTag, name, item, rank)
+    local line = ns.Catalog.TalentLine(item, rank)
+    if line then
+        tag:SetTexture(ns.Catalog.TalentIcon())
+        tag:ClearAllPoints()
+        if campTag:IsShown() then
+            tag:SetPoint("RIGHT", campTag, "LEFT", 0, 0)
+        else
+            tag:SetPoint("CENTER", campTag, "CENTER", 0, 0)
+        end
+        tag:Show()
+        name:SetWidth(name:GetWidth() - TAG_SIZE)
+    else
+        tag:Hide()
+    end
+    if line == nil and rank ~= nil then
+        return false
+    end
+    return line
+end
+
 -- The camp bonus lines of a row's tooltip: the tag's name, its explanation and, unless the tag is plain, the chance
 -- with the bonus and its players; whatever settings.tooltipChances says.
 
@@ -130,24 +155,39 @@ end
 local kept
 
 -- The item tooltip of a row; withPrice adds the addon's auction price (Prices.AddTooltipLine); bonus (an item's camp
--- bonus table, spec 020) adds the tag's lines after the item's own.
-function ns.ShowItemTooltip(owner, itemID, withPrice, bonus)
+-- bonus table, spec 020) adds the tag's lines after the item's own; talentLine (spec 028) the row's Luremaster line,
+-- so the game's item hook adds no line of its own for another place (false: the switch is on and the row has none,
+-- so the hook adds none either).
+function ns.ShowItemTooltip(owner, itemID, withPrice, bonus, talentLine)
     if not itemID then
         return -- an empty row: the game's tooltip refuses a nil item
     end
     GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
-    kept = bonus and { owner = owner, itemID = itemID } or nil
+    kept = (bonus or talentLine ~= nil) and { owner = owner, itemID = itemID, bonus = bonus ~= nil,
+        talent = talentLine ~= nil } or nil
     GameTooltip:SetItemByID(itemID)
     if withPrice then
         ns.Prices.AddTooltipLine(GameTooltip, itemID)
     end
     ns.AddBonusLines(GameTooltip, bonus)
+    if talentLine then
+        GameTooltip:AddLine(talentLine, 1, 1, 1, true)
+    end
     GameTooltip:Show()
+end
+
+local function Kept(tooltip, itemID)
+    return kept ~= nil and tooltip == GameTooltip and tooltip:GetOwner() == kept.owner and kept.itemID == itemID
 end
 
 -- Whether the tooltip is the one ShowItemTooltip drew for this item with its camp bonus lines.
 function ns.TooltipHasBonus(tooltip, itemID)
-    return kept ~= nil and tooltip == GameTooltip and tooltip:GetOwner() == kept.owner and kept.itemID == itemID
+    return Kept(tooltip, itemID) and kept.bonus
+end
+
+-- Whether the tooltip is the one ShowItemTooltip drew for this item with its Luremaster line (spec 028).
+function ns.TooltipHasTalent(tooltip, itemID)
+    return Kept(tooltip, itemID) and kept.talent
 end
 
 if GameTooltip and GameTooltip.HookScript then

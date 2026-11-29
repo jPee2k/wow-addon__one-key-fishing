@@ -175,6 +175,11 @@ channel as it ships; the stub flag `channel_off` switches it off for the tests o
   the game on 2026-11-20; research R16 of spec 020: should a record grow over the limit, the roll counts a place
   with a part as two).
 
+- Spec 028: `CleanCell` also copies the Luremaster part `l` (per rank a fresh `{ c, i }`, [catch-db.md](catch-db.md)
+  "The Luremaster part"). It is outside the totals, so a client before 028 drops it and relays a clean base. A record
+  grows with it: measured outside the game on 2026-11-28, 500 busy places encode in about 23 KB without `l` and 30 KB
+  with `l` at every place, under the 32 KB a peer takes (research P17 of spec 028; V18 checks it in game).
+
 ## Exchange/ShareNode.lua and ShareProtocol.lua: the protocol
 
 - `Share.NewNode(store, env)` is a protocol node with its clock, scheduler and transport injected. The tests run

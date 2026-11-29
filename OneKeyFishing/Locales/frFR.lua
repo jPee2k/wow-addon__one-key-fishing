@@ -579,4 +579,28 @@ ns.AddTranslation("frFR", "Français", function(L)
         "Le texte est endommagé : copiez à nouveau le texte entier."
     L["Imported: %d new, %d already known, %d your own, %d refused."] =
         "Importé : %d nouveaux, %d déjà connus, %d à vous, %d refusés."
+
+    -- The Luremaster switch and its tooltip line (spec 028): Catalog.lua
+    L["Luremaster: Off"] = "Maître des appâts : Non"
+    L["Luremaster: Rank 1"] = "Maître des appâts : rang 1"
+    L["Luremaster: Rank 2"] = "Maître des appâts : rang 2"
+    L["Without Luremaster: %s, with rank %d: %s"] = "Sans Maître des appâts : %s, au rang %d : %s"
+
+    -- The Luremaster button's menu and tooltip (spec 028): CatchHere.lua
+    L["Rank %d"] = "Rang %d"
+    L["Rank %d (yours)"] = "Rang %d (le vôtre)"
+    L["Adds the extra fish of the Luremaster talent at the chosen rank to the chances, pieces and gold per hour."] =
+        "Ajoute les poissons en plus du talent Maître des appâts, au rang choisi, aux chances, aux pièces et à l'or " ..
+        "par heure."
+
+    -- The Luremaster rows of the statistics (spec 028): StatsFrame.lua
+    L["Luremaster extra fish"] = "Maître des appâts : poissons en plus"
+    L["Luremaster value"] = "Maître des appâts : valeur"
+    L["Extra pieces the Luremaster talent brought."] = "Pièces en plus apportées par le talent Maître des appâts."
+    L["Value of the extra pieces of the Luremaster talent."] = "Valeur des pièces en plus du talent Maître des appâts."
+
+    -- The Luremaster notice and its setting (spec 028): Fishing/Luremaster.lua, Settings.lua
+    L["Luremaster works only with a lure on the pole, and there is none in your bags."] =
+        "Maître des appâts ne marche qu'avec un appât sur la canne, et vous n'en avez aucun dans vos sacs."
+    L["Warn when Luremaster has no lure"] = "Prévenir quand Maître des appâts n'a pas d'appât"
 end)

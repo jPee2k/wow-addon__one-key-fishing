@@ -12,6 +12,7 @@
 | [luremaster-research.md](luremaster-research.md) | pre-spec research for the Luremaster talent (spec 028): the Legacy tree and the talent in the game's data, what the extra fish does to the addon's numbers, the lures a pole can hold, the agreed decisions, the spike's in-game checks |
 | [import-export-research.md](import-export-research.md) | pre-spec research for the import and export of catch records (spec 027): what limits the exchange, the export-string pattern, what a string holds and how it is checked, the agreed decisions |
 | [architecture/](architecture/) | the modules in detail: [core](architecture/core.md), [game data](architecture/game-data.md), [fishing mode](architecture/fishing-mode.md), [catches and statistics](architecture/catch-and-stats.md), [catch database](architecture/catch-db.md), [catalog](architecture/catalog.md), [exchange](architecture/exchange.md), [UI](architecture/ui.md) |
+| [notifications.md](notifications.md) | every way the addon tells the player something (toasts, chat lines, popups, the raid warning, sounds, the indicator, tooltips): the channels, how they differ, and each notice with its text, source and setting |
 | [languages.md](languages.md) | the interface languages, how one is chosen, the rules for translation files |
 | [publishing.md](publishing.md) | branches, release steps, Blizzard's add-on policy and the CurseForge requirements |
 | [release-plan.md](release-plan.md) | the accepted assumptions and in-game checks left after 1.2.0, and what 1.2.1 waits for |

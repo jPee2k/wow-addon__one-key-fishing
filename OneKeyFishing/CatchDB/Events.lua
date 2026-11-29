@@ -6,6 +6,7 @@ local P = CatchDB.private
 local ID_LENGTH, CHAIN_LENGTH = CatchDB.ID_LENGTH, CatchDB.CHAIN_LENGTH
 local BumpMap, BumpAll, OwnChain, StartMarks = P.BumpMap, P.BumpAll, P.OwnChain, P.StartMarks
 local NewChain, Roll, CatchItems, Settle = P.NewChain, P.Roll, P.CatchItems, P.Settle
+local TalentItems = P.TalentItems
 local IsOwnKey, IndexRecord, UnindexRecord = P.IsOwnKey, P.IndexRecord, P.UnindexRecord
 local casts = {} -- cast ID (Catch.lua) -> { key, x, y, start, stop } until its catch or miss settles it
 
@@ -48,6 +49,7 @@ ns.RegisterEvent("ADDON_LOADED", function(_, loadedName)
     P.version = P.version + 1 -- the seed or the record may be new
     P.others, P.frozen, P.ownItems, P.ownIndex, P.poolData = nil, nil, nil, nil, nil
     P.bonusData = nil -- CatchDB.HasBonusData (spec 020)
+    P.talentData = nil -- CatchDB.HasTalentData (spec 028)
     BumpAll()
 end)
 
@@ -87,10 +89,13 @@ local function TakeCast(castID)
     return cast
 end
 
+-- The loot is sorted by Luremaster (spec 028), as Stats sorts it: the base and the camp's slots go into the totals,
+-- the talent's extras into l of a cast that could have had a proc.
 ns.On("FISH_CAUGHT", function(items, castID)
     local cast = TakeCast(castID)
     if cast then
-        Settle(cast, CatchItems(items), castID)
+        local sorted = ns.Luremaster.Sort(items, castID)
+        Settle(cast, CatchItems(items, sorted), castID, TalentItems(items, sorted))
     end
 end)
 
@@ -123,6 +128,7 @@ ns.On("SHARED_DATA_CHANGED", function(keys, store)
     end
     -- Dropped whole, not only a "no": a record with the only camp bonus part may have left (spec 020, FR-027).
     P.bonusData = nil
+    P.talentData = nil -- the same for the Luremaster part (spec 028)
     local own = keys == nil
     for _, key in ipairs(keys or {}) do
         own = own or IsOwnKey(key)

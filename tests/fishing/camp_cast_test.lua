@@ -139,3 +139,40 @@ test("IsBonusCatch: a second loot slot under a bonus, quest items left out (deci
         "an entry without an item ID is no second slot")
     item_classes[90001] = nil
 end)
+
+-- Spec 028 (research P5): whether the cast's camp state was known, for the sort of its loot.
+test("CastKnown: a known mask equal at the settle is known; an unknown or changed one is not", function()
+    reset()
+    rack(600)
+    fire("UNIT_AURA", "player")
+    local id = start()
+    advance(10)
+    stop()
+    eq(Camp.CastKnown(id), true, "the Rack throughout")
+    eq(Camp.CastMask(id), 1, "the mask after it")
+    eq(Camp.CastKnown(id), true, "asked again after CastMask")
+    advance(2)
+    reset()
+    local none = start()
+    eq(Camp.CastKnown(none), true, "no buff, known")
+    rack(600)
+    fire("UNIT_AURA", "player")
+    eq(Camp.CastKnown(none), false, "a buff that began in the cast")
+    stop()
+    advance(2)
+    eq(Camp.CastKnown(987654), false, "a cast it did not see")
+end)
+
+-- Spec 028 (FR-009, research P11): with the sort of the loot, only the camp's slots make a bonus catch.
+test("IsBonusCatch with a sort: a camp slot or a known item counts; a talent slot or a merge does not", function()
+    local items = { { itemID = 13758 }, { itemID = 8365 } }
+    local camp = { base = { [1] = 1 }, camp = { [2] = true }, talent = {} }
+    local talent = { base = { [1] = 1 }, camp = {}, talent = { [2] = 1 } }
+    local merge = { base = { [1] = 1 }, camp = {}, talent = { [1] = 1 } }
+    eq(Camp.IsBonusCatch(2, items, camp), true, "a camp slot")
+    eq(Camp.IsBonusCatch(2, items, talent), false, "a talent slot")
+    eq(Camp.IsBonusCatch(2, { { itemID = 13758 } }, merge), false, "a merge")
+    eq(Camp.IsBonusCatch(2, { { itemID = 13758 }, { itemID = 6643 } }, talent), true, "a known Bloated fish")
+    eq(Camp.IsBonusCatch(0, items, camp), false, "no mask")
+    eq(Camp.IsBonusCatch(2, items), true, "without a sort: two slots, as before")
+end)

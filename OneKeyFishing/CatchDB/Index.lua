@@ -158,6 +158,14 @@ local function AddItemsOf(set, cells)
                 set[itemID] = true
             end
         end
+        -- The talent's extras (spec 028, research P10): a trophy that came as a Luremaster extra is caught too.
+        if type(cell) == "table" and type(cell.l) == "table" then
+            for _, part in pairs(cell.l) do
+                for itemID in pairs(type(part) == "table" and type(part.i) == "table" and part.i or {}) do
+                    set[itemID] = true
+                end
+            end
+        end
     end
 end
 

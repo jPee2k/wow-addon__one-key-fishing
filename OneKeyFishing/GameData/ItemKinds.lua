@@ -1,5 +1,5 @@
 -- GameData/ItemKinds: the kind of each item the addon knows, and class rules for the rest (specs/014-catch-filters,
--- docs/architecture/game-data.md). Data only: no logic and no L lookup; Catalog.ItemKind reads it.
+-- docs/architecture/game-data.md). Data only: no logic and no L lookup; ns.ItemKind (Core/Data.lua) reads it.
 -- Kinds: "fish", "containers", "trophies", "potions", "reagents", "quest", "other" (specs 014 and 023). The classes in
 -- brackets were read in game on 2026-11-16 (class / subclass of C_Item.GetItemInfoInstant): the class cannot tell a
 -- fish from a clam (both 7 / 11) nor a weighed fish from a chest (both 15 / 0), so every item of the bundled seed and
@@ -25,7 +25,7 @@ GameData.ItemKinds = {
         [6522] = "fish", -- Deviate Fish
         [8365] = "fish", -- Raw Mithril Head Trout
         [21071] = "fish", -- Raw Sagefish
-        [13422] = "fish", -- Stonescale Eel (not in the seed yet: a fish the class rule would call a reagent)
+        [13422] = "fish", -- Stonescale Eel (a fish the class rule would call a reagent)
         -- Fish of the seed of epoch 2 (names and classes read in game on 2026-11-17)
         [13754] = "fish", -- Raw Glossy Mightfish (7 / 8)
         [13755] = "fish", -- Winter Squid (0 / 5: the class rule would call it a drink)
@@ -120,7 +120,7 @@ GameData.ItemKinds = {
         [6645] = "containers", -- Bloated Mud Snapper
         [21163] = "containers", -- Bloated Firefin Snapper
         [21164] = "containers", -- Bloated Rockscale Cod
-        [21243] = "containers", -- Bloated Glossy Mightfish (one player's report, not in the seed yet)
+        [21243] = "containers", -- Bloated Glossy Mightfish
         -- The rest of the camp bonuses' Bloated fish (GameData/CampBonuses.lua), not in the seed yet: 6647 was caught
         -- under the Fishing Hut on 2026-11-20 and listed under "other"
         [6644] = "containers", -- Bloated Mackerel
@@ -198,6 +198,13 @@ GameData.ItemKinds = {
         [7067] = "reagents", -- Elemental Earth (7 / 10)
         [7068] = "reagents", -- Elemental Fire (7 / 10)
         [7912] = "reagents", -- Solid Stone (7 / 7)
+        -- Reagents of the seed of epoch 15 (2026-11-29; names and classes from the game's item tables, build
+        -- 1.60.1.71139)
+        [4337] = "reagents", -- Thick Spider's Silk (7 / 5)
+        [11138] = "reagents", -- Small Glowing Shard (7 / 12)
+        [13423] = "reagents", -- Stonescale Oil (7 / 11)
+        [14227] = "reagents", -- Ironweb Spider Silk (7 / 5)
+
         [8836] = "reagents", -- Arthas' Tears (7 / 9)
         [8845] = "reagents", -- Ghost Mushroom (7 / 9)
         [11134] = "reagents", -- Lesser Mystic Essence (7 / 12)
@@ -314,6 +321,17 @@ GameData.ItemKinds = {
         [2962] = "other", -- Burnt Leather Breeches (4 / 2)
         [9848] = "other", -- Conjurer's Gloves (4 / 1)
         [15212] = "other", -- Fighter Broadsword (2 / 7)
+        -- Other of the seed of epoch 15 (2026-11-29; classes from the game's item tables, build 1.60.1.71139; the five
+        -- without a name row there are named from Wowhead's classic database)
+        [1608] = "other", -- Skullcrusher Mace (2 / 4)
+        [2958] = "other", -- Journeyman's Pants (4 / 1)
+        [2979] = "other", -- Veteran Boots (4 / 3)
+        [2989] = "other", -- Burnished Tunic (4 / 3)
+        [4044] = "other", -- Aurora Pants (4 / 1)
+        [6514] = "other", -- Disciple's Cloak (4 / 1)
+        [7523] = "other", -- Gossamer Shoulderpads (4 / 1)
+        [9743] = "other", -- Simple Shoes (4 / 1)
+
     },
     -- For an item not in byItem: "<classID>:<subClassID>" first, then "<classID>"; anything else is "other".
     byClass = {

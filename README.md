@@ -60,6 +60,7 @@ a slash command is missing from the manual.
 | [`docs/architecture/`](docs/architecture/) | the modules in detail, one page per area (the game data model in `game-data.md`) |
 | [`docs/forever-api.md`](docs/forever-api.md) | the WoW Forever API: the facts verified in game, how to check a call, the open questions |
 | [`docs/fishing-investigation.md`](docs/fishing-investigation.md) | how fishing works in WoW Forever: the camp features and their fishing auras, what changes a catch, items, profit |
+| [`docs/notifications.md`](docs/notifications.md) | every way the addon tells the player something (toasts, chat lines, popups, sounds, the indicator, tooltips), with each notice's text, source and setting |
 | [`docs/tech-debt.md`](docs/tech-debt.md) | the known issues with their severity |
 | [`docs/publishing.md`](docs/publishing.md) | branches, release steps, Blizzard's add-on policy and CurseForge requirements |
 | [`docs/release-plan.md`](docs/release-plan.md) | the in-game checks left after the releases (the assumptions accepted without one), and each release's record |
