@@ -39,8 +39,8 @@ water at Lake Elune'ara (Moonglade) or any old zone with fish of your skill; abo
    slot `base` (FR-005 to FR-007).
 5. [ ] The statistics window: "Luremaster extra fish" and "Luremaster value" appear after the first proc (a procs row
    was dropped after the check of 2026-11-29), with the session, zone and total columns filled; hover each label for
-   its explanation; the Catches and the items keep every fish. Top catches lists 6 items now (it listed 8): the window
-   must not run off the screen (FR-019).
+   its explanation; the Catches and the items keep every fish. Top catches lists 6 items while both the camp bonus
+   and the Luremaster rows show, 8 otherwise (since spec 031): the window must not run off the screen (FR-019).
 
 ### The button, the tag and the tooltip
 

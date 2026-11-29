@@ -33,3 +33,11 @@ for name, window in pairs(windows) do
         eq(window.toplevel, true, "top-level")
     end)
 end
+
+for name, window in pairs(windows) do
+    test("the " .. name .. " window without the template has the dialog background and border", function()
+        local backdrop = assert(window.backdrop, "a backdrop")
+        eq(backdrop.bgFile, "Interface\\DialogFrame\\UI-DialogBox-Background", "the background")
+        eq(backdrop.edgeFile, "Interface\\DialogFrame\\UI-DialogBox-Border", "the border")
+    end)
+end

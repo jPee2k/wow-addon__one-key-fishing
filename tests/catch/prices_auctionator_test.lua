@@ -43,11 +43,10 @@ local function took()
 end
 
 test("without Auctionator the source is the addon's own scan, and the login registered nothing", function()
-    -- The harness's default: an undefined global is a permissive stub (indexable, callable), not nil.
-    eq(Prices.HasAuctionator(), false, "the permissive stub is not Auctionator")
+    eq(Prices.HasAuctionator(), false, "no Auctionator table (the harness leaves it nil, as the game does)")
     eq(Prices.UsesAuctionator(), false, "not in use")
     eq(Prices.GetSource(), "own", "source")
-    eq(Prices.GetAuctionatorFailure(), nil, "no failure")
+    eq(Prices.AuctionatorStatus(), "missing", "no failure")
 end)
 
 test("Auctionator counts as installed only with both functions", function()
@@ -64,6 +63,26 @@ test("Auctionator counts as installed only with both functions", function()
     eq(Prices.HasAuctionator(), false, "no v1")
     Auctionator = { }
     eq(Prices.HasAuctionator(), false, "no API")
+end)
+
+-- Spec 031 FR-009: why Auctionator is not used, for the settings page's note.
+test("its status: missing without its table, unsupported with another shape, ready with both functions", function()
+    Auctionator = nil
+    eq(Prices.AuctionatorStatus(), "missing", "no Auctionator table")
+    Auctionator = {}
+    eq(Prices.AuctionatorStatus(), "unsupported", "a table without its API")
+    Auctionator = { API = {} }
+    eq(Prices.AuctionatorStatus(), "unsupported", "an API without v1")
+    local stub = Stub()
+    stub.API.v1.RegisterForDBUpdate = nil
+    eq(Prices.AuctionatorStatus(), "unsupported", "no update notice")
+    eq(Prices.HasAuctionator(), false, "and not installed for the prices")
+    stub = Stub()
+    stub.API.v1.GetAuctionPriceByItemID = nil
+    eq(Prices.AuctionatorStatus(), "unsupported", "no price query")
+    Stub()
+    eq(Prices.AuctionatorStatus(), "ready", "both functions")
+    eq(Prices.HasAuctionator(), true, "installed")
 end)
 
 test("the two switches are written by their setters, which tell of a change once", function()
@@ -149,8 +168,10 @@ test("a failing call is logged once and turns Auctionator off for the session", 
     eq(errors[1]:find("Auctionator", 1, true) ~= nil, true, "it names Auctionator")
     eq(#ns.GetErrors(), before + 1, "one entry in the error log")
     eq(Prices.HasAuctionator(), false, "off for the session")
+    eq(Prices.AuctionatorStatus(), "failed", "its status names the failure")
     eq(Prices.GetSource(), "own", "the own scan is back")
-    eq(tostring(Prices.GetAuctionatorFailure()):find("its API changed", 1, true) ~= nil, true, "the reason")
+    eq(table.concat(Prices.Describe(), "\n"):find("failed: [^\n]*its API changed") ~= nil, true,
+        "the reason, in the debug report")
     eq(Prices.Get(OWN), 300, "still the own price")
     eq(stub.priceCalls, 1, "no further call")
     eq(#ns.GetErrors(), before + 1, "nothing more logged")

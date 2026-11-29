@@ -3,6 +3,29 @@
 -- skill range label and the auction scan button's state, and what the addon's windows share.
 local _, ns = ...
 
+-- A window frame of that size under UIParent: the game's BasicFrameTemplateWithInset (title bar, close button), or
+-- on a client without it a plain frame with the dialog background and border (spec 031 FR-005). No point and no
+-- behaviour: the caller anchors it and calls ns.SetupWindow.
+function ns.CreateWindow(width, height)
+    local ok, frame = pcall(CreateFrame, "Frame", nil, UIParent, "BasicFrameTemplateWithInset")
+    if not ok then
+        frame = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
+        frame:SetBackdrop({
+            bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
+            edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
+            tile = true, tileSize = 32, edgeSize = 32,
+            insets = { left = 8, right = 8, top = 8, bottom = 8 },
+        })
+    end
+    frame:SetSize(width, height)
+    return frame
+end
+
+-- The time of an auction scan as the statistics window and the settings page show it (spec 031: one format).
+function ns.FormatDateTime(seconds)
+    return date("%Y-%m-%d %H:%M", seconds)
+end
+
 -- What every window of the addon shares (the statistics window, the copy window): its global name, Escape, the
 -- strata, dragging, the close button and how it stacks with the other windows.
 function ns.SetupWindow(frame, globalName)
@@ -609,7 +632,7 @@ end
 -- start, the reason it cannot on hover (Auction.WhyNot); hidden while the prices come from Auctionator
 -- (specs/019-auctionator-prices).
 function ns.UpdateScanButton(button)
-    button:SetShown(not ns.Prices.UsesAuctionator())
+    button:SetShown(ns.Auction.IsOffered())
     ns.ShowReasonOnHover(button)
     button:SetEnabled(ns.Auction.CanScan())
     ns.SetReason(button, ns.Auction.WhyNot())

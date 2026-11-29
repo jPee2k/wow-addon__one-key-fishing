@@ -9,7 +9,8 @@ local L = ns.L
 local StatsFrame = {}
 ns.StatsFrame = StatsFrame
 
--- 736: the two camp bonus rows (spec 020) keep their place, so the zone lines keep their room above the buttons.
+-- 736: room for every row of the table (the camp bonus rows of spec 020, the Luremaster rows of spec 028) with 6
+-- "Top catches" lines; hidden rows give their room to "Top catches" (spec 031), so the window keeps its height.
 local WIDTH, HEIGHT = 580, 736
 local LABEL_X = 20
 -- The labels' column ends at 232 (spec 028: the Luremaster rows' labels, 212 px). The value columns keep their 110 px
@@ -18,7 +19,8 @@ local COLUMN_X = { 240, 345, 450 }
 local COLUMN_WIDTH = 110
 local LINE_HEIGHT = 18
 local SECTION_GAP = 6
-local TOP_ITEMS = 6 -- 8 until spec 028: its two Luremaster rows took the space of two
+local TOP_ITEMS = 6 -- "Top catches" lines with every row shown; each hidden row gives one more (spec 031)
+local MAX_TOP_ITEMS = 8
 local TOP_ZONES = 5
 local TICK_INTERVAL = 1
 
@@ -70,12 +72,12 @@ local function BuildRows()
                 local value = PerHour(c.bucket.catches, c.bucket.modeTime + c.liveMode)
                 return value and ns.FormatDecimal(value, 1) or "-"
             end },
-        -- The camp bonus (spec 020): shown once the total has a bonus cast (bonusOnly), their place kept otherwise.
+        -- The camp bonus (spec 020): shown once the total has a bonus cast (bonusOnly); hidden, they leave no gap.
         { key = "bonusCasts", label = L["Casts with a camp bonus"], bonusOnly = true,
             text = function(c) return tostring(c.bucket.bonusCasts or 0) end },
         { key = "bonusCatches", label = L["Bonus catches"], bonusOnly = true,
             text = function(c) return tostring(c.bucket.bonusCatches or 0) end },
-        -- The Luremaster talent (spec 028): shown once the total has a proc (talentOnly), their place kept otherwise.
+        -- The Luremaster talent (spec 028): shown once the total has a proc (talentOnly); hidden, they leave no gap.
         { key = "talentPieces", label = L["Luremaster extra fish"], talentOnly = true,
             tip = L["Extra pieces the Luremaster talent brought."],
             text = function(c)
@@ -112,33 +114,39 @@ local function ShowRowTooltip(self)
     GameTooltip:Show()
 end
 
--- Rows and section headers from ROWS, on the statistics page; returns the y below the last row.
-local function CreateTable(f, page, headerY)
+-- Ends a drag of the window. The game anchors a dragged frame by a point of its own; the window hangs by its top-left
+-- corner again, so a change of its height (LayoutButtons) still moves only its bottom edge (spec 031 review).
+local function StopMoving(f)
+    f:StopMovingOrSizing()
+    -- GetLeft/GetTop after StopMovingOrSizing give the dropped place in UIParent's coordinates (V84, seen in game)
+    local left, top = f:GetLeft(), f:GetTop()
+    if left and top then
+        f:ClearAllPoints()
+        f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
+    end
+end
+
+-- Rows and section headers from ROWS, on the statistics page, in f.tableEntries; Layout places them.
+local function CreateTable(f, page)
     f.cells = {} -- row key -> its three cells (session, this zone, all time)
-    f.rowParts = {} -- row key -> { label, hover }: with f.cells, what a bonusOnly row hides
-    local y = headerY - 4
+    f.rowParts = {} -- row key -> { label, hover }: with f.cells, what a bonusOnly or talentOnly row hides
+    f.tableEntries = {} -- in ROWS order: { definition, header, divider } or { definition, label, hover, cells }
     for _, definition in ipairs(ROWS) do
         if definition.section then
-            y = y - LINE_HEIGHT - SECTION_GAP
             local header = CreateText(page, "GameFontNormalSmall")
-            header:SetPoint("TOPLEFT", LABEL_X, y)
             header:SetText(definition.section)
             local divider = page:CreateTexture(nil, "ARTWORK")
             divider:SetColorTexture(1, 1, 1, 0.15)
             divider:SetHeight(1)
-            divider:SetPoint("TOPLEFT", LABEL_X, y - LINE_HEIGHT + 4)
-            divider:SetPoint("TOPRIGHT", -LABEL_X, y - LINE_HEIGHT + 4)
+            table.insert(f.tableEntries, { definition = definition, header = header, divider = divider })
         else
-            y = y - LINE_HEIGHT
             local label = CreateText(page, "GameFontHighlight")
-            label:SetPoint("TOPLEFT", LABEL_X, y)
             label:SetText(definition.label)
             -- A long translation is cut at the first column; the row tooltip shows it in full.
             label:SetWidth(COLUMN_X[1] - LABEL_X - 8)
             label:SetWordWrap(false)
             -- Font strings take no mouse input: a frame over the label shows the explanation.
             local hover = CreateFrame("Frame", nil, page)
-            hover:SetPoint("TOPLEFT", LABEL_X, y)
             hover:SetSize(COLUMN_X[1] - LABEL_X - 8, LINE_HEIGHT)
             hover:EnableMouse(true)
             hover.label, hover.tip = definition.label, definition.tip
@@ -147,20 +155,94 @@ local function CreateTable(f, page, headerY)
             -- It takes the mouse, so pass dragging on to the window.
             hover:RegisterForDrag("LeftButton")
             hover:SetScript("OnDragStart", function() f:StartMoving() end)
-            hover:SetScript("OnDragStop", function() f:StopMovingOrSizing() end)
+            hover:SetScript("OnDragStop", function() StopMoving(f) end)
             assert(definition.key and not f.cells[definition.key], "every ROWS row needs its own key")
             local cells = {}
             f.cells[definition.key] = cells
             for column = 1, 3 do
                 local cell = CreateText(page, "GameFontHighlight", "RIGHT")
-                cell:SetPoint("TOPLEFT", COLUMN_X[column], y)
                 cell:SetWidth(COLUMN_WIDTH)
                 cells[column] = cell
             end
             f.rowParts[definition.key] = { label = label, hover = hover }
+            table.insert(f.tableEntries, { definition = definition, label = label, hover = hover, cells = cells })
         end
     end
-    return y
+end
+
+-- Whether a row of ROWS shows: the camp bonus rows once the total has a bonus cast (spec 020), the Luremaster rows
+-- once it has a proc (spec 028), every other row always.
+local function RowShown(definition, bonus, talent)
+    if definition.bonusOnly then
+        return bonus
+    elseif definition.talentOnly then
+        return talent
+    end
+    return true
+end
+
+local function Place(region, point, x, y)
+    region:ClearAllPoints()
+    region:SetPoint(point, x, y)
+end
+
+-- Places the table from its shown rows only, then "Top catches" and "Zones" under it (spec 031): a hidden row leaves
+-- no gap, and the room the hidden rows free goes to "Top catches", up to MAX_TOP_ITEMS lines. With every row shown
+-- the places are those of 1.5.0 to 1.8.0. f.topCount is the number of "Top catches" lines in use.
+local function Layout(f, bonus, talent)
+    local y, hidden = f.tableTop, 0
+    for _, entry in ipairs(f.tableEntries) do
+        local definition = entry.definition
+        if definition.section then
+            y = y - LINE_HEIGHT - SECTION_GAP
+            Place(entry.header, "TOPLEFT", LABEL_X, y)
+            entry.divider:ClearAllPoints()
+            entry.divider:SetPoint("TOPLEFT", LABEL_X, y - LINE_HEIGHT + 4)
+            entry.divider:SetPoint("TOPRIGHT", -LABEL_X, y - LINE_HEIGHT + 4)
+        elseif RowShown(definition, bonus, talent) then
+            y = y - LINE_HEIGHT
+            Place(entry.label, "TOPLEFT", LABEL_X, y)
+            Place(entry.hover, "TOPLEFT", LABEL_X, y)
+            for column, cell in ipairs(entry.cells) do
+                Place(cell, "TOPLEFT", COLUMN_X[column], y)
+            end
+        else
+            hidden = hidden + 1
+        end
+    end
+
+    local itemsY = y - LINE_HEIGHT - 16
+    Place(f.itemsHeader, "TOPLEFT", LABEL_X, itemsY)
+    f.topCount = math.min(MAX_TOP_ITEMS, TOP_ITEMS + hidden)
+    for i, line in ipairs(f.itemLines) do
+        Place(line, "TOPLEFT", LABEL_X, itemsY - i * LINE_HEIGHT - 2)
+        if i > f.topCount then
+            line:Hide()
+        end
+    end
+
+    local zonesY = itemsY - (f.topCount + 1) * LINE_HEIGHT - 12
+    Place(f.zonesHeader, "TOPLEFT", LABEL_X, zonesY)
+    for i, line in ipairs(f.zoneLines) do
+        Place(line.name, "TOPLEFT", LABEL_X, zonesY - i * LINE_HEIGHT - 2)
+        Place(line.detail, "TOPRIGHT", -LABEL_X, zonesY - i * LINE_HEIGHT - 2)
+    end
+end
+
+-- The bottom row: a Scan button that wraps (StatsFrame.ButtonRows) has a row of its own while it is shown, and the
+-- window grows by it; hidden (the prices come from Auctionator), its row goes too (spec 031 FR-004).
+local function LayoutButtons(f)
+    local raised = f.scanWraps and f.scan:IsShown()
+    local height = raised and HEIGHT + 28 or HEIGHT
+    if f:GetHeight() ~= height then
+        f:SetHeight(height)
+    end
+    Place(f.resetSession, "BOTTOMLEFT", 14, raised and 40 or 12)
+    if f.scanWraps then
+        Place(f.scan, "BOTTOMLEFT", 14, 12)
+    else
+        Place(f.scan, "BOTTOMRIGHT", -14, 12)
+    end
 end
 
 -- The bottom buttons' layout: the window is at least `minWidth` and widens for the left row (its width with the
@@ -238,13 +320,12 @@ end
 
 local function Create()
     ROWS = BuildRows()
-    local ok, f = pcall(CreateFrame, "Frame", nil, UIParent, "BasicFrameTemplateWithInset")
-    if not ok then
-        f = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
-    end
-    f:SetSize(WIDTH, HEIGHT)
-    f:SetPoint("CENTER")
+    local f = ns.CreateWindow(WIDTH, HEIGHT) -- UI/Widgets.lua: the game's template or a frame with a backdrop
+    -- Hung by its top edge, centered for HEIGHT: the wrap row of the buttons (LayoutButtons) changes the height at the
+    -- bottom only, and the title and the table stay put.
+    f:SetPoint("TOP", UIParent, "CENTER", 0, HEIGHT / 2)
     ns.SetupWindow(f, "OneKeyFishingStatsFrame")
+    f:SetScript("OnDragStop", StopMoving) -- instead of SetupWindow's: hung by its top again after a drag
 
     local title = CreateText(f, "GameFontHighlight", "CENTER")
     title:SetPoint("TOP", 0, -6)
@@ -299,19 +380,17 @@ local function Create()
     f.zoneName:SetPoint("TOPLEFT", LABEL_X, headerY)
     f.zoneName:SetWidth(COLUMN_X[1] - LABEL_X - 8)
 
-    local tableBottom = CreateTable(f, page, headerY)
+    CreateTable(f, page)
+    f.tableTop = headerY - 4
 
-    -- Top catches
-    local itemsY = tableBottom - LINE_HEIGHT - 16
+    -- Top catches (placed by Layout)
     local itemsHeader = CreateText(page, "GameFontNormal")
-    itemsHeader:SetPoint("TOPLEFT", LABEL_X, itemsY)
     itemsHeader:SetText(L["Top catches (all time)"])
     f.itemsHeader = itemsHeader
     f.itemLines = {}
-    for i = 1, TOP_ITEMS do
+    for i = 1, MAX_TOP_ITEMS do
         local line = CreateFrame("Frame", nil, page)
         line:SetSize(WIDTH - 2 * LABEL_X, LINE_HEIGHT)
-        line:SetPoint("TOPLEFT", LABEL_X, itemsY - i * LINE_HEIGHT - 2)
         line.icon = line:CreateTexture(nil, "ARTWORK")
         line.icon:SetSize(16, 16)
         line.icon:SetPoint("LEFT")
@@ -334,21 +413,20 @@ local function Create()
         f.itemLines[i] = line
     end
 
-    -- Zones
-    local zonesY = itemsY - (TOP_ITEMS + 1) * LINE_HEIGHT - 12
-    local zonesHeader = CreateText(page, "GameFontNormal")
-    zonesHeader:SetPoint("TOPLEFT", LABEL_X, zonesY)
-    zonesHeader:SetText(L["Zones (all time)"])
+    -- Zones (placed by Layout)
+    f.zonesHeader = CreateText(page, "GameFontNormal")
+    f.zonesHeader:SetText(L["Zones (all time)"])
     f.zoneLines = {}
     for i = 1, TOP_ZONES do
         local name = CreateText(page, "GameFontHighlight")
-        name:SetPoint("TOPLEFT", LABEL_X, zonesY - i * LINE_HEIGHT - 2)
         name:SetWidth(320)
         local detail = CreateText(page, "GameFontHighlight", "RIGHT")
-        detail:SetPoint("TOPRIGHT", -LABEL_X, zonesY - i * LINE_HEIGHT - 2)
         detail:SetWidth(200)
         f.zoneLines[i] = { name = name, detail = detail }
     end
+    -- No statistics yet: the rows that need a bonus cast or a proc are left out until the first refresh shows them.
+    Layout(f, false, false)
+    f.layoutKey = "00"
 
     -- Buttons
     local resetSession = CreateButton(page, L["Reset session"], 130, function()
@@ -357,7 +435,7 @@ local function Create()
             StatsFrame.Refresh() -- right away: the old buckets are gone
         end)
     end)
-    resetSession:SetPoint("BOTTOMLEFT", 14, 12)
+    f.resetSession = resetSession
     local resetAll = CreateButton(page, L["Reset all"], 130, function()
         ns.ShowPopup("ONEKEYFISHING_RESET_ALL", L["Delete ALL fishing statistics of this character?"], function()
             ns.Stats.ResetAll()
@@ -368,21 +446,15 @@ local function Create()
     local refresh = CreateButton(page, L["Refresh"], 90, function() StatsFrame.Refresh() end)
     refresh:SetPoint("LEFT", resetAll, "RIGHT", 8, 0)
     f.scan = CreateButton(page, L["Scan auction prices"], 160, function() ns.Auction.Scan() end)
-    f.scan:SetPoint("BOTTOMRIGHT", -14, 12)
     -- Translated buttons can be too wide: the window widens for the three left buttons, and a Scan button that
     -- does not fit beside them wraps like text: the left three move up a row, Scan starts the row below at the
-    -- left (the window grows by that row, so the zone list stays clear of the buttons).
+    -- left (the window grows by that row while the button is shown, so the zone list stays clear of the buttons).
     local leftRow = 14 + (resetSession:GetWidth() or 0) + 8 + (resetAll:GetWidth() or 0) + 8
         + (refresh:GetWidth() or 0) + 14
     local width, wraps = StatsFrame.ButtonRows(leftRow, f.scan:GetWidth() or 0, WIDTH)
     f:SetWidth(width)
-    if wraps then
-        f:SetHeight(HEIGHT + 28)
-        resetSession:ClearAllPoints()
-        resetSession:SetPoint("BOTTOMLEFT", 14, 40)
-        f.scan:ClearAllPoints()
-        f.scan:SetPoint("BOTTOMLEFT", 14, 12)
-    end
+    f.scanWraps = wraps
+    LayoutButtons(f)
 
     CreateTabs(f)
 
@@ -396,6 +468,10 @@ local function Create()
     end)
     f:SetScript("OnShow", function()
         f:Raise() -- above the addon's other window
+        -- The scan button and its row follow Auctionator on every tab: the statistics page's refresh is not the only
+        -- way in (spec 031 review).
+        ns.UpdateScanButton(f.scan)
+        LayoutButtons(f)
         SelectTab(ns.db.statsTab)
     end)
     -- New frames are shown; start hidden so the first Toggle opens it.
@@ -418,20 +494,26 @@ end
 
 local function UpdateScanButton()
     ns.UpdateScanButton(frame.scan) -- UI/Widgets.lua (also hidden while the prices come from Auctionator)
+    LayoutButtons(frame) -- a hidden button leaves no row behind
 end
 
 -- The column contexts for ROWS; values come from the last full refresh.
 local contexts = { {}, {}, {} }
 
 -- The camp bonus rows show once the total has a bonus cast (spec 020), the Luremaster rows once it has a proc (spec
--- 028); hidden, they keep their place.
+-- 028); a change of the shown rows lays the table out again (spec 031: a hidden row leaves no gap).
 local function ShowBonusRows()
     local bucket = contexts[3].bucket
     local bonus = (bucket and bucket.bonusCasts or 0) > 0
     local talent = (bucket and bucket.talentProcs or 0) > 0
+    local key = (bonus and "1" or "0") .. (talent and "1" or "0")
+    if key ~= frame.layoutKey then
+        frame.layoutKey = key
+        Layout(frame, bonus, talent)
+    end
     for _, definition in ipairs(ROWS) do
         if definition.bonusOnly or definition.talentOnly then
-            local shown = (definition.bonusOnly and bonus) or (definition.talentOnly and talent) or false
+            local shown = RowShown(definition, bonus, talent)
             local parts = frame.rowParts[definition.key]
             parts.label:SetShown(shown)
             parts.hover:SetShown(shown)
@@ -537,7 +619,7 @@ function StatsFrame.Refresh()
     elseif ns.db.settings.auctionPrices and lastScan then
         frame.nextRank:SetMaxLines(3)
         frame.prices:SetText((L["Values: higher of vendor and auction price (scanned %s)"]):format(
-            date("%Y-%m-%d %H:%M", lastScan)))
+            ns.FormatDateTime(lastScan)))
     else
         frame.nextRank:SetMaxLines(3)
         frame.prices:SetText(L["Values: vendor price (scan the auction house for market prices)"])
@@ -556,7 +638,7 @@ function StatsFrame.Refresh()
     local items = total.items
     local itemIDs = SortedKeys(items, function(a, b) return items[a] > items[b] end)
     for i, line in ipairs(frame.itemLines) do
-        local itemID = itemIDs[i]
+        local itemID = i <= frame.topCount and itemIDs[i] or nil -- only the lines Layout gave room
         line.itemID = itemID
         if itemID then
             local text, icon = ns.ItemDisplay(itemID)
@@ -645,14 +727,21 @@ end
 
 -- Statistics changes are seen through the Stats version; these only mark the window dirty, so a burst
 -- of them costs one refresh on the next tick.
-ns.On("PRICES_CHANGED", MarkDirty) -- an auction scan finished or stopped
+-- A change of the price source also shows or hides the scan button and its row at once, on any tab.
+local function PricesOrSettingsChanged()
+    MarkDirty()
+    if IsShown() then
+        UpdateScanButton()
+    end
+end
+ns.On("PRICES_CHANGED", PricesOrSettingsChanged) -- an auction scan finished or stopped, Auctionator failed
 -- Fires for every item of a scan: only the button changes.
 ns.On("AUCTION_STATE", function()
     if IsShown() then
         UpdateScanButton()
     end
 end)
-ns.On("SETTINGS_CHANGED", MarkDirty) -- e.g. auction prices on or off
+ns.On("SETTINGS_CHANGED", PricesOrSettingsChanged) -- e.g. auction prices on or off
 -- Skill.lua listens to both: either can come first after a skill-up.
 ns.RegisterEvent("SKILL_LINES_CHANGED", MarkDirty)
 ns.RegisterEvent("CHAT_MSG_SKILL", MarkDirty)

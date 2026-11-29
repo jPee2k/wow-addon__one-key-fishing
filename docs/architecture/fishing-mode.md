@@ -153,6 +153,10 @@ Lures and fished containers.
 - A container's loot window is matched to the open attempt by the item GUID (`GetLootSourceInfo`); nothing is
   opened over an open loot window; a container whose loot did not fit waits for free bag space, a locked one is
   skipped for the session.
+- A press right after a container was caught, while its loot window is still open or before the container lands in
+  the bags (about 0.8 s, seen in game 2026-11-29), casts: the container is opened at the next stop of the channel,
+  with the same number of presses. Kept on purpose (the author's choice, 2026-11-29): a press that waited for the
+  container would do nothing.
 - Everything looted from fishing goes into `fishedItems`, by the ID of its loot link (also an item the client does
   not know yet), so new Forever containers are opened without a list update. Bags reads the loot on its own
   `LOOT_READY`, where it also tracks the open loot window, not from `FISH_CAUGHT`, which comes only for the first

@@ -615,6 +615,19 @@ local function CatchCountsText(counts)
         counts.auctionator, counts.own, counts.vendor, counts.none)
 end
 
+-- Why the Auctionator switch is inactive (spec 031: a loaded Auctionator of another shape is not "not installed"),
+-- or "" while it is ready.
+local function AuctionatorNote(status)
+    if status == "failed" then
+        return L["Auctionator failed this session: the addon's own scan is in use."]
+    elseif status == "unsupported" then
+        return L["This version of Auctionator is not supported."]
+    elseif status == "missing" then
+        return L["Auctionator is not installed."]
+    end
+    return ""
+end
+
 -- The source of the auction prices in use, as one line.
 local function PriceSourceText()
     local source = ns.Prices.GetSource()
@@ -625,7 +638,7 @@ local function PriceSourceText()
     end
     local lastScan = ns.Prices.GetLastScanTime()
     if lastScan then
-        return (L["Prices come from the addon's own scan (last scan %s)."]):format(date("%Y-%m-%d %H:%M", lastScan))
+        return (L["Prices come from the addon's own scan (last scan %s)."]):format(ns.FormatDateTime(lastScan))
     end
     return L["Prices come from the addon's own scan (no scan yet)."]
 end
@@ -639,7 +652,7 @@ local function CreateAuctionPage()
     title:SetPoint("TOPLEFT", PADDING, -PADDING)
 
     -- Both switch only through Prices' setters (CLAUDE.md, cross-module rules).
-    local pricesBox = CreateCheckbox(page, L["Use scanned auction prices for catch value"],
+    local pricesBox = CreateCheckbox(page, L["Use auction prices for catch value"],
         function() return ns.db.settings.auctionPrices == true end,
         function(value) ns.Prices.SetAuctionPrices(value) end)
     pricesBox:SetPoint("TOPLEFT", title, "BOTTOMLEFT", -2, -14)
@@ -662,19 +675,24 @@ local function CreateAuctionPage()
     counts:SetPoint("TOPLEFT", status, "BOTTOMLEFT", 0, -8)
     counts:SetWidth(540)
 
+    local drawnVersion -- the statistics' version the counts were drawn from
+    local itemsArrived = false -- item data of a catch arrived since the counts were drawn
+
+    -- IsVisible: a page left selected when the settings panel closes keeps its own shown flag (spec 031 review).
+    -- The page gets OnShow again when the panel reopens on it (V85, seen in game 2026-11-29).
     local function Sync()
-        if not page:IsShown() then
+        if not page:IsVisible() then
             return
         end
+        drawnVersion, itemsArrived = ns.Stats.GetVersion(), false
         local on = ns.db.settings.auctionPrices == true
-        local installed = ns.Prices.HasAuctionator()
+        local auctionator = ns.Prices.AuctionatorStatus()
+        local installed = auctionator == "ready"
         pricesBox:SetChecked(on)
         auctionatorBox:SetChecked(ns.db.settings.auctionatorPrices == true)
         auctionatorBox:SetEnabled(on and installed)
         auctionatorBox.label:SetFontObject(on and installed and "GameFontHighlight" or "GameFontDisable")
-        note:SetText(ns.Prices.GetAuctionatorFailure()
-            and L["Auctionator failed this session: the addon's own scan is in use."]
-            or L["Auctionator is not installed."])
+        note:SetText(AuctionatorNote(auctionator))
         note:SetShown(not installed)
         status:SetText(PriceSourceText())
         counts:SetText(CatchCountsText(ns.Prices.CountSources()))
@@ -687,6 +705,24 @@ local function CreateAuctionPage()
     end)
     ns.On("PRICES_CHANGED", Sync)
     page:SetScript("OnShow", Sync)
+    -- While shown, the counts follow the catches and a reset (the statistics' version) and the item data of a catch
+    -- the client loads later (spec 031 FR-006, FR-007), checked once a second: the data of many catches arrives in a
+    -- burst after a login, and the page counts once for it. OnUpdate runs only while the page is shown.
+    local elapsed = 0
+    page:SetScript("OnUpdate", function(_, delta)
+        elapsed = elapsed + delta
+        if elapsed >= 1 then
+            elapsed = 0
+            if itemsArrived or drawnVersion ~= ns.Stats.GetVersion() then
+                Sync()
+            end
+        end
+    end)
+    ns.RegisterEvent("GET_ITEM_INFO_RECEIVED", function(_, itemID, success)
+        if success and page:IsVisible() and ns.Stats.GetTotal().items[itemID] then -- visible: after the login
+            itemsArrived = true
+        end
+    end)
     return page
 end
 

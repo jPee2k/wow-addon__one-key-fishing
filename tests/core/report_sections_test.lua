@@ -69,6 +69,7 @@ test("the Auction prices section without Auctionator: the own scan, both functio
     assert(section:find("auctionPrices on, auctionatorPrices on", 1, true), section)
     assert(section:find("GetAuctionPriceByItemID missing", 1, true), section)
     assert(section:find("RegisterForDBUpdate missing", 1, true), section)
+    assert(section:find("Auctionator: missing;", 1, true), "the status, as the settings page names it (spec 031)")
     assert(section:find("oldest Auctionator price: unknown", 1, true), section)
 end)
 
@@ -87,6 +88,7 @@ test("the Auction prices section with Auctionator: the source, the functions, th
     assert(section:find("source auctionator", 1, true), section)
     assert(section:find("GetAuctionPriceByItemID present", 1, true), section)
     assert(section:find("RegisterForDBUpdate present", 1, true), section)
+    assert(section:find("Auctionator: ready;", 1, true), section)
     assert(section:find("own catches: 2 Auctionator, 0 own, 0 vendor, 1 none", 1, true), section)
     assert(section:find("oldest Auctionator price: 12 days", 1, true), section)
     stub.ages = {}
@@ -98,6 +100,7 @@ test("the Auction prices section names a missing function and a failed call", fu
     stub.API.v1.RegisterForDBUpdate = nil
     local section = prices_section()
     assert(section:find("RegisterForDBUpdate missing", 1, true), section)
+    assert(section:find("Auctionator: unsupported;", 1, true), "loaded, of another shape (spec 031)")
     assert(section:find("source own scan", 1, true), section)
     stub.API.v1.RegisterForDBUpdate = register
     stub.API.v1.GetAuctionPriceByItemID = function() error("broken") end

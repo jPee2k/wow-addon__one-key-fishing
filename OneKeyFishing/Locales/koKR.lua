@@ -203,7 +203,7 @@ ns.AddTranslation("koKR", "한국어", function(L)
     L["Show session fishing time under the indicator"] = "표시기 아래에 세션 낚시 시간 표시"
     L["Pause the fishing timer while AFK"] = "자리 비움 중 낚시 타이머 일시 중지"
     L["Remind me about the next Fishing rank"] = "다음 낚시 등급 알림"
-    L["Use scanned auction prices for catch value"] = "어획 가치에 검색한 경매장 가격 사용"
+    L["Use auction prices for catch value"] = "어획 가치에 경매장 가격 사용"
     L["Zoom the camera while fishing"] = "낚시 중 카메라 확대"
     L["Show the minimap button"] = "미니맵 버튼 표시"
     L["not bound"] = "지정 안 됨"
@@ -451,6 +451,7 @@ ns.AddTranslation("koKR", "한국어", function(L)
     L["Auction prices"] = "경매장 가격"
     L["Take prices from Auctionator"] = "Auctionator의 가격 사용"
     L["Auctionator is not installed."] = "Auctionator가 설치되어 있지 않습니다."
+    L["This version of Auctionator is not supported."] = "이 버전의 Auctionator는 지원되지 않습니다."
     L["Auctionator failed this session: the addon's own scan is in use."] =
         "이번 접속에서 Auctionator에 오류가 발생했습니다. 애드온 자체 검색을 사용합니다."
     L["Prices come from the addon's own scan (last scan %s)."] = "가격은 애드온 자체 검색에서 가져옵니다 (마지막 검색: %s)."

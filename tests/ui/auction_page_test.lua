@@ -9,8 +9,9 @@ load_addon()
 
 local L = ns.L
 local Prices = ns.Prices
-local MAIN, NESTED = L["Use scanned auction prices for catch value"], L["Take prices from Auctionator"]
+local MAIN, NESTED = L["Use auction prices for catch value"], L["Take prices from Auctionator"]
 local NOT_INSTALLED = L["Auctionator is not installed."]
+local UNSUPPORTED = L["This version of Auctionator is not supported."]
 local FAILED = L["Auctionator failed this session: the addon's own scan is in use."]
 local FROM_AUCTIONATOR = L["Prices come from Auctionator."]
 local OFF = L["Auction prices are off: catch values use vendor prices."]
@@ -61,10 +62,27 @@ test("without Auctionator: its switch is inactive with a note, the source is the
     eq(shows(counts_text()), true, "the counts")
     ns.db.prices[PRICED] = { price = 300, quantity = 20, lots = 5, time = 1700000000 }
     reopen()
-    eq(shows((L["Prices come from the addon's own scan (last scan %s)."]):format(
-        date("%Y-%m-%d %H:%M", 1700000000))), true, "the last scan's time")
+    eq(ns.FormatDateTime(1700000000), date("%Y-%m-%d %H:%M", 1700000000), "one date format (spec 031)")
+    eq(shows((L["Prices come from the addon's own scan (last scan %s)."]):format(ns.FormatDateTime(1700000000))),
+        true, "the last scan's time")
     eq(shows(counts_text()), true, "the counts follow")
     ns.db.prices[PRICED] = nil
+end)
+
+-- Spec 031 FR-009: a loaded Auctionator of another shape is not "not installed".
+test("an Auctionator without the functions the addon needs is named as not supported", function()
+    Auctionator = { API = { v1 = { GetAuctionPriceByItemID = function() end } } } -- no update notice
+    reopen()
+    eq(checkbox_of(NESTED):IsEnabled(), false, "inactive")
+    eq(shows(UNSUPPORTED), true, "the note names the version")
+    eq(shows(NOT_INSTALLED), false, "not the other note")
+    Auctionator = {} -- no API at all
+    reopen()
+    eq(shows(UNSUPPORTED), true, "a table without its API")
+    Auctionator = nil
+    reopen()
+    eq(shows(NOT_INSTALLED), true, "without Auctionator: not installed")
+    eq(shows(UNSUPPORTED), false, "and not the other note")
 end)
 
 local stub = { prices = { [PRICED] = 500 } }
@@ -129,4 +147,76 @@ test("after a failing call the page says that Auctionator failed, not that it is
     eq(shows(FAILED), true, "the failure note")
     eq(shows(NOT_INSTALLED), false, "not the other note")
     eq(shows(L["Prices come from the addon's own scan (no scan yet)."]), true, "the own scan is the source")
+end)
+
+-- Spec 031 FR-006 and FR-007: while shown, the page follows the statistics and the item data of the catches.
+local NEW, LATE, OTHER_ITEM = 6289, 6308, 99999
+ns.Mode.IsActive = function() return true end
+ns.Fire("MODE_CHANGED", true)
+
+test("while shown the counts follow a new catch within a second, without being shown again", function()
+    reopen()
+    fish_cast({ { NEW, 1 } })
+    tick(page, 1.1)
+    eq(shows(counts_text()), true, "the new catch is counted")
+end)
+
+test("a catch whose item data arrives later is counted by its source once it arrives", function()
+    item_info_missing[LATE] = true
+    ns.Stats.GetTotal().items[LATE] = 1
+    reopen()
+    eq(shows(counts_text()), true, "counted without a price while its data is missing")
+    item_info_missing[LATE] = nil
+    item_prices[LATE] = 10
+    local calls, count = 0, Prices.CountSources
+    Prices.CountSources = function()
+        calls = calls + 1
+        return count()
+    end
+    -- Review of spec 031: the data of many caught items arrives in a burst after a login; the page counts once for
+    -- the burst, on its next second, and never while it is not shown (OnUpdate runs only then).
+    fire("GET_ITEM_INFO_RECEIVED", LATE, true)
+    fire("GET_ITEM_INFO_RECEIVED", PRICED, true)
+    fire("GET_ITEM_INFO_RECEIVED", UNPRICED, true)
+    fire("GET_ITEM_INFO_RECEIVED", OTHER_ITEM, true)
+    eq(calls, 0, "no count for each item")
+    tick(page, 1.1)
+    eq(calls, 1, "one count for the burst")
+    Prices.CountSources = count
+    eq(shows(counts_text()), true, "the counts follow its data")
+    calls = 0
+    Prices.CountSources = function()
+        calls = calls + 1
+        return count()
+    end
+    fire("GET_ITEM_INFO_RECEIVED", OTHER_ITEM, true)
+    tick(page, 1.1)
+    Prices.CountSources = count
+    eq(calls, 0, "another item's data does not redraw the page")
+end)
+
+test("while shown the counts follow a reset of the statistics", function()
+    ns.Stats.ResetAll()
+    tick(page, 1.1)
+    eq(shows(counts_text()), true, "the counts after the reset")
+    eq(Prices.CountSources().vendor, 0, "nothing left to count")
+end)
+
+-- Review of spec 031: a page left selected when the settings panel closes keeps its own shown flag; it counts nothing
+-- until the panel shows it again.
+test("a page whose settings panel is closed counts nothing on new prices or item data", function()
+    local panel = CreateFrame("Frame")
+    panel:Hide()
+    page.parent = panel
+    local calls, count = 0, Prices.CountSources
+    Prices.CountSources = function()
+        calls = calls + 1
+        return count()
+    end
+    ns.Fire("PRICES_CHANGED")
+    fire("GET_ITEM_INFO_RECEIVED", PRICED, true)
+    tick(page, 1.1)
+    Prices.CountSources = count
+    page.parent = nil
+    eq(calls, 0, "no count while the panel is closed")
 end)

@@ -103,9 +103,10 @@ base name of a `.lua` file in its area's addon folder (`fishing/bags_test.lua` f
   `auras[spellID]` read by `C_UnitAuras.GetPlayerAuraBySpellID`, `auras_restricted` for `C_Secrets.ShouldAurasBeSecret`;
   a test sets them before the event it fires), item icons (`item_icons`) and `GameTooltip`'s `HookScript`,
   `GetScript`, `IsShown` and `OnHide` (`run_item_post_calls` runs the item post calls on a tooltip as it stands).
-  Unknown globals are permissive stubs. The game data a test can set and the helpers (`test`, `eq`, `fire`,
-  `advance`, `tick`, `click`, `load_addon`, `fish_cast`, `receive_addon`, ...) are listed in the file's header
-  comment.
+  Unknown globals are permissive stubs (another addon's global, such as `Auctionator`, is nil until a test sets
+  it). The game data a test can set and the helpers (`test`, `eq`, `fire`, `advance`, `tick`, `click`,
+  `load_addon`, `fish_cast`, `receive_addon`, ...) are listed in the file's header comment; `with(changes, fn)`
+  sets game data for one body and puts it back after it, also when an assertion in it fails (spec 031).
 - The addon's dispatchers catch handler errors (`ns.Safe`) and hand them to `geterrorhandler()`; the stub collects
   them in `lua_errors`. A test that leaves one there fails, and one outside a test stops the file
   (`check_no_errors`, also run by `tests/run.mjs` after each file). A test that expects an error takes it with
@@ -168,7 +169,9 @@ release.
   input never counts twice, and a run without new sums leaves the seed and its epoch alone.
 - `-- --reset <mapID>` counts a map only from the newest game version on (after a patch that changed its catch).
 - `-- --block <id> "why"` leaves a contribution ID out of the seed and tells every client to drop it (the seed's
-  `blocked`); `-- --unblock <id>` takes it back. The outlier report of a run says which IDs to look at.
+  `blocked`); `-- --unblock <id>` takes it back. The outlier report of a run says which IDs to look at: fast casting,
+  odd item shares, items nobody else reports and odd pieces per catch, in the catch part and in the Luremaster part
+  `l` (its items, pieces per extra fish, and extra pieces per catch of a rank; spec 031).
 - `-- --synthetic 3000` writes a random seed for a load test (never commit it).
 - A seed with an item that `OneKeyFishing/GameData/ItemKinds.lua` does not list fails `tests/catalog/kinds_test.lua`:
   give the new item its kind there (fish, containers, trophies, potions, reagents, quest, other) in the same change (specs 014 and 023).

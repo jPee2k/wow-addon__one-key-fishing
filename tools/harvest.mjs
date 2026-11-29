@@ -847,6 +847,28 @@ function itemShares(itemTables) {
   return { counts, total };
 }
 
+// The item IDs of a cell: its catches' and the Luremaster part's of every rank (spec 028).
+function cellItemIDs(cell) {
+  const ids = Object.keys(cell.i || {});
+  for (const part of Object.values(cell.l || {})) {
+    ids.push(...Object.keys((part && part.i) || {}));
+  }
+  return ids;
+}
+
+// An item entry { 1: catches, 2: pieces } whose pieces per catch are PIECES_FACTOR times the others' entries'.
+function oddPieces(entry, otherEntries) {
+  const otherCatches = otherEntries.reduce((sum, e) => sum + e["1"], 0);
+  const otherPieces = otherEntries.reduce((sum, e) => sum + e["2"], 0);
+  return entry["1"] >= PIECES_MIN_CATCHES && otherCatches >= PIECES_MIN_CATCHES
+    && entry["2"] / entry["1"] >= PIECES_FACTOR * (otherPieces / otherCatches);
+}
+
+// The extra pieces of a Luremaster part, all items.
+function talentPieces(part) {
+  return Object.values(part.i || {}).reduce((sum, entry) => sum + entry["2"], 0);
+}
+
 function outlierReport(store, oldItems) {
   const records = unblocked(store);
   const byKey = {}; // place key -> [{ record, cell }]
@@ -855,7 +877,7 @@ function outlierReport(store, oldItems) {
     for (const buildCells of Object.values(record.builds)) {
       for (const [key, cell] of Object.entries(buildCells)) {
         (byKey[key] = byKey[key] || []).push({ record, cell });
-        for (const itemID of Object.keys(cell.i || {})) {
+        for (const itemID of cellItemIDs(cell)) {
           (itemOwners[itemID] = itemOwners[itemID] || new Set()).add(record.id);
         }
       }
@@ -866,6 +888,8 @@ function outlierReport(store, oldItems) {
     const reasons = [];
     let odd = 0;
     let pieces = false;
+    let talentPiecesOdd = false;
+    let talentExtras = false;
     const lonely = new Set();
     for (const buildCells of Object.values(record.builds)) {
       for (const [key, cell] of Object.entries(buildCells)) {
@@ -884,17 +908,40 @@ function outlierReport(store, oldItems) {
             odd += 1;
           }
         }
-        for (const [itemID, entry] of Object.entries(cell.i || {})) {
-          // Only where the others fished too: a lone item of a place nobody else fished is just new data.
-          if (itemOwners[itemID].size === 1 && !oldItems.has(itemID) && rest >= SHARE_REST_CATCHES) {
+        // Only where the others fished too: a lone item of a place nobody else fished is just new data. An item only
+        // in the Luremaster part counts the others' catches that could have brought an extra (spec 031 review): beside
+        // players without the talent, an extra nobody else has is no surprise.
+        const talentRest = others.reduce((sum, entry) => sum
+          + Object.values(entry.cell.l || {}).reduce((partSum, part) => partSum + part.c, 0), 0);
+        for (const itemID of cellItemIDs(cell)) {
+          const seen = cell.i && cell.i[itemID] ? rest : talentRest;
+          if (itemOwners[itemID].size === 1 && !oldItems.has(itemID) && seen >= SHARE_REST_CATCHES) {
             lonely.add(itemID);
           }
-          const otherEntries = others.map((e) => e.cell.i && e.cell.i[itemID]).filter(Boolean);
-          const otherCatches = otherEntries.reduce((sum, e) => sum + e["1"], 0);
-          const otherPieces = otherEntries.reduce((sum, e) => sum + e["2"], 0);
-          if (entry["1"] >= PIECES_MIN_CATCHES && otherCatches >= PIECES_MIN_CATCHES
-            && entry["2"] / entry["1"] >= PIECES_FACTOR * (otherPieces / otherCatches)) {
+        }
+        for (const [itemID, entry] of Object.entries(cell.i || {})) {
+          if (oddPieces(entry, others.map((e) => e.cell.i && e.cell.i[itemID]).filter(Boolean))) {
             pieces = true;
+          }
+        }
+        // The Luremaster part (spec 028), against the others' part of the same rank (spec 031): pieces per extra catch
+        // of each item, and the extra pieces per catch of the rank. Others without any extra count as one, and only
+        // with SHARE_REST_CATCHES could-proc catches: extras where many catches of the others brought none stand out,
+        // while a small sample without an extra by chance calls nobody odd.
+        for (const [rank, part] of Object.entries(cell.l || {})) {
+          const otherParts = others.map((e) => e.cell.l && e.cell.l[rank]).filter(Boolean);
+          for (const [itemID, entry] of Object.entries(part.i || {})) {
+            if (oddPieces(entry, otherParts.map((p) => p.i && p.i[itemID]).filter(Boolean))) {
+              talentPiecesOdd = true;
+            }
+          }
+          const otherCatches = otherParts.reduce((sum, p) => sum + p.c, 0);
+          const sumExtras = otherParts.reduce((sum, p) => sum + talentPieces(p), 0);
+          const otherExtras = Math.max(1, sumExtras);
+          const enough = sumExtras > 0 ? PIECES_MIN_CATCHES : SHARE_REST_CATCHES;
+          if (part.c >= PIECES_MIN_CATCHES && otherCatches >= enough
+            && talentPieces(part) / part.c >= PIECES_FACTOR * (otherExtras / otherCatches)) {
+            talentExtras = true;
           }
         }
       }
@@ -911,6 +958,12 @@ function outlierReport(store, oldItems) {
     }
     if (pieces) {
       reasons.push(`pieces per catch ${PIECES_FACTOR} times the others'`);
+    }
+    if (talentPiecesOdd) {
+      reasons.push(`pieces per Luremaster extra fish ${PIECES_FACTOR} times the others'`);
+    }
+    if (talentExtras) {
+      reasons.push(`extra pieces per catch ${PIECES_FACTOR} times the others'`);
     }
     if (reasons.length > 0) {
       lines.push(`  outlier   ${record.id}@${record.epoch}: ${reasons.join("; ")}`);
@@ -1201,10 +1254,10 @@ export function harvest(options = {}) {
   const unchanged = previous && seedText({ ...seed, epoch: previous.epoch, built: previous.built }) === previousText;
 
   const oldCells = previous?.cells || {};
-  const oldItems = new Set(Object.values(oldCells).flatMap((cell) => Object.keys(cell.i || {})));
+  // Items of the catch part and of the Luremaster part (an item may come only as an extra).
+  const oldItems = new Set(Object.values(oldCells).flatMap(cellItemIDs));
   const newPlaces = Object.keys(cells).filter((key) => !(key in oldCells)).length;
-  const newItems = new Set(Object.values(cells).flatMap((cell) => Object.keys(cell.i))
-    .filter((id) => !oldItems.has(id))).size;
+  const newItems = new Set(Object.values(cells).flatMap(cellItemIDs).filter((id) => !oldItems.has(id))).size;
   report.push(`Harvest: ${files.length} file(s), ${read} record(s) read, ${rejected} rejected`);
   report.push(...notes);
   for (const unit of Object.keys(store.disputed).sort()) {

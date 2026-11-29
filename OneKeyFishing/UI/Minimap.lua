@@ -31,7 +31,7 @@ local function OpenMenu(owner)
         root:CreateButton(ns.Sound.IsEnabled() and L["Turn fishing sounds off"] or L["Turn fishing sounds on"],
             function() ns.Sound.SetEnabled(not ns.Sound.IsEnabled()) end)
         -- No scan entry while the prices come from Auctionator (specs/019-auctionator-prices).
-        if not ns.Prices.UsesAuctionator() then
+        if ns.Auction.IsOffered() then
             local scanText = ns.Auction.GetState() == "stalled" and L["Auction house not answering"]
                 or L["Scan auction prices"]
             local scan = root:CreateButton(scanText, ns.Auction.Scan)

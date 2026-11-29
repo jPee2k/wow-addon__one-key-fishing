@@ -6,6 +6,9 @@
 -- differs between the two, such as string.format("%d") with a fraction (5.3 rejects it, 5.1 truncates): use
 -- math.floor. A test that fails only because of some other 5.3 difference is fixed in the test or the stub.
 --
+-- Test helpers: test(name, fn), eq, near, and with(changes, fn): game data set for one body and put back after it,
+-- also when it fails (spec 031); auctionator_api(prices): a stand-in for Auctionator's API.
+--
 -- Game data a test can set (before load_addon() where a module reads it at load time):
 --   bag_items[itemID] = count           C_Item.GetItemCount
 --   worn_items[itemID] = true           C_Item.IsEquippedItem
@@ -75,6 +78,9 @@
 --                                       the first one without it
 --   frame.alpha                         the last SetAlpha of a frame or texture (GetAlpha: 1 until set)
 --   texture.texture, texture.texCoord   the last SetTexture and SetTexCoord { left, right, top, bottom }
+--   frame.backdrop                      the last SetBackdrop table of a BackdropTemplate frame (read)
+--   string_widths[text] = n             a button's font string reads its text n px wide (GetUnboundedStringWidth;
+--                                       nil by default: a button keeps its minimum width, ns.CreateButton)
 --   MinimalSliderWithSteppersTemplate   CreateFrame gives a slider with Init, SetValue (fires OnValueChanged),
 --                                       Slider:GetValue (not on the frame, as in the game), SetEnabled /
 --                                       IsSliderEnabled, RegisterCallback
@@ -354,6 +360,36 @@ function test(name, fn)
     end
 end
 
+-- Runs fn with values set for it and puts the old ones back afterwards, also when fn fails (the error is raised again,
+-- so test still reports it): one failing test leaves no game data behind for the next (spec 031). `changes` is a list
+-- of { table, key, value }; a global is { _G, "player_faction", "Horde" }. Returns what fn returned.
+function with(changes, fn)
+    local old = {}
+    for i, change in ipairs(changes) do
+        old[i] = rawget(change[1], change[2])
+        change[1][change[2]] = change[3]
+    end
+    local function Restore(ok, ...)
+        for i = #changes, 1, -1 do
+            changes[i][1][changes[i][2]] = old[i]
+        end
+        if not ok then
+            error((...), 0)
+        end
+        return ...
+    end
+    return Restore(xpcall(fn, debug.traceback))
+end
+
+-- A stand-in for Auctionator's public API with both functions the addon needs (`prices`: item ID -> price). A test
+-- sets it as the global `Auctionator` (nil until then, as in a game without the addon) and back to nil.
+function auctionator_api(prices)
+    return { API = { v1 = {
+        GetAuctionPriceByItemID = function(_, itemID) return prices and prices[itemID] end,
+        RegisterForDBUpdate = function() end,
+    } } }
+end
+
 -- assert(actual == expected) with both values in the message.
 function eq(actual, expected, what)
     if actual ~= expected then
@@ -545,6 +581,21 @@ end
 
 function Frame:SetText(text)
     self.text = text
+end
+
+-- The look of a BackdropTemplate frame (the windows' fallback, specs/031-tech-debt-batch FR-005).
+function Frame:SetBackdrop(backdrop)
+    self.backdrop = backdrop
+end
+
+-- A button's font string: its text's width from string_widths (nil: unknown, the button keeps its minimum width).
+string_widths = {}
+function Frame:GetFontString()
+    local frame = self
+    local function Width()
+        return string_widths[frame.text]
+    end
+    return { GetUnboundedStringWidth = Width, GetStringWidth = Width }
 end
 
 -- Buttons and check buttons: enabled unless SetEnabled(false) or Disable() (read with IsEnabled).
@@ -2617,7 +2668,9 @@ local NIL_GAME_DATA = { player_map_id = true, player_map_position = true, fishin
     profile_ms = true, profile_step = true, game_fold = true, no_scroll_templates = true,
     no_window_template = true,
     channel_info = true, channel_off = true, player_full_name = true, map_at_position = true,
-    player_map_positions = true, auction_key_info = true }
+    player_map_positions = true, auction_key_info = true,
+    -- Another addon's global: nil while that addon is not loaded, as in the game (spec 031: Prices.AuctionatorStatus).
+    Auctionator = true }
 setmetatable(_G, {
     __index = function(_, key)
         if key == "utf8" or NIL_GAME_DATA[key] or (type(key) == "string" and key:find("^OneKeyFishing")) then

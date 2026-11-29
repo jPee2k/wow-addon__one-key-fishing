@@ -24,25 +24,11 @@ spec 011, and batches 5, 7, 8, 9 and 10 by spec 012, on `002-shared-db` (release
   table, which taints every later Escape (the World handler's protected `ClearTarget`). Catching Escape on the menu
   needs `SetPropagateKeyboardInput`, which addon code may not call in combat. Direction: a check in game whether a
   keyboard-enabled menu that hides on ESCAPE and leaves propagation on (set once, out of combat) is enough.
-- **A block recorded before the saved variables load keeps the saved entry's stack** (low, spec 029 review).
-  `ns.RecordEntry` (`Core/Core.lua`) gives a repeated blocked action the latest stack and state line, but
-  `AttachErrorLog` merges the entries recorded before `ADDON_LOADED` through `AddError`, which keeps the saved entry
-  of the same version and adds only the count. It needs a block of the addon while its files load, where it makes no
-  protected call, so no player sees it today. Not changed in 1.7.1: taking the newer stack in `AttachErrorLog` for
-  every entry would also change which stack a repeated Lua error keeps (the first one). Direction: the newer stack only
-  for the blocked-action contexts (`ADDON_ACTION_FORBIDDEN`, `ADDON_ACTION_BLOCKED`, `INTERFACE_ACTION_BLOCKED`), with
-  a test in `tests/core/blocked_test.lua`.
 
 Reviews of the faction rule of Safe for me (spec 026, three `/code-review high` rounds, 2026-11-24): the low items
 left; the others were fixed with tests or ruled out (no contested map lies under a faction zone in the game's UiMap
 data; the faction is known before the world loads).
 
-- **The faction tests restore their state only at the end of their block** (low, test hygiene).
-  `tests/catalog/best_places_test.lua` (the spec 026 block: `GameData.ZoneFactions[3010]`/`[3009]`, the test maps
-  3991 and 3992, `player_faction`) and `tests/ui/best_tab_test.lua` (`ZoneFactions[3301]`/`[3302]`,
-  `ZoneLevels[3301]`) put the tables back in their last test, so one failing assertion leaves them set and the later
-  tests of the file fail for no reason of their own. Direction: restore in each test (a small `with(state, fn)`
-  helper in `tests/wow.lua`).
 - **A hostile zone without a level range would show no red Level** (low, guarded). `UI/BestPlacesTab.lua` colours
   the Level cell only for a zone with levels; `BestPlaces.Unsafe` is true for a hostile zone either way. Today
   `tests/gamedata/shape_test.lua` requires a `ZoneLevels` row for every `ZoneFactions` entry, so it cannot happen;
@@ -73,14 +59,6 @@ the low items left, none seen in game.
 - **General kept behind a free lower number on purpose** (low, spec 022 FR-005): each new join of the hidden channel
   takes that lower number and puts General before it; a broken order cannot be told from it.
 
-Review of the window fixes (`/code-review high`, 2026-11-18): the low items left.
-
-- **The statistics window's fallback has no background** (low, found by review, not seen in game). Without
-  `BasicFrameTemplateWithInset` (`UI/StatsFrame.lua`, `Create`) the window is a `BackdropTemplate` frame that never
-  calls `SetBackdrop`, so its text, tabs and close button float over the world; the copy window's fallback sets
-  one. Forever has the template (both windows use it in game), so no player sees this today. Direction: the same
-  backdrop as the copy window, shared through `ns.SetupWindow` or a helper next to it; extend
-  `windows_fallback_test.lua`.
 Review of the Auctionator prices (spec 019, `/code-review high`, three rounds and an independent tester,
 2026-11-18): the low items left.
 
@@ -90,47 +68,10 @@ Review of the Auctionator prices (spec 019, `/code-review high`, three rounds an
   time for the oldest age. Each lookup is a table read in Auctionator, and a few hundred catches redraw once a
   second at most, so nothing is slow today. Direction: a `Prices.Get` that also returns `fewLots`, and one pass that
   gives the counts with the oldest age.
-- **Items not loaded yet count as "without a price"** (low, found by review). Right after a login an item the
-  client has not loaded counts as sellable with no vendor price, so the settings page's counts and the statistics
-  line's number can be a little high until the item arrives (the statistics window redraws on a caught item's info,
-  the settings page only when shown again or on `PRICES_CHANGED`). Direction: count such items apart, or redraw the
-  page on `GET_ITEM_INFO_RECEIVED` of a catch.
-- **"Auctionator is not installed" for an Auctionator without the update notice** (low, found by review). An
-  Auctionator build whose `API.v1` lacks `RegisterForDBUpdate` counts as absent (decision 19), and the settings page
-  then says it is not installed; only `/okf debug` names the missing function. The Auctionator of WoW Forever has
-  both. Direction: a third note, "This version of Auctionator is not supported."
-- **The "Auction prices" page does not follow new catches while it is shown** (low, found by review). Its counts
-  redraw on showing, on `PRICES_CHANGED` and on the two switches, not on `Stats` changes; a catch or a statistics
-  reset while the page stays open leaves the numbers one step behind until it is shown again. Direction: redraw on
-  the window tick, or on the `Stats` version.
-- **An empty strip under the statistics window's buttons** (low, found by review). The window works out whether the
-  scan button wraps to a row of its own once, at creation; with a translation where it wraps, the window keeps that
-  row while the button is hidden for Auctionator. Direction: lay the bottom row out again when the button is shown
-  or hidden.
-- **"Use scanned auction prices for catch value" also switches Auctionator's prices off** (low, found by review).
-  The label predates spec 019; turned off, every value is the vendor price, whichever the source. Direction: a
-  label such as "Use auction prices for catch value", with its translations.
 - **The next-rank line keeps two lines whenever the advice is shown** (low, found by review). The statistics window
   gives the values line room for two lines while it counts the catches without an Auctionator price, so the
   next-rank line is cut to two lines even when the values line fits on one (a short translation). Direction: follow
   `FontString:GetNumLines()` of the values line, once the game shows it is right after `SetText`.
-- **Small repetitions in the scan entries and the scan time** (low, found by review). "No scan while Auctionator is
-  in use" is asked in `Auction.CanScan` / `WhyNot`, `ns.UpdateScanButton` and the minimap menu; the last scan's
-  date format is written in `UI/Settings.lua` and `UI/StatsFrame.lua`. Direction: one helper for each.
-- **A quick second press after a cast opens a fished container** (medium, seen by the author 2026-11-29). With
-  "Open fished containers" on and a container in the bags, casting and pressing the key again at once opens the
-  container instead of waiting for the bite, and the cast is lost. `Action.Resolve` (`Fishing/Action.lua`) offers
-  "open" whenever `Bags.FindContainer` finds one; the likely cause is a press that reaches the secure button before the
-  key switches to `INTERACTTARGET` for the channel, and the item's use ends the fishing channel. To check in game
-  first: the timing, and whether the channel was already running. Direction: offer "open" only when no fishing channel
-  runs and none started a moment ago (the cast's start time of `Catch/Catch.lua` or `UnitChannelInfo`).
-- **The harvest's outlier report does not read the Luremaster part** (low, spec 028 review). `outlierReport` in
-  `tools/harvest.mjs` flags odd items and pieces of `i` only; an item only in `l`, or extra pieces per catch far above
-  the others', passes without a line, though `l` goes into the seed. Every `l` passed `checkTalent`, and the views
-  weight another player's `l` like its catches. Direction: feed `l`'s items into the item owners and the pieces check.
-- **The statistics window keeps the place of hidden rows** (low, spec 028 review). The camp bonus rows and the two
-  Luremaster rows keep their place while hidden, so Top catches lists 6 items for every player since spec 028 (8
-  before). Direction: lay the rows out from the shown ones and give the room back to Top catches.
 - **The Luremaster rank stays unknown when the talent tree never answers and the spell is not known** (low, spec 028
   review). The sort then treats a cast as one that could hold the talent's extras (they leave the shared numbers and
   go into no rank) instead of as rank 0. The tree answered within 6 seconds of every login of the spike. Direction:
@@ -199,6 +140,15 @@ commit history of `002-shared-db` (commits "Fix ..." between 2026-10-29 and 2026
   before that write, so no record of a crash reaches the disk on any character (an account-wide record was built and
   reverted). The export's CVar table shows none of the rows is per character (auto loot and soft target per
   account, the sound rows per installation).
+- 2026-11-29, spec 031 (the tech-debt batch of 1.8.1), eleven low items fixed with tests: the statistics window lays
+  its table out from the shown rows (Top catches up to 8 lines again), lays the bottom row out again when the scan
+  button is shown or hidden, and its fallback has the copy window's background (`ns.CreateWindow`); the "Auction
+  prices" page follows the catches, a reset and the item data while shown, its switch reads "Use auction prices for
+  catch value", and a loaded Auctionator of another shape is "not supported" (`Prices.AuctionatorStatus`); a blocked
+  action recorded before the saved variables load keeps the newer stack; the faction tests restore their state in
+  each test (`with` in `tests/wow.lua`); the harvest's outlier report reads the Luremaster part; one date format
+  (`ns.FormatDateTime`) and one scan rule (`Auction.IsOffered`). A quick press after a container was caught casts
+  instead of opening it: checked in game the same day and kept on purpose (`docs/architecture/fishing-mode.md`).
 - 2026-11-18, the addon's windows (checked in game the same day, before the fix and after it). Fixed with tests:
   the debug report window's close button did nothing in a fight (the template's script goes through
   `HideUIPanel`, which refuses addon code in combat; both windows now hide by their own script,
