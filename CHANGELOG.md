@@ -4,7 +4,7 @@ All notable changes to OneKeyFishing are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.8.0] - 2026-11-29
 
 ### Added
 
@@ -36,6 +36,8 @@ All notable changes to OneKeyFishing are listed here. The format follows
 
 - Players with the Luremaster talent: please update. Older versions share the talent's extra fish as ordinary
   catches.
+- The bundled catch database now knows 1343 fishing places (52 new) and 14 more items, and holds the first
+  Luremaster data, from the catches players shared.
 
 ## [1.7.2] - 2026-11-27
 
