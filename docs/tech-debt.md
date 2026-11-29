@@ -128,8 +128,8 @@ Review of the Auctionator prices (spec 019, `/code-review high`, three rounds an
   `tools/harvest.mjs` flags odd items and pieces of `i` only; an item only in `l`, or extra pieces per catch far above
   the others', passes without a line, though `l` goes into the seed. Every `l` passed `checkTalent`, and the views
   weight another player's `l` like its catches. Direction: feed `l`'s items into the item owners and the pieces check.
-- **The statistics window keeps the place of hidden rows** (low, spec 028 review). The camp bonus rows and the three
-  Luremaster rows keep their place while hidden, so Top catches lists 5 items for every player since spec 028 (8
+- **The statistics window keeps the place of hidden rows** (low, spec 028 review). The camp bonus rows and the two
+  Luremaster rows keep their place while hidden, so Top catches lists 6 items for every player since spec 028 (8
   before). Direction: lay the rows out from the shown ones and give the room back to Top catches.
 - **The Luremaster rank stays unknown when the talent tree never answers and the spell is not known** (low, spec 028
   review). The sort then treats a cast as one that could hold the talent's extras (they leave the shared numbers and

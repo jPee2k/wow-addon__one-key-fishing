@@ -26,7 +26,7 @@ a setting, the debug report and the tabs follow.
   and `q`; checked like `q`; carried by `CleanCell` and the harvest; read by the own items (trophies).
 - **The count (P11)**: `IsBonusCatch(mask, items, sorted)`.
 - **The views (P13, P18)**: `filter.talent`, `item.talent[r]`, the fifth field of `FilterKey`, `HasTalentData`.
-- **The player's side (P12, P14, P15)**: two bucket fields and three rows; `LURE_WARNING` with `luremasterWarning`;
+- **The player's side (P12, P14, P15)**: two bucket fields and three rows (two as built); `LURE_WARNING` with `luremasterWarning`;
   a debug section.
 
 ## Technical Context

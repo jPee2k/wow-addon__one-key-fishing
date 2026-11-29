@@ -13,9 +13,9 @@ All notable changes to OneKeyFishing are listed here. The format follows
   talent, so players with and without it see the same numbers for a water, and the talent's part is kept on its own.
 - A **Luremaster** filter button ("Luremaster: Off") on "What can be caught here", the catch catalog and the best
   places adds the talent's extra fish at the rank you choose (Rank 1 or Rank 2, yours marked), to see what it
-  brings at a water.
-  Items that came as an extra fish carry the talent's icon, and their tooltip shows the chance without and with
-  the talent.
+  brings at a water. The talent's extra fish follow each place's own catch: what one rich spot shows does not raise
+  a whole zone. Items that came as an extra fish carry the talent's icon, and their tooltip shows the chance
+  without and with the talent.
 - The statistics window counts the talent's extra fish and their value, once it brought one; Top catches lists 6
   items to make room.
 - A notice when you start fishing with the talent, no lure on the pole and none in your bags (**Warn when
@@ -29,6 +29,8 @@ All notable changes to OneKeyFishing are listed here. The format follows
 - "Cannot apply <lure>, skipping it" no longer comes for a lure whose use was cut short: by leaving fishing mode (it
   was judged at the next start, with the weapon back in the hand), by a fight or by a death; such a lure was skipped
   for the whole session.
+- The Stranglethorn Fishing Extravaganza's Keefer's Angelfish, Brownell's Blue Striped Racer and Pale Ghoulfish no
+  longer make a camp bonus catch when they come beside a fish, like the contest's other fish.
 
 ### Changed
 

@@ -154,8 +154,9 @@ them. Each entry: Decision, Rationale, Alternatives considered.
   `talentItems`) in the Money section, all three shown once the total has a proc, like the camp rows. The items and
   the value stay the real ones (base, camp and talent). A proc is counted whatever the talent state (the loot shows it),
   so a proc after login still counts in the own statistics.
-- **As built**: the three rows push Top catches down; the window cannot grow (736 of the game's 768 UI units), so
-  Top catches lists 5 items instead of 8.
+- **As built**: the rows push Top catches down; the window cannot grow (736 of the game's 768 UI units). Built with
+  three rows and 5 Top catches; after the in-game check of 2026-11-29 the procs row was dropped (it read the same as
+  the extra fish), so two rows and 6 Top catches. `talentProcs` stays counted: it decides when the rows show.
 - **Rationale**: R9 and L17; the camp rows' pattern (`bonusOnly`).
 - **Alternatives**: one combined text row (the window is a table of columns: session, zone, total).
 

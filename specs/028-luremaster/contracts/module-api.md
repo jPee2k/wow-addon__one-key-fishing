@@ -94,7 +94,7 @@ amounts. New: `Stats.GetTalentValue(bucket)` (the value of `talentItems`, as `Ge
 | `CatalogTab.lua`, `BestPlacesTab.lua` | the button, `talent` in their filters |
 | `Widgets.lua` | `ns.ShowTalentTag(tag, campTag, name, item, rank)` (left of the camp tag, or in its place; returns the line, else false with the switch on, nil with it off); `ns.ShowItemTooltip(owner, itemID, withPrice, bonus, talentLine)`, `ns.TooltipHasTalent(tooltip, itemID)` |
 | `CatalogTab.lua` rows | the second tag icon (the places of `PlaceList.lua` carry none) |
-| `StatsFrame.lua` | three rows (procs, extra fish, value), shown once the total has a proc; Top catches lists 5 |
+| `StatsFrame.lua` | two rows (extra fish, value), shown once the total has a proc (`talentProcs`); Top catches lists 6 (a procs row was dropped after the in-game check) |
 | `Toast.lua` | `LURE_WARNING(text)`, shown like `CAMP_BONUS_WARNING` |
 | `Settings.lua` | the `luremasterWarning` checkbox beside `campBonusWarning` |
 
