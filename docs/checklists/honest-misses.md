@@ -56,5 +56,11 @@ After each step, open `/okf debug` and copy the newest line of **Casts**.
 
 ## Results
 
-- Date: ____ Client language: ____ Build: ____
-- Problems found: ____
+- Date: 2026-11-30 Client language: enUS client, Ukrainian interface Build: 1.60.1.71139
+- Passed: step 1 (catch, the stop shown), 2 (miss, fish line), 4 (+2645 and +1886 ms, miss), 5 (a step, a recast with
+  `/cast`: cut; the hits and a line run out: miss, no `UNIT_SPELLCAST_CHANNEL_UPDATE` came, V88 accepted), 6 (the sums
+  4 = 1 + 2 + 1 and 6 = 1 + 3 + 2; Only mine stayed 37 % after five steps away, and rose to 38 % after five presses of
+  the fishing key during the channel, which are hook presses: misses by rule A), 7 (Ukrainian, both tooltips fit).
+- Skipped: step 3 (a press after the bite takes the code path of step 2, and the spike saw its fish line); the mob's
+  hit then another spell (the code path of the step in 5).
+- Problems found: none. V86 confirmed.

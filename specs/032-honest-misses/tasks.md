@@ -274,7 +274,7 @@ count above its misses is refused; the harvest keeps `u <= m` after scaling.
 - [X] T041 Dead code and duplicates check over the diff (no unused local, no second copy of the judgment or of the
   `u` rules outside Checks and harvest)
 - [X] T042 `npm run check` and `npm test`; compare with T001 (the new tests added, V86 the only new `VERIFY`; V88 added in review round 4)
-- [ ] T043 Hand the in-game checklist `docs/checklists/honest-misses.md` to the author (V86); record the results in
+- [X] T043 Hand the in-game checklist `docs/checklists/honest-misses.md` to the author (V86); record the results in
   `verification.md` and `docs/forever-api.md` if anything new is seen
 
 ---

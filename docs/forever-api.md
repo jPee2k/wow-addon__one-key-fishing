@@ -593,6 +593,8 @@ Facts read from the same export for the catch catalog (`specs/005-catch-catalog`
     A recast that misses the water ("Your cast didn't land in fishable water", `UI_ERROR_MESSAGE` 57, with
     `UNIT_SPELLCAST_FAILED`) leaves the running channel alone and opens no channel of its own.
   - A mob's hit does not end the channel: it ran on 5 s after `PLAYER_REGEN_DISABLED` until the player shapeshifted.
+    Hits do not shorten it either (no pushback): with a mob hitting the player for a whole cast no
+    `UNIT_SPELLCAST_CHANNEL_UPDATE` came, and the channel ran out at its first end (+1886 ms; spec 032, V88).
   - No event tells the bite (the bobber's splash), checked on 2026-11-30 with every event registered
     (`RegisterAllEvents`, also the combat log's subevents): around the splash only the player's own mouse events
     came; `SPELL_ACTIVATION_OVERLAY_HIDE` once came 1 s before a splash mark but 4.7 s after the splash in another

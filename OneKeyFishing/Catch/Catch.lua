@@ -87,8 +87,8 @@ ns.RegisterUnitEvent("UNIT_SPELLCAST_CHANNEL_UPDATE", "player", function(_, unit
     if unit ~= "player" or not cast or cast.stopMS or not ns.IsFishingSpell(spellID) then
         return
     end
-    -- VERIFY(V88): the game sends UNIT_SPELLCAST_CHANNEL_UPDATE when a hit shortens the Fishing channel, and
-    -- UnitChannelInfo then gives the new end
+    -- V88, accepted 2026-11-30: in game a mob's hits sent no UNIT_SPELLCAST_CHANNEL_UPDATE and the channel ran out at
+    -- its first end (a miss); kept should the game ever move the end
     cast.endMS = ChannelEnd() or cast.endMS
 end)
 
@@ -184,8 +184,8 @@ local function Judge(id)
     if not cast or cast.line or not cast.endMS or not cast.stopMS then
         return "miss"
     end
-    -- VERIFY(V86): the spike's rule holds in play (a press without a catch shows a fish line before the stop, a
-    -- channel that runs out stops no earlier than 1 s before its end, any other early stop is the player's)
+    -- V86, seen in game 2026-11-30 (the checklist honest-misses.md): a press without a catch shows a fish line before
+    -- the stop, a channel that runs out stops after its end (+1.7 to +2.6 s), any other early stop is the player's
     if cast.stopMS >= cast.endMS - END_MARGIN_MS then
         return "miss"
     end
