@@ -11,14 +11,38 @@ author more than the players. An item marked "an idea, not decided" needs a deci
 
 ## Open items
 
-- **The weapons after a death while fishing** (a bug, seen 2026-11-29 at Azshara): after the character died in fishing
-  mode the pole stayed in the hands; `/okf debug` showed fishing mode off and `pending restore: slot 16 [Bigger Rock on
-  Bigger Stick] -> 6367 (restoring)`. `Fishing/Gear.lua` and `Fishing/Mode.lua` listen to no death event (`PLAYER_DEAD`,
-  `PLAYER_ALIVE`, `PLAYER_UNGHOST`); an equip is likely refused while dead or a ghost, and a refused swap sends no
-  `PLAYER_EQUIPMENT_CHANGED` (spec 030), so the restore waits for an answer that never comes. Direction: finish the
-  pending restore once the character is alive again and out of combat; check in game what the swap answers while dead or
-  a ghost. Constitution Principle III lists what may start or finish a gear swap (a fight, a logout, the resume after a
-  `/reload`, a login): a resurrection is not among them, so its spec settles that too.
+- **The weapons when fishing mode is interrupted** (bugs, one spec with an in-game spike first; the author's choice,
+  2026-11-30): three cases where the pole stays in the hands, all in `Fishing/Gear.lua` and `Fishing/Mode.lua`.
+  Constitution Principle III lists what may start or finish a gear swap (a fight, a logout, the resume after a
+  `/reload`, a login): the spec settles a resurrection and the key press in a fight against it.
+  - *After a death* (seen 2026-11-29 at Azshara): after the character died in fishing mode the pole stayed in the hands;
+    `/okf debug` showed fishing mode off and `pending restore: slot 16 [Bigger Rock on Bigger Stick] -> 6367
+    (restoring)`. No death event is heard (`PLAYER_DEAD`, `PLAYER_ALIVE`, `PLAYER_UNGHOST`); an equip is likely refused
+    while dead or a ghost, and a refused swap sends no `PLAYER_EQUIPMENT_CHANGED` (spec 030), so the restore waits for
+    an answer that never comes. Direction: finish the pending restore once the character is alive again and out of
+    combat.
+  - *A fight that starts during a Fishing channel* (seen 2026-11-30 in the spike of spec 032): a mob hit the character
+    during a channel (the hit does not end it); fishing mode would leave after the fight, but the pole stayed in the
+    hands for the whole fight. `Mode.lua`'s `PLAYER_REGEN_DISABLED` handler calls `Gear.RestoreWeapons()`, the one
+    moment before the lockdown, but `C_Item.EquipItemByName` fails silently while channeling, so the restore waits for
+    the channel's end (`deferredSlots`, `Gear.lua` `OnCastEnd`); by then the lockdown blocks the addon's equip, and
+    `RestoreSlots` waits for the fight's end ([forever-api.md](forever-api.md), "How a Fishing cast ends").
+  - *Leaving fishing mode in a fight*: today the toggle key in a fight (`OneKeyFishing_ToggleMode`, plain Lua) only
+    sets `pendingExit` ("Leaving fishing mode after combat."); with "Leave fishing mode when attacked" on (the default)
+    that is set already, so the press adds nothing. The author wants the toggle key (the one that enters the mode) to
+    leave it in a fight with the weapons back at once.
+  - Direction for the last two: a player may swap weapons in a fight by hand or by a macro (`/equipslot`, a secure
+    command on a real key press), never armor. Before the fight (whenever the saved weapons change) the addon writes a
+    secure button's macro (`/stopcasting` if needed, `/equipslot 16 item:<ID>`, `/equipslot 17 item:<ID>`); the secure
+    combat handler (`_onstate-combat`, `Fishing/Action.lua`), which today only clears the overrides, binds the toggle
+    key (and perhaps the fishing key) to that button with `SetBindingClick`, the keys passed in as attributes before
+    the fight. One press in a fight brings the weapons back; the hat, the rest of the gear, the CVars and the camera
+    come back at the fight's end as today. `Gear` must take the press's `PLAYER_EQUIPMENT_CHANGED` as the weapons'
+    restore (spec 030), so nothing is equipped twice; to settle: the same item in both hands, a two-hander, a weapon
+    gone from the bags during the fight.
+  - To check in game first: a plain macro `/equipslot 16 <weapon>` in a fight; the same during a Fishing channel in a
+    fight, alone and after `/stopcasting` in one press; then the addon's secure button bound by `SetBindingClick` in
+    the combat handler; and what an equip answers while dead or a ghost.
 - **A helper for the Stranglethorn Fishing Extravaganza** (spec 025, after 024): notices before and during the contest,
   the Tastyfish counter, rare fish notices, a settings page, its own tab and minimap menu entry (the window's fourth tab
   and the "Catalog" entry come with spec 024), `/okf event`. Research and the agreed decisions:
@@ -34,11 +58,28 @@ author more than the players. An item marked "an idea, not decided" needs a deci
   player cut short before a bite (a recast to land the bobber in a pool, a step, a fight) counts like a fish that got
   away. A miss should be only a cast the game ended: the fish got away (`ERR_FISH_ESCAPED`), none was hooked
   (`ERR_FISH_NOT_HOOKED`), or the channel ran out without a hook press; a cast cut short is neither a catch nor a miss.
-  Then "Nothing caught" in the statistics, the views' miss rate and the best places' pace are honest. Evidence: pool
-  cells at Azshara hold 151 misses to 33 catches ([fishing-investigation.md](fishing-investigation.md), "Water essences
-  and misses by zone"). To decide in its spec: how a cut-short channel is told from one that ran out (its length, the
-  stop events, the lines the game shows); what becomes of the cut cast's time; the misses already in the records and the
-  seed (a mark for the new rule, or a harvest reset).
+  Then "Nothing caught" in the statistics and the miss rate of "Catch here" (`UI/CatchHere.lua`, the only view that
+  shows one) are honest; the item chances (per catch) and the best places' pace (catches over `t`) never used the
+  misses. Evidence: pool cells at Azshara hold 151 misses to 33 catches
+  ([fishing-investigation.md](fishing-investigation.md), "Water essences and misses by zone").
+  Decided with the author (2026-11-30):
+  - *How a cast is told apart* (the spike of 2026-11-30, [forever-api.md](forever-api.md), "How a Fishing cast ends"):
+    `interruptedBy` is nil in every case, so the rule works by elimination, `LOOT_GRACE` after `FISHING_CAST_STOP`:
+    loot is a catch; a fish line of the game for the cast (it comes before the stop) is a miss; a stop at the channel's
+    `endTimeMs` or later (it came at +1.7 s) is a miss; any other early stop is a cast cut short. The `endTimeMs` is
+    kept per cast: a recast's new channel starts in the same frame as the old one stops.
+  - *The data*: one new field per cell, the casts cut short (working name `u`), **inclusive** in `m` like the camp
+    parts `q`, and in each part of `q` too. A cut cast still settles (`m + 1`, `u + 1`, its seconds in `t`), so the
+    seq, `t`, the record checks (`seq <= c + m`, `t <= STEP_SECONDS * seq`), the harvest's `c + m <= t`, the weights by
+    casts and the pace stay as they are; the honest misses are `m - u`. A cell without the field reads 0 (today's
+    rule); a client before the fix drops it in `CleanCell` and relays the totals, which stay right. `m` keeps meaning
+    "casts without loot": what reads it directly (`/okf debug`, the harvest's outlier report) must know that.
+  - *Old data*: the seed and the records from before the fix, and every client not yet updated, have no `u`; their
+    cut casts stay in the misses and dilute as new casts come in. No second pair of counters for the new rule only.
+  - Left to the spec: the field's name; the statistics (`casts`, today counted at the start, against catches plus
+    honest misses; a row for the cut casts or only a tooltip; the texts with nine translations); no "Nothing caught"
+    toast for a cut cast; how Stats and CatchDB learn that a cast was cut (a question to `Catch`, as
+    `Camp.CastMask(castID)`, or a message); the stop's margin before `endTimeMs`.
 - **Fishing pools** (one spec for both parts: they need the same detection, found in game first):
   - *Pool catches apart from open water*: a cell has its pool part `p` and the Water filter reads it, but no catch
     writes it: a pool's loot has the bobber as its source, like open water (V3). Pools have loot of their own (Azshara's

@@ -573,6 +573,32 @@ Facts read from the same export for the catch catalog (`specs/005-catch-catalog`
     way on `OnDragStop`, stays where it was dropped, also after it is closed and opened again.
   - A canvas page of the Settings panel left selected when the panel closes gets `OnShow` again when the panel
     reopens on it. Opening the Settings panel closes the addon's statistics window.
+- **How a Fishing cast ends** (2026-11-30, `/run` event logger, Artisan Fishing 18248, fishing mode on; the spike of
+  spec 032, honest misses): every case below logged the player's `UNIT_SPELLCAST_*`, `UI_INFO_MESSAGE`,
+  `UI_ERROR_MESSAGE` and `LOOT_READY`, with the time against the channel's `endTimeMs` from `UnitChannelInfo`.
+  - `UNIT_SPELLCAST_CHANNEL_STOP` carries `interruptedBy` (the export's 4th argument; Blizzard's cast bar reads `nil`
+    as a finished channel), but it is **nil in every case**: a catch, a press without a catch, a channel that ran
+    out, a step, a recast, a shapeshift in a fight. It cannot tell a cast cut short from the others.
+    `UNIT_SPELLCAST_INTERRUPTED` and `UNIT_SPELLCAST_STOP` never came for a Fishing channel.
+  - `castGUID` is nil in `CHANNEL_START` and `CHANNEL_STOP`; only `UNIT_SPELLCAST_SUCCEEDED` at the cast's start has
+    one. A channel is matched to its cast by the order of the events, not by a GUID.
+  - A catch: `CHANNEL_STOP` (here 11.5 s before the end), then `LOOT_READY` **twice** (`autoLoot` true, 250 ms apart).
+  - A press too early, and a press about 5 s after the splash: both answer "No fish are hooked."
+    (`ERR_FISH_NOT_HOOKED`, `UI_INFO_MESSAGE` 417) 135 to 350 ms **before** `CHANNEL_STOP`. "Your fish got away!"
+    (`ERR_FISH_ESCAPED`) never came, neither for a late press nor by itself when a bite passed unanswered.
+  - No press at all: the channel runs out with no line of the game; `CHANNEL_STOP` comes about 1.7 s **after**
+    `endTimeMs` (+1712 and +1718 ms, two casts).
+  - A step, a recast by `/cast` and a shapeshift (Cat Form, in a fight) end the channel early (11.5 to 25.7 s before
+    its end) with no line and no loot. A recast stops the old channel before the new one starts, in the same frame.
+    A recast that misses the water ("Your cast didn't land in fishable water", `UI_ERROR_MESSAGE` 57, with
+    `UNIT_SPELLCAST_FAILED`) leaves the running channel alone and opens no channel of its own.
+  - A mob's hit does not end the channel: it ran on 5 s after `PLAYER_REGEN_DISABLED` until the player shapeshifted.
+  - So the game ends a cast in three ways, each with its own sign: loot (`LOOT_READY`), a fish line before the stop,
+    or a stop at `endTimeMs` or later. An early stop with neither loot nor a line is the player's.
+  - Gear: a fight that starts while Fishing is channeled leaves the pole in the hands until the fight ends. Fishing
+    mode's `Gear.RestoreWeapons()` at `PLAYER_REGEN_DISABLED` cannot equip while channeling (it waits for the
+    channel's end), and at that end the lockdown blocks the addon's equip (ROADMAP, "The weapons when fishing mode is
+    interrupted").
 
 ## Open questions
 

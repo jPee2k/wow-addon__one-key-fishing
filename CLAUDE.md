@@ -275,4 +275,9 @@ go there.
   check `issecretvalue`). Keep the state read before the fight (seen 2026-11-19;
   [docs/fishing-investigation.md](docs/fishing-investigation.md)).
 - The fish lines ("No fish are hooked.", `ERR_FISH_NOT_HOOKED`) come as `UI_INFO_MESSAGE` (type 417), not
-  `UI_ERROR_MESSAGE`; a too-early hook press ends the fishing channel (seen 2026-11-16).
+  `UI_ERROR_MESSAGE`; a too-early hook press ends the fishing channel (seen 2026-11-16). A late press answers the same
+  line; "Your fish got away!" never came, and a channel that runs out shows no line (2026-11-30).
+- A Fishing channel's `UNIT_SPELLCAST_CHANNEL_STOP` has `interruptedBy` nil and `castGUID` nil whatever ended it (a
+  catch, a press, the 30 s, a step, a recast); `UNIT_SPELLCAST_INTERRUPTED` / `STOP` never come. The game's end of a
+  cast is told by loot, a fish line before the stop, or a stop at `endTimeMs` or later (about +1.7 s); any other early
+  stop is the player's (2026-11-30, [docs/forever-api.md](docs/forever-api.md)).

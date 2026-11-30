@@ -228,8 +228,11 @@ Why a second loot slot can stand for the camp bonus in the statistics (spec 020 
   (1434) 50 % of 4102 casts, Tanaris (1446) 48 % of 4859, Azshara (1447) 27 % of 7939, Feralas (1444) 23 % of 7573,
   Moonglade (1450) 9 % of 367, the Barrens (1413) 9 % of 2519, Felwood (1448) 5 % of 689. The rate is the zone's
   more than the player's: a miss is a fish that got away, a hook press too early or too late, or a cast cut short.
-  Open: whether skill above 300 plus the bonuses lowers it in Forever, and which share of the misses is "Your fish got
-  away" (`ERR_FISH_ESCAPED`) and which "No fish are hooked" (`ERR_FISH_NOT_HOOKED`).
+  Open: whether skill above 300 plus the bonuses lowers it in Forever. The spike of spec 032 (2026-11-30,
+  [forever-api.md](forever-api.md), "How a Fishing cast ends") saw no "Your fish got away" (`ERR_FISH_ESCAPED`) at
+  all: a press too early and a press after the bite both answer "No fish are hooked" (`ERR_FISH_NOT_HOOKED`), and a
+  channel that runs out shows no line. The misses of today's data also hold the casts the player cut short
+  (ROADMAP, "Honest misses").
 
 ## The camp features of Fishing
 
