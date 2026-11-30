@@ -209,6 +209,28 @@ caught, and `ITEM_FIRST_CAUGHT` fires for it.
 - The harvest carries `l`: `cleanCell`, `checkCell`, `sumContributions` (per rank), `scaleCell` (`scaleTalent`, with
   the cell's factor) and `cellLines` (after `q`).
 
+## The casts cut short
+
+A cell's optional `u` (spec 032, data-model.md of specs/032-honest-misses): the casts cut short among its misses (a
+recast, a step, another spell before a bite: `Catch.IsCut(castID)`, [catch-and-stats.md](catch-and-stats.md)). It is
+**inclusive** in `m`, like `q`: a cut cast settles exactly as a miss (`m + 1`, its seconds in `t`, its position
+and subzone) plus `u + 1`, in the cell and in the camp bonus part of its mask (`q[mask].u`); `Settle(cast, nil,
+castID, nil, cut)` writes it only once above 0, so a cell without cut casts keeps the fields of 1.8.0. Not in `p`
+(no misses) nor in `l` (catches only). `m` keeps meaning "casts without loot"; the honest misses are `m - u`.
+
+- What reads `m` unchanged (FR-011): the record's `seq` and its checks (`seq <= c + m`, `t <= STEP_SECONDS * seq`),
+  the harvest's `c + m <= t`, the weights by casts (`Casts = x + m`), `MIN_CAST_SECONDS`, the positions' `n`, the
+  subzone counts and the best places' pace (`t`, `tc`).
+- The views: `AddCounts` sums `u` with `m`; `ThroughWater` gives `u = 0` with its `m = 0`; `MissNumbers` gives
+  the honest misses `m - u` out of `x + m - u` per part with the same cast factors, and the raw casts of
+  `missLittleData` without the cut ones; `view.misses` is `raw.m - raw.u`. A cell without `u` (the seed and the
+  records before 032, clients not updated) reads 0, so its cut casts stay in its misses and dilute as new casts
+  come in.
+- `CatchDB.DescribeBonusParts` adds `/ <n> cut` to a part with cut casts (`/okf debug`).
+- The harvest carries `u` as an own property above 0 only: `cleanCell`, `checkCell` / `checkBonusParts`,
+  `sumContributions` (cell and `q` totals), `scaleCell` / `scaleBonusCell` (scaled by the miss factor and kept
+  at most the scaled `m`, per part and for the rest) and `cellLines` (`u = n` after `m`, in a part's head too).
+
 ## Checking a received record
 
 `CatchDB.CheckRecord(record)` checks a received record like the harvest's `checkRecord`, but rejects it whole.
@@ -223,6 +245,11 @@ against its `c`; the parts' `c` and `m` sum to at most the cell's, every part it
 cell minus the parts passes the item rules. The reasons: "the bonus parts are not a table", "too many bonus parts",
 "bonus part <key>: not a mask" / "not a part" / the item rule's reason, "the bonus parts do not fit the totals",
 "no bonus: " and the rule's reason. A mask with bits this version does not know (4 and above) is valid and kept.
+The cut count (spec 032): a cell's `u` absent or a count at most `m` ("the cut casts do not fit the misses"); a
+part's `u` absent or a count at most its `m` ("bonus part <key>: the cut casts do not fit"); the parts' `u` at most
+the cell's ("the bonus parts' cut casts do not fit the totals") and the rest's `u` at most the rest's `m` ("no bonus:
+the cut casts do not fit"). `P.CheckCell` is
+exposed for the test of the bundled seed's cells.
 Share's `CleanCell` copies `a`; the harvest checks, sums
 (the 8 largest), scales and writes it the same way. The own ID is refused by Share's `Store.Accept`, not here
 ([exchange.md](exchange.md)). `CatchDB.IsBlocked(id)` reads the seed's `blocked`.

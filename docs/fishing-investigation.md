@@ -231,8 +231,8 @@ Why a second loot slot can stand for the camp bonus in the statistics (spec 020 
   Open: whether skill above 300 plus the bonuses lowers it in Forever. The spike of spec 032 (2026-11-30,
   [forever-api.md](forever-api.md), "How a Fishing cast ends") saw no "Your fish got away" (`ERR_FISH_ESCAPED`) at
   all: a press too early and a press after the bite both answer "No fish are hooked" (`ERR_FISH_NOT_HOOKED`), and a
-  channel that runs out shows no line. The misses of today's data also hold the casts the player cut short
-  (ROADMAP, "Honest misses").
+  channel that runs out shows no line. The misses of the data before 1.8.1 also hold the casts the player cut short;
+  since spec 032 a cell counts those apart (`u`, [catch-db.md](architecture/catch-db.md) "The casts cut short").
 
 ## The camp features of Fishing
 

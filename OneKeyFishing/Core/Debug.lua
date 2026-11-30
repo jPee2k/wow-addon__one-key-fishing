@@ -95,6 +95,18 @@ local function BuildReport()
         end
     end)
 
+    -- How Catch judged the last casts (specs/032-honest-misses, Catch/Catch.lua): catch, miss or cut short, the stop
+    -- against the channel's end, a fish line.
+    Section(lines, "Casts", function()
+        local described = ns.Catch.Describe()
+        if #described == 0 then
+            add("none")
+        end
+        for _, line in ipairs(described) do
+            add("%s", line)
+        end
+    end)
+
     -- The camp bonuses (specs/020-camp-buffs, Fishing/Camp.lua): their state, the restriction, the last cast's mask.
     Section(lines, "Camp bonus", function()
         for _, line in ipairs(ns.Camp.Describe()) do

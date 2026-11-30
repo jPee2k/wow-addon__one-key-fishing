@@ -63,7 +63,8 @@
 --   channel_info = { name, ... }        UnitChannelInfo("player") returns these values (nil: not channeling)
 --   known_spells[spellID] = true        C_SpellBook.IsSpellKnown and IsSpellKnown
 --   Frame:SetAttribute / GetAttribute   stored per frame (a secure snippet can be read back)
--- Helpers: enter_fishing_mode(), owe_gear(), equipped_slots(), chat_count(text).
+-- Helpers: enter_fishing_mode(), owe_gear(), equipped_slots(), chat_count(text), cut_cast(seconds) (a cast cut short
+-- before a bite, specs/032-honest-misses).
 -- The fishing sounds (specs/013-fishing-sounds):
 --   sound_calls                         PlaySoundFile calls, { path, channel } (read; emptied by enter_fishing_mode)
 --   sound_stops                         StopSound calls, { handle, fadeout } (read; emptied by enter_fishing_mode)
@@ -2419,6 +2420,17 @@ function fish_cast(items, seconds, sources, quantities)
         fire("LOOT_READY")
         loot, loot_sources, loot_source_quantities = nil, {}, {}
     end
+    ns.Fire("FISHING_CAST_STOP", 7620)
+    advance(2)
+end
+
+-- A cast the player cuts short (specs/032-honest-misses): the channel's end is known (channel_info, 30 s), the
+-- channel stops after `seconds` (default 5) with no loot and no fish line; channel_info is cleared afterwards.
+function cut_cast(seconds)
+    channel_info = { "Fishing", "", 0, GetTime() * 1000, GetTime() * 1000 + 30000, false, false, 7620 }
+    ns.Fire("FISHING_CAST_START", 7620)
+    advance(seconds or 5)
+    channel_info = nil
     ns.Fire("FISHING_CAST_STOP", 7620)
     advance(2)
 end

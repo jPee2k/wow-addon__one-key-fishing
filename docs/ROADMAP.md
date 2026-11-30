@@ -53,33 +53,6 @@ author more than the players. An item marked "an idea, not decided" needs a deci
   binding of the fishing key and `INTERACTTARGET` work on one ([fishing-mode.md](architecture/fishing-mode.md)); how the
   indicator, the minimap tooltip and the settings name a pad button (`ns.KeyText`). The rule stays: every action is a
   real button press.
-- **Honest misses** (spec 032, after spec 031): today every cast whose channel ends without loot is a miss
-  (`FISH_MISSED` after `FISHING_CAST_STOP`, `Catch/Catch.lua`; "a quick recast must not hide the miss"), so a cast the
-  player cut short before a bite (a recast to land the bobber in a pool, a step, a fight) counts like a fish that got
-  away. A miss should be only a cast the game ended: the fish got away (`ERR_FISH_ESCAPED`), none was hooked
-  (`ERR_FISH_NOT_HOOKED`), or the channel ran out without a hook press; a cast cut short is neither a catch nor a miss.
-  Then "Nothing caught" in the statistics and the miss rate of "Catch here" (`UI/CatchHere.lua`, the only view that
-  shows one) are honest; the item chances (per catch) and the best places' pace (catches over `t`) never used the
-  misses. Evidence: pool cells at Azshara hold 151 misses to 33 catches
-  ([fishing-investigation.md](fishing-investigation.md), "Water essences and misses by zone").
-  Decided with the author (2026-11-30):
-  - *How a cast is told apart* (the spike of 2026-11-30, [forever-api.md](forever-api.md), "How a Fishing cast ends"):
-    `interruptedBy` is nil in every case, so the rule works by elimination, `LOOT_GRACE` after `FISHING_CAST_STOP`:
-    loot is a catch; a fish line of the game for the cast (it comes before the stop) is a miss; a stop at the channel's
-    `endTimeMs` or later (it came at +1.7 s) is a miss; any other early stop is a cast cut short. The `endTimeMs` is
-    kept per cast: a recast's new channel starts in the same frame as the old one stops.
-  - *The data*: one new field per cell, the casts cut short (working name `u`), **inclusive** in `m` like the camp
-    parts `q`, and in each part of `q` too. A cut cast still settles (`m + 1`, `u + 1`, its seconds in `t`), so the
-    seq, `t`, the record checks (`seq <= c + m`, `t <= STEP_SECONDS * seq`), the harvest's `c + m <= t`, the weights by
-    casts and the pace stay as they are; the honest misses are `m - u`. A cell without the field reads 0 (today's
-    rule); a client before the fix drops it in `CleanCell` and relays the totals, which stay right. `m` keeps meaning
-    "casts without loot": what reads it directly (`/okf debug`, the harvest's outlier report) must know that.
-  - *Old data*: the seed and the records from before the fix, and every client not yet updated, have no `u`; their
-    cut casts stay in the misses and dilute as new casts come in. No second pair of counters for the new rule only.
-  - Left to the spec: the field's name; the statistics (`casts`, today counted at the start, against catches plus
-    honest misses; a row for the cut casts or only a tooltip; the texts with nine translations); no "Nothing caught"
-    toast for a cut cast; how Stats and CatchDB learn that a cast was cut (a question to `Catch`, as
-    `Camp.CastMask(castID)`, or a message); the stop's margin before `endTimeMs`.
 - **Fishing pools** (one spec for both parts: they need the same detection, found in game first):
   - *Pool catches apart from open water*: a cell has its pool part `p` and the Water filter reads it, but no catch
     writes it: a pool's loot has the bobber as its source, like open water (V3). Pools have loot of their own (Azshara's
@@ -112,7 +85,8 @@ author more than the players. An item marked "an idea, not decided" needs a deci
   channel (toast, chat line, raid warning), and the saved fields (the position and the lock).
 - **Interface optimization**: the statistics window's lists take the room the window has. Since spec 031 a hidden row
   of the table (the camp bonus and the Luremaster rows) leaves no gap and gives its room to Top catches, up to 8
-  lines; with all four rows hidden, Zones moves up 36 px and that room stays empty above the buttons (nothing
+  lines; with all four rows hidden, Zones moves up 18 px (36 px before the always-shown "Cut short" row of spec 032) and
+  that room stays empty above the buttons (nothing
   overlaps). Direction: Top catches takes as many lines as the free height holds, worked out from the window's
   geometry instead of a count (6 to 10 today), with Zones kept above the buttons where it is in 1.8.0; later perhaps a
   window the player can resize, its size saved, with both lists following it. The other windows and pages (the catch

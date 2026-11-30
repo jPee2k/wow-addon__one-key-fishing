@@ -106,6 +106,7 @@ ns.AddTranslation("koKR", "한국어", function(L)
     L["Time fishing"] = "낚시 시간"
     L["Time casting"] = "찌 대기 시간"
     L["Casts"] = "던진 횟수"
+    L["Cut short"] = "중단됨"
     L["Catches"] = "어획"
     L["Catches per hour"] = "시간당 어획"
     L["Value"] = "가치"
@@ -142,7 +143,10 @@ ns.AddTranslation("koKR", "한국어", function(L)
     L["Time with the bobber in the water."] = "찌가 물에 떠 있던 시간입니다."
     L["Fishing casts made in fishing mode."] = "낚시 모드에서 던진 횟수입니다."
     L["Casts that brought loot."] = "전리품을 얻은 던지기입니다."
-    L["Casts that ended without loot."] = "전리품 없이 끝난 던지기입니다."
+    L["Casts the game ended without loot: no fish hooked, or the line ran out. Not those you cut short."] =
+        "게임이 전리품 없이 끝낸 던지기입니다: 물고기를 낚아채지 못했거나 낚싯줄을 끝까지 둔 경우입니다. 직접 끝낸 던지기는 중단됨에 셉니다."
+    L["Casts you ended before the game did: a recast, a step, another spell."] =
+        "게임보다 먼저 직접 끝낸 던지기입니다: 다시 던지기, 이동, 다른 주문."
     L["Catches per hour of fishing time. Updated with every cast and with Refresh."] =
         "낚시 시간 1시간당 어획입니다. 던질 때마다, 그리고 새로고침할 때 갱신됩니다."
     L["Items caught, at the higher of vendor and auction price; with few lots listed, the vendor price."] =

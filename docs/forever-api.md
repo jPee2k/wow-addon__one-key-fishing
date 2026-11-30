@@ -593,6 +593,12 @@ Facts read from the same export for the catch catalog (`specs/005-catch-catalog`
     A recast that misses the water ("Your cast didn't land in fishable water", `UI_ERROR_MESSAGE` 57, with
     `UNIT_SPELLCAST_FAILED`) leaves the running channel alone and opens no channel of its own.
   - A mob's hit does not end the channel: it ran on 5 s after `PLAYER_REGEN_DISABLED` until the player shapeshifted.
+  - No event tells the bite (the bobber's splash), checked on 2026-11-30 with every event registered
+    (`RegisterAllEvents`, also the combat log's subevents): around the splash only the player's own mouse events
+    came; `SPELL_ACTIVATION_OVERLAY_HIDE` once came 1 s before a splash mark but 4.7 s after the splash in another
+    cast, so it belongs to an action bar glow; control marks without a bite showed nothing. `PLAYER_SOFT_INTERACT_CHANGED`
+    comes only when the bobber lands (0.14 s after the start). So a press before the bite and a press after a missed
+    bite cannot be told apart: both answer "No fish are hooked." and both are misses (spec 032, decision A).
   - So the game ends a cast in three ways, each with its own sign: loot (`LOOT_READY`), a fish line before the stop,
     or a stop at `endTimeMs` or later. An early stop with neither loot nor a line is the player's.
   - Gear: a fight that starts while Fishing is channeled leaves the pole in the hands until the fight ends. Fishing

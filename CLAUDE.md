@@ -35,7 +35,7 @@ such as `Core/Core.lua` or `Locales/enUS.lua` are inside `OneKeyFishing/`, which
   `/dump`) is at most 255 characters, the chat line's limit (a longer one is cut and fails): count it with a tool
   before giving it, and split a longer one into several. Code built on an assumption only the game can
   confirm carries `-- VERIFY(<id>): <what>`, explained in the feature's `verification.md` (features 001 to 006,
-  008, 009, 013, 016, 018, 019, 020, 022, 024, 026, 027, 028, 029, 030 and 031 have one); a marker is removed only after the author confirms the behaviour in game, or when the
+  008, 009, 013, 016, 018, 019, 020, 022, 024, 026, 027, 028, 029, 030, 031 and 032 have one); a marker is removed only after the author confirms the behaviour in game, or when the
   author accepts the assumption without a check (its `verification.md` row then says "Accepted" and what happens
   if it is wrong).
 
@@ -109,7 +109,7 @@ folder only for a new area, with its document in `docs/architecture/` and its fo
 | `Fishing/Gear.lua`, `Fishing/Bags.lua`, `Fishing/Camera.lua` | the fishing gear swap; lures and fished containers; the camera zoom | [fishing-mode.md](docs/architecture/fishing-mode.md) |
 | `Fishing/Action.lua` | the single fishing key: secure button, override bindings, `INTERACTTARGET` while channeling | [fishing-mode.md](docs/architecture/fishing-mode.md) |
 | `Fishing/Mode.lua` | enter and exit fishing mode, restore after `/reload`, logout, crash | [fishing-mode.md](docs/architecture/fishing-mode.md) |
-| `Catch/Catch.lua` | casts and loot become `FISH_CAUGHT` / `FISH_MISSED` | [catch-and-stats.md](docs/architecture/catch-and-stats.md) |
+| `Catch/Catch.lua` | casts and loot become `FISH_CAUGHT` / `FISH_MISSED`; `ns.Catch` (spec 032): a cast without loot judged a miss or cut short (`IsCut`), the last judgments for `/okf debug` (`Describe`) | [catch-and-stats.md](docs/architecture/catch-and-stats.md) |
 | `Catch/Prices.lua`, `Catch/Auction.lua` | item values, their auction price from the own scan or from Auctionator; auction scans | [catch-and-stats.md](docs/architecture/catch-and-stats.md) |
 | `Fishing/Skill.lua` | the Fishing rank, rank names, the next-rank advice and its notices | [fishing-mode.md](docs/architecture/fishing-mode.md) |
 | `Fishing/Camp.lua` | the camp bonuses (the fishing buffs of a Fishing Rack or a Fishing Hut): the aura state kept through a fight, the bonus mask of each cast, the notices before and at a bonus's end | [fishing-mode.md](docs/architecture/fishing-mode.md) |
@@ -161,6 +161,10 @@ Cross-module rules:
   cell's bonus parts `q` are inclusive (already in its `c`, `m`, `i`), disjoint (a cast is in one part) and keyed by
   the mask as a string (`q["1"]`, never `q[1]`); no total changes because of them. A view never fetches another view:
   an item's camp bonus tag and its numbers are summed in the pass over the view's own scope (spec 020).
+- Whether a cast without loot was cut short (spec 032) is asked from `ns.Catch.IsCut(castID)` (`Catch/Stats.lua`,
+  `CatchDB/Events.lua`, `UI/Toast.lua` ask for the cast `FISH_MISSED` names), never sent in a message. A cell's cut
+  count `u` is inclusive in `m` (and in each `q` part, keyed like `q`), written only once above 0; the honest misses
+  are `m - u`, and nothing else that reads `m` changes (the seq and record checks, weights, pace).
 - A catch's loot is sorted by `ns.Luremaster.Sort(items, castID)` (spec 028; `Catch/Stats.lua` and
   `CatchDB/Events.lua` ask for the cast they settle and get one answer), never sent in a message. A cell's talent part
   `l` is exclusive (the talent's extras are only there, outside `c`, `i` and `q`), keyed by the rank as a string
@@ -183,8 +187,8 @@ Messages (`ns.Fire` -> `ns.On`; a new one must be listed here):
 
 - `MODE_CHANGED` (on/off), `ACTION_STATE` (the key's binding changed, or `"paused"`: a fight dropped it, `Action.IsPaused()`)
 - `FISHING_CAST_START` / `FISHING_CAST_STOP` (spellID)
-- `FISH_CAUGHT` (items: `{ link, itemID, quantity, quality, sourceQuantity }`, castID; quality from the loot slot, else the item, may be nil; sourceQuantity what the slot's loot source gives, nil when it gives none, spec 028) / `FISH_MISSED` (castID; each settles that cast
-  and every earlier one)
+- `FISH_CAUGHT` (items: `{ link, itemID, quantity, quality, sourceQuantity }`, castID; quality from the loot slot, else the item, may be nil; sourceQuantity what the slot's loot source gives, nil when it gives none, spec 028) / `FISH_MISSED` (castID: every cast without loot,
+  a miss or one cut short, `ns.Catch.IsCut(castID)`, spec 032; each settles that cast and every earlier one)
 - `FISH_ESCAPED` (castID: the game's "fish got away" / "no fish hooked" line while the line is out or just after it,
   once per cast; the answer of a hook press without a catch, for the hook sound; the cast still settles by
   `FISH_MISSED`)

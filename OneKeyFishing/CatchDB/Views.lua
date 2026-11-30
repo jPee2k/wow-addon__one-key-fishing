@@ -46,7 +46,7 @@ local NEW_ITEM_REPORTERS = 3 -- other contributions that must report an item nei
 local MIN_CAST_SECONDS = 5
 local MIN_TALENT_BASE = 5 -- an item's base catches where the talent was seen before its extras are scaled up
 local function NewSum()
-    return { c = 0, m = 0, x = 0, i = {}, a = {}, ids = {}, seedK = 0, seedUnweighted = 0, parts = {}, px = 0,
+    return { c = 0, m = 0, u = 0, x = 0, i = {}, a = {}, ids = {}, seedK = 0, seedUnweighted = 0, parts = {}, px = 0,
         py = 0, n = 0, ranges = {}, water = "all", bonus = "all", t = 0, tc = 0, l = {}, lb = { c = 0, i = {} } }
 end
 
@@ -100,7 +100,7 @@ end
 local function OtherPart(sum, id)
     local part = sum.parts[id]
     if not part then
-        part = { c = 0, m = 0, x = 0, i = {}, a = {}, t = 0, tc = 0, l = {}, lb = { c = 0, i = {} } }
+        part = { c = 0, m = 0, u = 0, x = 0, i = {}, a = {}, t = 0, tc = 0, l = {}, lb = { c = 0, i = {} } }
         sum.parts[id] = part
     end
     return part
@@ -136,7 +136,7 @@ local function ThroughWater(cell, water)
     local poolCatches = pool and tonumber(pool.c) or 0
     local poolItems = pool and type(pool.i) == "table" and pool.i or {}
     if water == "pool" then
-        return { c = poolCatches, m = 0, i = poolItems, k = cell.k, a = cell.a }
+        return { c = poolCatches, m = 0, u = 0, i = poolItems, k = cell.k, a = cell.a }
     end
     local items = {}
     for itemID, entry in pairs(type(cell.i) == "table" and cell.i or {}) do
@@ -146,7 +146,7 @@ local function ThroughWater(cell, water)
                 (tonumber(entry[2]) or 0) - (inPool and tonumber(inPool[2]) or 0) }
         end
     end
-    return { c = (tonumber(cell.c) or 0) - poolCatches, m = 0, i = items, k = cell.k, a = cell.a }
+    return { c = (tonumber(cell.c) or 0) - poolCatches, m = 0, u = 0, i = items, k = cell.k, a = cell.a }
 end
 
 -- The camp bonuses (specs/020-camp-buffs), in rank order: a later one is the higher bonus. What a bonus is (its bit,
@@ -193,7 +193,7 @@ local function ThroughBonus(cell, bonus)
         if not parts then
             return cell -- read only
         end
-        local out = { c = 0, m = 0, i = {}, k = cell.k, a = cell.a }
+        local out = { c = 0, m = 0, u = 0, i = {}, k = cell.k, a = cell.a }
         AddCounts(out, cell)
         for _, part in pairs(parts) do
             if type(part) == "table" then
@@ -202,7 +202,7 @@ local function ThroughBonus(cell, bonus)
         end
         return out
     end
-    local out = { c = 0, m = 0, i = {}, a = cell.a, r = 0, x = 0 }
+    local out = { c = 0, m = 0, u = 0, i = {}, a = cell.a, r = 0, x = 0 }
     local k
     for key, part in pairs(parts or {}) do
         local mask = PartMask(key)
@@ -479,7 +479,8 @@ local function RawCatches(sum)
 end
 
 -- What a contribution is capped by (research.md R7 of part 3): its catches for the chances and pieces, its casts for
--- the miss rate (so one with few catches and many misses holds no more of the miss rate than of the chances).
+-- the miss rate (so one with few catches and many misses holds no more of the miss rate than of the chances). The
+-- casts include the ones cut short (spec 032): the weights stay those of 1.8.0.
 local function Catches(cell)
     return cell.c
 end
@@ -671,14 +672,17 @@ local function Tag(view, sum, rules, scope)
 end
 
 -- The miss rate's numbers of a sum: its misses and casts weighted by casts (research.md R7 of part 3), and its raw
--- casts (the threshold of spec 021's missLittleData: real catches and misses, every player's part).
+-- casts (the threshold of spec 021's missLittleData: real catches and misses, every player's part). The casts cut
+-- short (u, spec 032) are left out of both: honest misses m - u out of x + m - u; the weights stay on Casts (x + m),
+-- as every client and the harvest computed them before (FR-011).
 local function MissNumbers(sum)
     local castFactors = WeightFactors(sum, Players(sum), Casts)
-    local misses, casts, rawMisses = sum.m, Casts(sum), sum.m
+    local misses, casts = sum.m - sum.u, Casts(sum) - sum.u
+    local rawMisses = sum.m - sum.u
     for id, part in pairs(sum.parts) do
         local factor = castFactors[id] or 1
-        misses, casts = misses + part.m * factor, casts + Casts(part) * factor
-        rawMisses = rawMisses + part.m
+        misses, casts = misses + (part.m - part.u) * factor, casts + (Casts(part) - part.u) * factor
+        rawMisses = rawMisses + part.m - part.u
     end
     return misses, casts, RawCatches(sum) + rawMisses
 end
@@ -688,7 +692,7 @@ end
 function BuildView(scope, sum, rules, missSum)
     local players = Players(sum)
     local factors, castFactors = WeightFactors(sum, players, Catches), WeightFactors(sum, players, Casts)
-    local weighted, raw = { c = 0, m = 0, i = {} }, { c = 0, m = 0, i = {} }
+    local weighted, raw = { c = 0, m = 0, u = 0, i = {} }, { c = 0, m = 0, u = 0, i = {} }
     AddCounts(weighted, sum)
     AddCounts(raw, sum)
     for id, part in pairs(sum.parts) do
@@ -813,7 +817,7 @@ function BuildView(scope, sum, rules, missSum)
         seconds, counted = seconds + part.t * factor, counted + part.tc * factor
     end
     local view = { scope = scope, area = area, littleData = catches < LITTLE_DATA, catches = catches,
-        misses = raw.m, items = items, players = players, others = others,
+        misses = raw.m - raw.u, items = items, players = players, others = others,
         point = sum.n > 0 and { x = sum.px / sum.n / 1000, y = sum.py / sum.n / 1000 } or nil,
         seconds = seconds, catchesPerHour = seconds > 0 and 3600 * counted / seconds or nil }
     -- No miss rate under a water filter: a miss has no loot source (FR-022). A camp bonus part has its misses, so the
@@ -1146,8 +1150,10 @@ function CatchDB.DescribeBonusParts(placeKey)
     local texts = {}
     for _, key in ipairs(keys) do
         local part = parts[key]
-        table.insert(texts, ("%s = %d catches / %d misses"):format(key, math.floor(tonumber(part.c) or 0),
-            math.floor(tonumber(part.m) or 0)))
+        local text = ("%s = %d catches / %d misses"):format(key, math.floor(tonumber(part.c) or 0),
+            math.floor(tonumber(part.m) or 0))
+        local cut = math.floor(tonumber(part.u) or 0) -- the casts cut short among the misses (spec 032)
+        table.insert(texts, cut > 0 and ("%s / %d cut"):format(text, cut) or text)
     end
     return "bonus parts here: " .. (#texts > 0 and table.concat(texts, ", ") or "none")
 end

@@ -108,7 +108,11 @@ ns.On("FISH_CAUGHT", function(items, castID)
     end
 end)
 
-ns.On("FISH_MISSED", function()
+-- A cast the player cut short (spec 032, Catch.IsCut) is no miss: no notice.
+ns.On("FISH_MISSED", function(castID)
+    if ns.Catch.IsCut(castID) then
+        return
+    end
     ns.Toast(L["Nothing caught"], 1, 0.4, 0.4)
 end)
 

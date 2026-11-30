@@ -112,6 +112,7 @@ ns.AddTranslation("ukUA", "Українська", function(L)
     L["Time fishing"] = "Час риболовлі"
     L["Time casting"] = "Час із закинутою вудкою"
     L["Casts"] = "Закидання"
+    L["Cut short"] = "Перервано"
     L["Catches"] = "Улов"
     L["Catches per hour"] = "Улов за годину"
     L["Value"] = "Вартість"
@@ -148,7 +149,11 @@ ns.AddTranslation("ukUA", "Українська", function(L)
     L["Time with the bobber in the water."] = "Час, коли поплавець у воді."
     L["Fishing casts made in fishing mode."] = "Закидання вудки в режимі риболовлі."
     L["Casts that brought loot."] = "Закидання, що принесли здобич."
-    L["Casts that ended without loot."] = "Закидання, що закінчилися без здобичі."
+    L["Casts the game ended without loot: no fish hooked, or the line ran out. Not those you cut short."] =
+        "Закидання, які гра завершила без здобичі: риба не підсічена або волосінь лишалася у воді до кінця. " ..
+        "Ті, що ви завершили самі, рахуються в «Перервано»."
+    L["Casts you ended before the game did: a recast, a step, another spell."] =
+        "Закидання, які ви завершили раніше за гру: нове закидання, крок, інше вміння."
     L["Catches per hour of fishing time. Updated with every cast and with Refresh."] =
         "Улов за годину риболовлі. Оновлюється з кожним закиданням і кнопкою «Оновити»."
     L["Items caught, at the higher of vendor and auction price; with few lots listed, the vendor price."] =

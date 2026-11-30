@@ -19,7 +19,9 @@ local COLUMN_X = { 240, 345, 450 }
 local COLUMN_WIDTH = 110
 local LINE_HEIGHT = 18
 local SECTION_GAP = 6
-local TOP_ITEMS = 6 -- "Top catches" lines with every row shown; each hidden row gives one more (spec 031)
+-- "Top catches" lines with every row shown; each hidden row gives one more (spec 031). 5 since the always-shown "Cut
+-- short" row (spec 032): with every row shown the places stay those of 1.5.0 to 1.8.0.
+local TOP_ITEMS = 5
 local MAX_TOP_ITEMS = 8
 local TOP_ZONES = 5
 local TICK_INTERVAL = 1
@@ -64,8 +66,13 @@ local function BuildRows()
             text = function(c) return tostring(c.bucket.casts) end },
         { key = "catches", label = L["Catches"], tip = L["Casts that brought loot."],
             text = function(c) return tostring(c.bucket.catches) end },
-        { key = "misses", label = L["Nothing caught"], tip = L["Casts that ended without loot."],
+        { key = "misses", label = L["Nothing caught"],
+            tip = L["Casts the game ended without loot: no fish hooked, or the line ran out. Not those you cut short."],
             text = function(c) return tostring(c.bucket.misses) end },
+        -- The casts the player ended before the game did (spec 032); always shown, 0 in a bucket of 1.8.0.
+        { key = "cut", label = L["Cut short"],
+            tip = L["Casts you ended before the game did: a recast, a step, another spell."],
+            text = function(c) return tostring(c.bucket.cut or 0) end },
         { key = "catchesPerHour", label = L["Catches per hour"],
             tip = L["Catches per hour of fishing time. Updated with every cast and with Refresh."],
             text = function(c)
@@ -188,7 +195,8 @@ end
 
 -- Places the table from its shown rows only, then "Top catches" and "Zones" under it (spec 031): a hidden row leaves
 -- no gap, and the room the hidden rows free goes to "Top catches", up to MAX_TOP_ITEMS lines. With every row shown
--- the places are those of 1.5.0 to 1.8.0. f.topCount is the number of "Top catches" lines in use.
+-- the places are those of 1.5.0 to 1.8.0 (spec 032: the always-shown "Cut short" row takes one line of "Top
+-- catches"). f.topCount is the number of "Top catches" lines in use.
 local function Layout(f, bonus, talent)
     local y, hidden = f.tableTop, 0
     for _, entry in ipairs(f.tableEntries) do
