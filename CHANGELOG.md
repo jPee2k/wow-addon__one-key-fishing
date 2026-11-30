@@ -4,7 +4,7 @@ All notable changes to OneKeyFishing are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.8.1] - 2026-11-30
 
 ### Fixed
 
@@ -31,6 +31,9 @@ All notable changes to OneKeyFishing are listed here. The format follows
 
 - The switch **Use scanned auction prices for catch value** is now **Use auction prices for catch value**: it also
   covers Auctionator's prices. Your setting stays as it was.
+- Please update so your casts cut short count apart in the shared data too: older versions share them as misses.
+- The bundled catch database now knows 1402 fishing places (59 new) and 10 more items, from the catches players
+  shared.
 
 ## [1.8.0] - 2026-11-29
 
