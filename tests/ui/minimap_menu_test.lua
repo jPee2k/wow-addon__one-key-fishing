@@ -70,3 +70,16 @@ test("a closed window opens straight on the statistics, the best places never sh
     assert(not shown, "the best places were not shown")
     eq(ns.db.statsTab, "stats", "the statistics tab")
 end)
+
+-- Spec 031 FR-013: the scan entry follows the one rule of the scan buttons (Auction.IsOffered).
+test("with Auctionator's prices the menu has no scan entry; without them it has one", function()
+    OpenMenu()
+    assert(menu_entry(L["Scan auction prices"]), "the scan entry")
+    Auctionator = auctionator_api()
+    OpenMenu()
+    eq(menu_entry(L["Scan auction prices"]), nil, "no scan entry")
+    eq(ns.Auction.IsOffered(), false, "the scan is not offered")
+    Auctionator = nil
+    OpenMenu()
+    assert(menu_entry(L["Scan auction prices"]), "back")
+end)

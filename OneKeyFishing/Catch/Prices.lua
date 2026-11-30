@@ -32,18 +32,26 @@ local function API()
     return addon.API.v1
 end
 
--- Both functions the addon needs are there, and none of its calls failed this session.
-function Prices.HasAuctionator()
-    local api = not failure and API()
-    if not api then
-        return false
+-- Why Auctionator is used or not (spec 031): "failed" (a call failed this session), "missing" (no Auctionator table:
+-- not installed, or disabled for this character), "unsupported" (loaded, but its API.v1 lacks a function the addon
+-- needs, or is not there), "ready".
+function Prices.AuctionatorStatus()
+    if failure then
+        return "failed"
+    elseif type(Auctionator) ~= "table" then
+        return "missing"
     end
-    return type(api.GetAuctionPriceByItemID) == "function" and type(api.RegisterForDBUpdate) == "function"
+    local api = API()
+    if not (api and type(api.GetAuctionPriceByItemID) == "function" and type(api.RegisterForDBUpdate) == "function")
+    then
+        return "unsupported"
+    end
+    return "ready"
 end
 
--- The message of the first failing call this session, or nil.
-function Prices.GetAuctionatorFailure()
-    return failure
+-- Both functions the addon needs are there, and none of its calls failed this session.
+function Prices.HasAuctionator()
+    return Prices.AuctionatorStatus() == "ready"
 end
 
 -- Auction prices come from Auctionator right now.
@@ -245,7 +253,9 @@ function Prices.Describe()
     local lines = {
         ("prices: source %s; auctionPrices %s, auctionatorPrices %s"):format(names[Prices.GetSource()],
             settings.auctionPrices and "on" or "off", settings.auctionatorPrices and "on" or "off"),
-        ("Auctionator: %s, %s"):format(Presence("GetAuctionPriceByItemID"), Presence("RegisterForDBUpdate")),
+        -- The status the settings page names (missing, unsupported, failed, ready), then the two functions.
+        ("Auctionator: %s; %s, %s"):format(Prices.AuctionatorStatus(), Presence("GetAuctionPriceByItemID"),
+            Presence("RegisterForDBUpdate")),
     }
     if failure then
         table.insert(lines, "failed: " .. failure)

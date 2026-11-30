@@ -99,7 +99,7 @@ warning, its `Source/API/v1/README.md` says):
 
 Also there, not used in 1.4.0: `IsAuctionDataExactByItemID` (for an item ID only "a price is there"),
 `GetVendorPriceByItemID` (its cache; the addon has its own vendor price), `GetDisenchantPriceByItemID`, and the
-search calls `MultiSearch`, `MultiSearchExact`, `CreateShoppingList` (the idea in [ROADMAP.md](../ROADMAP.md)).
+search calls `MultiSearch`, `MultiSearchExact`, `CreateShoppingList` (an idea of the roadmap, dropped on 2026-11-29).
 
 The limits:
 

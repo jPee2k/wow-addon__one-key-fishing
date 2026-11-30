@@ -259,10 +259,63 @@ test("a ranking dropped while it builds stops its steps", function()
 end)
 
 -- Spec 026: Safe for me keeps the other faction's zones out (FR-001 to FR-007). 3010 plays an Alliance zone, 3009 a
--- Horde one, 3008 a contested one; none of them has levels, so only the faction rule can hide them.
-ns.GameData.ZoneFactions[3010] = "Alliance"
-ns.GameData.ZoneFactions[3009] = "Horde"
-ns.Fire("PRICES_CHANGED") -- a recount: the rankings built above keep each zone's faction from when it was computed
+-- Horde one, 3008 a contested one; none of them has levels, so only the faction rule can hide them. Each test sets
+-- them through `with` (spec 031) and puts them back after it, also when it fails; the rankings keep each zone's
+-- faction from when it was computed, so each test recounts at its start and after its end.
+local Factions = ns.GameData.ZoneFactions
+
+local function faction_test(name, changes, fn)
+    test(name, function()
+        local all = { { Factions, 3010, "Alliance" }, { Factions, 3009, "Horde" }, { _G, "player_faction", "Horde" },
+            { _G, "player_level", player_level } }
+        for _, change in ipairs(changes) do
+            table.insert(all, change)
+        end
+        local safe = BestPlaces.GetSafe() -- a character setting, switched through its setter
+        local ok, err = pcall(with, all, function()
+            ns.Fire("PRICES_CHANGED")
+            fn()
+        end)
+        BestPlaces.SetSafe(safe)
+        ns.Fire("PRICES_CHANGED")
+        if not ok then
+            error(err, 0)
+        end
+    end)
+end
+
+-- Review of spec 031: a failing faction test also leaves Safe for me as it found it.
+test("a failing faction test leaves the zone factions and Safe for me as it found them", function()
+    local safe = BestPlaces.GetSafe()
+    local failed = 0
+    local realTest = test
+    test = function(_, fn) -- run the body as test would, catch its failure here
+        if not pcall(fn) then
+            failed = failed + 1
+        end
+    end
+    faction_test("fails on purpose", {}, function()
+        BestPlaces.SetSafe(not safe)
+        error("a failing assertion")
+    end)
+    test = realTest
+    eq(failed, 1, "the body failed")
+    eq(BestPlaces.GetSafe(), safe, "Safe for me as before")
+    eq(Factions[3010], nil, "the zone factions as before")
+end)
+
+test("with() puts the values back after a failing body and raises its error (spec 031)", function()
+    local before = player_faction
+    local ok, err = pcall(with, { { _G, "player_faction", "Alliance" }, { Factions, 3010, "Horde" } }, function()
+        eq(player_faction, "Alliance", "set for the body")
+        eq(Factions[3010], "Horde", "the table entry too")
+        error("a failing assertion")
+    end)
+    eq(ok, false, "the error is raised again")
+    assert(tostring(err):find("a failing assertion", 1, true), tostring(err))
+    eq(player_faction, before, "the global is back")
+    eq(Factions[3010], nil, "the table entry is back")
+end)
 
 local function listed(ids, mapID)
     for id in ids:gmatch("%d+") do
@@ -273,7 +326,9 @@ local function listed(ids, mapID)
     return false
 end
 
-test("a zone's faction is its own entry or its zone's, else contested; the character's is Alliance or Horde", function()
+faction_test("a zone's faction is its own entry or its zone's, else contested; the character's is Alliance or Horde",
+    { { map_types, 3991, nil }, { map_parents, 3991, nil }, { map_types, 3992, nil }, { map_parents, 3992, nil },
+        { map_info_missing, 3010, nil } }, function()
     eq(BestPlaces.ZoneFaction(3010), "Alliance", "a listed map")
     map_types[3991], map_parents[3991] = 4, 3010 -- a Micro map inside the Alliance test zone
     eq(BestPlaces.ZoneFaction(3991), "Alliance", "a cave takes its zone's faction")
@@ -293,7 +348,8 @@ test("a zone's faction is its own entry or its zone's, else contested; the chara
     eq(BestPlaces.PlayerFaction(), "Horde", "Horde")
 end)
 
-test("Safe for me hides the other faction's zones and keeps the own and the contested ones (SC-001, SC-002)", function()
+faction_test("Safe for me hides the other faction's zones and keeps the own and the contested ones (SC-001, SC-002)",
+    {}, function()
     BestPlaces.SetSafe(true)
     player_faction = "Horde"
     local _, ids = zones()
@@ -308,7 +364,8 @@ test("Safe for me hides the other faction's zones and keeps the own and the cont
     player_faction = "Horde"
 end)
 
-test("without a faction only the level rule applies; with Safe for me off both sides are ranked", function()
+faction_test("without a faction only the level rule applies; with Safe for me off both sides are ranked", {},
+    function()
     BestPlaces.SetSafe(true)
     for _, faction in ipairs({ "Neutral", false }) do
         player_faction = faction or nil
@@ -321,7 +378,8 @@ test("without a faction only the level rule applies; with Safe for me off both s
     assert(listed(ids, 3010) and listed(ids, 3009), "Safe for me off: both sides " .. ids)
 end)
 
-test("a listed zone's spots are never filtered by faction (FR-007); the report names the faction", function()
+faction_test("a listed zone's spots are never filtered by faction (FR-007); the report names the faction", {},
+    function()
     eq(#BestPlaces.Spots(3009, FILTER), #ns.CatchDB.QueryCells(3009, FILTER), "every spot of the Horde zone")
     local lines = BestPlaces.Describe()
     assert(lines[#lines]:find(", faction Horde$"), lines[#lines])
@@ -331,7 +389,8 @@ test("a listed zone's spots are never filtered by faction (FR-007); the report n
     player_faction = "Horde"
 end)
 
-test("the other faction's zone is unsafe (Level red); a contested or own zone keeps the level rule (FR-006)", function()
+faction_test("the other faction's zone is unsafe (Level red); a contested or own zone keeps the level rule (FR-006)",
+    {}, function()
     player_level = 10
     eq(BestPlaces.Unsafe({ faction = "Alliance", levels = { min = 1 } }), true, "Alliance zone for the Horde")
     eq(BestPlaces.Unsafe({ faction = "Alliance" }), true, "also without levels (a capital reads 1-60 anyway)")
@@ -342,8 +401,4 @@ test("the other faction's zone is unsafe (Level red); a contested or own zone ke
     eq(BestPlaces.Unsafe({ faction = "Alliance", levels = { min = 1 } }), false, "own zone for the Alliance")
     player_faction = nil
     eq(BestPlaces.Unsafe({ faction = "Alliance", levels = { min = 1 } }), false, "no faction: the level decides")
-    player_faction = "Horde"
-    ns.GameData.ZoneFactions[3010], ns.GameData.ZoneFactions[3009] = nil, nil -- leave the table as the game has it
-    map_types[3991], map_parents[3991], map_types[3992], map_parents[3992] = nil, nil, nil, nil
-    ns.Fire("PRICES_CHANGED")
 end)

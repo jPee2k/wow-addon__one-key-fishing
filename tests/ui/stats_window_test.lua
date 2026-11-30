@@ -9,6 +9,7 @@ load_addon()
 -- Row keys of UI/StatsFrame.lua ROWS; columns: 1 session, 2 this zone, 3 all time.
 local TIME_FISHING, CASTS, CATCHES, MISSES = "timeFishing", "casts", "catches", "misses"
 local CATCHES_PER_HOUR, VALUE, GOLD_PER_HOUR = "catchesPerHour", "value", "goldPerHour"
+local CUT = "cut" -- spec 032
 
 -- Fishing mode on, one cast that brings two fish worth 50c each at the auction house.
 ns.Mode.IsActive = function() return true end
@@ -68,6 +69,20 @@ test("a cast without loot counts as a miss a moment after it ends", function()
     advance(2) -- Catch.lua waits for late loot first
     tick(window)
     eq(cell(MISSES), "1", "nothing caught")
+    eq(cell(CUT), "0", "no cast cut short (spec 032)")
+end)
+
+test("a cast cut short shows in its own row, not as Nothing caught (spec 032)", function()
+    cut_cast()
+    tick(window)
+    eq(cell(CUT), "1", "cut short")
+    eq(cell(MISSES), "1", "nothing caught unchanged")
+    local total = ns.Stats.GetTotal()
+    total.cut = nil -- a bucket saved before 032
+    ns.StatsFrame.Refresh()
+    eq(cell(CUT, 3), "0", "an old bucket reads 0")
+    total.cut = 1
+    ns.StatsFrame.Refresh()
 end)
 
 test("Refresh recomputes the rates with the current time", function()
@@ -93,7 +108,7 @@ test("Reset session redraws at once", function()
     click(ns.L["Reset session"], window)
     accept_popup()
     eq(cell(CASTS), "0", "session casts")
-    eq(cell(CASTS, 3), "2", "all-time casts kept")
+    eq(cell(CASTS, 3), "3", "all-time casts kept (a catch, a miss, a cast cut short)")
 end)
 
 test("short time format", function()
@@ -179,7 +194,7 @@ test("with the Auctionator switch off the line is the addon's own again", functi
     ns.Prices.SetAuctionator(false)
     tick(window)
     eq(window.prices.text, (ns.L["Values: higher of vendor and auction price (scanned %s)"]):format(
-        date("%Y-%m-%d %H:%M", ns.Prices.GetLastScanTime())), "the scan's line")
+        ns.FormatDateTime(ns.Prices.GetLastScanTime())), "the scan's line, the date as the settings page writes it")
     ns.Prices.SetAuctionator(true)
 end)
 
@@ -213,19 +228,22 @@ test("the camp bonus rows: hidden without a bonus cast, shown in three columns w
     fire("UNIT_AURA", "player")
 end)
 
-test("the camp bonus rows end the Results block; the window is 736 high, Top catches four lines lower", function()
+local function y(frame)
+    return anchor(frame, "TOPLEFT")[3]
+end
+
+-- Spec 031: the table lays out only the shown rows; "Top catches" takes the room the hidden ones free (5 to 8 lines
+-- since spec 032 added the always-shown "Cut short" row).
+test("the camp bonus rows end the Results block; with only them shown Top catches has 7 lines", function()
     eq(window:GetHeight(), 736, "the height")
-    local function y(frame)
-        return anchor(frame, "TOPLEFT")[3]
-    end
     local parts = window.rowParts
     eq(y(parts.bonusCasts.label), y(parts.catchesPerHour.label) - 18, "after Catches per hour")
     eq(y(parts.bonusCatches.label), y(parts.bonusCasts.label) - 18, "then Bonus catches")
-    -- Spec 028: the Luremaster rows (one in Results, one in Money) push it two lines more; Top catches lists 6.
     eq(parts.talentProcs, nil, "no procs row")
-    eq(y(parts.talentPieces.label), y(parts.bonusCatches.label) - 18, "then the Luremaster extra fish")
-    eq(y(parts.talentValue.label), y(parts.goldPerHour.label) - 18, "the value after Gold per hour")
-    eq(y(window.itemsHeader), -360 - 36 - 36, "Top catches four lines lower than in 1.4.0 (-360)")
+    eq(y(parts.value.label), y(parts.bonusCatches.label) - 24 - 18, "no room kept for the hidden Luremaster row")
+    eq(y(window.itemsHeader), -450 + 36, "two lines higher than with every row shown")
+    eq(window.topCount, 7, "7 lines")
+    eq(y(window.zonesHeader), -570, "Zones where it is with every row shown")
 end)
 
 test("the Luremaster rows show once the total has a proc", function()
@@ -241,4 +259,25 @@ test("the Luremaster rows show once the total has a proc", function()
     assert(parts.talentPieces.label:IsShown(), "shown")
     eq(parts.talentPieces.label.text, ns.L["Luremaster extra fish"], "the label")
     eq(window.cells.talentPieces[3].text, "1", "one extra fish")
+end)
+
+test("with every row shown the places are those of 1.8.0: Top catches lists 5", function()
+    local parts = window.rowParts
+    eq(y(parts.talentPieces.label), y(parts.bonusCatches.label) - 18, "the Luremaster extra fish after Bonus catches")
+    eq(y(parts.talentValue.label), y(parts.goldPerHour.label) - 18, "the value after Gold per hour")
+    eq(y(window.itemsHeader), -378 - 36 - 36, "Top catches four lines lower than with the four rows hidden (-378)")
+    eq(window.topCount, 5, "5 lines")
+    assert(not window.itemLines[6]:IsShown() and not window.itemLines[7]:IsShown()
+        and not window.itemLines[8]:IsShown(), "lines 6 to 8 hidden")
+    eq(y(window.zonesHeader), -570, "Zones in its place")
+end)
+
+test("a reset hides the four rows again and lays the table out without them", function()
+    ns.Stats.ResetAll()
+    ns.StatsFrame.Refresh()
+    local parts = window.rowParts
+    assert(not parts.bonusCasts.label:IsShown() and not parts.talentValue.label:IsShown(), "hidden")
+    eq(y(parts.value.label), y(parts.catchesPerHour.label) - 24 - 18, "no gap")
+    eq(y(window.itemsHeader), -378, "Top catches up again")
+    eq(window.topCount, 8, "8 lines")
 end)

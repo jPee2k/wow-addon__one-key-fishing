@@ -13,11 +13,30 @@ How casts become catch messages, how they are counted, and how items are valued.
   quantity pairs), nil when it gives none: a Luremaster merge shows as a slot quantity above it.
 - Whether the loot came from a fishing pool is not known: in Forever a pool catch has the bobber (35591) as its
   loot source, like open water (V3, spec 011).
-- A cast without loot is settled as a miss 1 s after it ends, also when the next cast already started.
+- A cast without loot is settled 1 s after it ends, also when the next cast already started, by `FISH_MISSED`
+  (castID). Spec 032 ([specs/032-honest-misses](../../specs/032-honest-misses/)) judges it first, by the rule of the
+  spike of 2026-11-30 ([forever-api.md](../forever-api.md), "How a Fishing cast ends"): a fish line named for the
+  cast (below), an unknown channel end, or a stop no earlier than 1 s (`END_MARGIN_MS`) before the channel's end
+  (it ran out) make it a **miss**; any other early stop is **cut short** (a recast, a step, another spell: the player
+  ended it; also a stun or a knockback in a fight, which ends the channel before the game's answer: the place's miss
+  rate counts how the water answers, not the mobs, as the ROADMAP item of spec 032 put a fight among the casts cut
+  short). The end is `UnitChannelInfo("player")`'s 5th value (`endTimeMs`), read at the cast's start (also at a
+  pickup after a `/reload`) and kept per cast, so a recast's new channel, which starts in the same frame, cannot
+  change the old cast's judgment; nil or secret (an instance) means unknown. A `UNIT_SPELLCAST_CHANNEL_UPDATE` of the
+  Fishing channel while the line is out (pushback from a hit) reads the end again, so a channel the game shortened
+  and then ran out is a miss. The stop is `GetTime() * 1000` at
+  `FISHING_CAST_STOP`. `interruptedBy` of `CHANNEL_STOP` is nil in every case and is not read (VERIFY V86: the rule
+  holds in everyday play).
+- `ns.Catch` (spec 032): `Catch.IsCut(castID)` is true when that cast ended without loot and was judged cut short;
+  the judgment is stored before `FISH_MISSED` fires and kept for the last 10 casts. `FISH_MISSED` keeps its
+  arguments and still fires for every cast without loot; its listeners ask (Stats, CatchDB/Events, UI/Toast), as they
+  ask `Camp.CastMask`. `Catch.Describe()` gives the last 5 judged casts for `/okf debug` ("Casts" section):
+  `cast <n>: <catch|miss|cut>, stop <±ms> ms to the end` or `end unknown`, and `, fish line` when one came.
 - The game's lines `ERR_FISH_ESCAPED` / `ERR_FISH_NOT_HOOKED` (`UI_INFO_MESSAGE` or `UI_ERROR_MESSAGE`, compared
   with the client's own strings) while the line is out or within the same 1 s after it fire `FISH_ESCAPED` (castID), once per cast: the
   answer of a hook press without a catch, which the hook sound needs (spec 013). The cast is still settled by
-  `FISH_MISSED`.
+  `FISH_MISSED`, and the line makes it a miss. "Your fish got away!" never came in the spike of 2026-11-30; it is
+  still read (V87, accepted).
 - The messages are consumed by Stats.lua, UI/Toast.lua, CatchDB/Events.lua ([catch-db.md](catch-db.md)) and
   Fishing/Sound.lua ([fishing-mode.md](fishing-mode.md)), which also reads `FISH_ESCAPED`.
 
@@ -29,6 +48,10 @@ How casts become catch messages, how they are counted, and how items are valued.
 - A cast that runs across a `/reload` is recognised by its channel start time (`charDB.countedCast`) and not
   counted twice.
 - The item value is computed at read time through Prices.lua.
+- Spec 032: each bucket also has `cut` (the casts cut short, `Catch.IsCut`), missing in an older bucket and read as
+  0; from then on `misses` counts only the casts the game ended without loot (a bucket of 1.8.0 keeps its old count,
+  cut casts included). `casts` still counts every cast at its start, so Casts = Catches + Nothing caught + Cut short
+  for the finished casts made since; a cut cast with a camp bonus is still a bonus cast.
 - The camp bonus (spec 020): each bucket also has `bonusCasts` (casts with a camp bonus) and `bonusCatches` (those
   of them that brought an extra item: a known bonus item, or a second loot slot that is not a fished quest item,
   decision 33); a bucket saved before them reads them as 0 (`Add` counts a missing field
@@ -52,16 +75,19 @@ is in use, else the addon's own scanned price; an item Auctionator has no price 
   `Prices.FEW_PIECES` (5) and `Prices.FEW_LOTS` (3); the scan's paging rule reads them too.
 - **Auctionator** (optional; `## OptionalDeps: Auctionator` in the TOC loads it first): only its public
   `Auctionator.API.v1`, every call in `pcall` with the caller name `"OneKeyFishing"`, nothing of its data kept (its
-  database object can be replaced in a session). `Prices.HasAuctionator()`: both `GetAuctionPriceByItemID` and
-  `RegisterForDBUpdate` are functions (read at each call, never at load) and no call failed this session.
+  database object can be replaced in a session). `Prices.AuctionatorStatus()` (spec 031): `"failed"` (a call failed
+  this session), `"missing"` (no global table `Auctionator`), `"unsupported"` (the table is there, but `API.v1` is
+  not, or lacks `GetAuctionPriceByItemID` or `RegisterForDBUpdate`), else `"ready"`, read at each call, never at
+  load; the settings page names the reason by it, and `/okf debug` shows it first on its Auctionator line.
+  `Prices.HasAuctionator()`: the status is `"ready"`.
   `Prices.UsesAuctionator()`: that, with `settings.auctionPrices` and `settings.auctionatorPrices` on.
   `Prices.GetSource()`: `"off"`, `"auctionator"` or `"own"`. Its price is the cheapest unit price of its last scan
   or search, used at any age and without the few-lots rule; a result that is not a number above 0 is no price.
 - **The switches** are written only by `Prices.SetAuctionPrices(on)` and `Prices.SetAuctionator(on)`, which fire
   `SETTINGS_CHANGED` with the key when the value changed.
-- **A failing call**: the first one in a session is logged once (`ns.Safe`), its message kept
-  (`Prices.GetAuctionatorFailure()`), and Auctionator counts as not installed until the next login: the own scan
-  and prices are back. One `PRICES_CHANGED` follows on the next frame (a price is often read in the middle of a
+- **A failing call**: the first one in a session is logged once (`ns.Safe`), its message kept (the "failed:" line of
+  `Prices.Describe()`, the status `"failed"`), and Auctionator counts as not installed until the next login: the own
+  scan and prices are back. One `PRICES_CHANGED` follows on the next frame (a price is often read in the middle of a
   redraw); no `SETTINGS_CHANGED`, since no setting changed.
 - **The update notice**: one `RegisterForDBUpdate` at `PLAYER_LOGIN` (it cannot be removed). Its notices come after
   each of Auctionator's searches and at the end of its scan; while Auctionator is in use a burst of them gives one
@@ -125,9 +151,10 @@ Rebuilt in spec 018 ([specs/018-auction-scan](../../specs/018-auction-scan/), th
 - **The guard**: the item of the scan's request that was unanswered when the line stalled is remembered in
   `scanGuard.items[itemID] = group`, also when the window was closed and opened again on a silent line; a late
   response forgets it. `scanGuard.version` is the addon version: another version empties the table.
-- `Auction.GetState()` (`"closed"`, `"ready"`, `"scanning"`, `"stalled"`), `Auction.CanScan()` (the one "can scan
-  now" rule of every entry), `Auction.WhyNot()` (the localized reason), `Auction.GetProgress()` (scanning, done,
-  total), `Auction.Describe()` (the debug report's "Auction scan" lines). `AUCTION_STATE` fires on every change of
-  the state and the progress.
+- `Auction.GetState()` (`"closed"`, `"ready"`, `"scanning"`, `"stalled"`), `Auction.IsOffered()` (spec 031: the
+  one rule whether the addon offers its scan at all, false while `Prices.UsesAuctionator()`; the scan buttons, the
+  minimap menu, `CanScan` and `WhyNot` ask it), `Auction.CanScan()` (the one "can scan now" rule of every entry),
+  `Auction.WhyNot()` (the localized reason), `Auction.GetProgress()` (scanning, done, total), `Auction.Describe()`
+  (the debug report's "Auction scan" lines). `AUCTION_STATE` fires on every change of the state and the progress.
 - Never: `C_AuctionHouse.SearchForItemKeys` (never answered), `SendBrowseQuery`, `ReplicateItems`; no scan starts
   without a press.

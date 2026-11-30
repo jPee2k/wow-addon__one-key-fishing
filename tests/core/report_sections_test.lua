@@ -69,6 +69,7 @@ test("the Auction prices section without Auctionator: the own scan, both functio
     assert(section:find("auctionPrices on, auctionatorPrices on", 1, true), section)
     assert(section:find("GetAuctionPriceByItemID missing", 1, true), section)
     assert(section:find("RegisterForDBUpdate missing", 1, true), section)
+    assert(section:find("Auctionator: missing;", 1, true), "the status, as the settings page names it (spec 031)")
     assert(section:find("oldest Auctionator price: unknown", 1, true), section)
 end)
 
@@ -87,6 +88,7 @@ test("the Auction prices section with Auctionator: the source, the functions, th
     assert(section:find("source auctionator", 1, true), section)
     assert(section:find("GetAuctionPriceByItemID present", 1, true), section)
     assert(section:find("RegisterForDBUpdate present", 1, true), section)
+    assert(section:find("Auctionator: ready;", 1, true), section)
     assert(section:find("own catches: 2 Auctionator, 0 own, 0 vendor, 1 none", 1, true), section)
     assert(section:find("oldest Auctionator price: 12 days", 1, true), section)
     stub.ages = {}
@@ -98,6 +100,7 @@ test("the Auction prices section names a missing function and a failed call", fu
     stub.API.v1.RegisterForDBUpdate = nil
     local section = prices_section()
     assert(section:find("RegisterForDBUpdate missing", 1, true), section)
+    assert(section:find("Auctionator: unsupported;", 1, true), "loaded, of another shape (spec 031)")
     assert(section:find("source own scan", 1, true), section)
     stub.API.v1.RegisterForDBUpdate = register
     stub.API.v1.GetAuctionPriceByItemID = function() error("broken") end
@@ -168,4 +171,12 @@ test("the Luremaster section", function()
     eq(ns.CatchDB.DescribeTalentData(), "talent part (own): rank 1 = 1 cells, 4 catches, 2 extra pieces", "the part")
     ns.db.shared.mine["1415:4:47"] = nil
     temp_enchant, ns.IsFishingPoleEquipped = nil, equipped
+end)
+
+-- The "Casts" section (specs/032-honest-misses FR-016): how Catch judged the last casts. Earlier tests of this file
+-- cast already, so "none" (no judged cast yet) is not seen here.
+test("the Casts section lists the judged casts, newest first", function()
+    cut_cast()
+    local section = assert(made():match("%-%- Casts %-%-\n(.-)\n\n"), "a Casts section")
+    assert(section:find(("cast %d: cut, stop -25000 ms to the end"):format(ns.GetFishingCastID()), 1, true), section)
 end)

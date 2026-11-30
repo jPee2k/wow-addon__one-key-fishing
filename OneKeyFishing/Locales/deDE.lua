@@ -114,6 +114,7 @@ ns.AddTranslation("deDE", "Deutsch", function(L)
     L["Time fishing"] = "Angelzeit"
     L["Time casting"] = "Wurfzeit"
     L["Casts"] = "Würfe"
+    L["Cut short"] = "Abgebrochen"
     L["Catches"] = "Fänge"
     L["Catches per hour"] = "Fänge pro Stunde"
     L["Value"] = "Wert"
@@ -150,7 +151,11 @@ ns.AddTranslation("deDE", "Deutsch", function(L)
     L["Time with the bobber in the water."] = "Zeit mit dem Schwimmer im Wasser."
     L["Fishing casts made in fishing mode."] = "Im Angelmodus ausgeführte Würfe."
     L["Casts that brought loot."] = "Würfe mit Beute."
-    L["Casts that ended without loot."] = "Würfe, die ohne Beute endeten."
+    L["Casts the game ended without loot: no fish hooked, or the line ran out. Not those you cut short."] =
+        "Würfe, die das Spiel ohne Beute beendete: kein Fisch am Haken, oder die Schnur blieb, bis sie ablief. " ..
+        "Selbst beendete Würfe zählen unter Abgebrochen."
+    L["Casts you ended before the game did: a recast, a step, another spell."] =
+        "Würfe, die du vor dem Spiel beendet hast: ein neuer Wurf, ein Schritt, ein anderer Zauber."
     L["Catches per hour of fishing time. Updated with every cast and with Refresh."] =
         "Fänge pro Stunde Angelzeit. Wird bei jedem Wurf und mit Aktualisieren erneuert."
     L["Items caught, at the higher of vendor and auction price; with few lots listed, the vendor price."] =
@@ -214,7 +219,7 @@ ns.AddTranslation("deDE", "Deutsch", function(L)
     L["Show session fishing time under the indicator"] = "Angelzeit der Sitzung unter der Anzeige anzeigen"
     L["Pause the fishing timer while AFK"] = "Angel-Timer pausieren, solange du AFK bist"
     L["Remind me about the next Fishing rank"] = "An den nächsten Angelrang erinnern"
-    L["Use scanned auction prices for catch value"] = "Gescannte Auktionspreise für den Fangwert verwenden"
+    L["Use auction prices for catch value"] = "Auktionspreise für den Fangwert verwenden"
     L["Zoom the camera while fishing"] = "Kamera beim Angeln zoomen"
     L["Show the minimap button"] = "Minikartenknopf anzeigen"
     L["not bound"] = "nicht belegt"
@@ -485,6 +490,7 @@ ns.AddTranslation("deDE", "Deutsch", function(L)
     L["Auction prices"] = "Auktionspreise"
     L["Take prices from Auctionator"] = "Preise von Auctionator übernehmen"
     L["Auctionator is not installed."] = "Auctionator ist nicht installiert."
+    L["This version of Auctionator is not supported."] = "Diese Version von Auctionator wird nicht unterstützt."
     L["Auctionator failed this session: the addon's own scan is in use."] =
         "Auctionator ist in dieser Sitzung ausgefallen: Der eigene Scan des Addons wird verwendet."
     L["Prices come from the addon's own scan (last scan %s)."] =

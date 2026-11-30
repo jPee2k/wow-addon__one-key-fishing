@@ -198,3 +198,16 @@ test("later pages arrive as COMMODITY_SEARCH_RESULTS_ADDED", function()
     eq(ns.db.prices[FISH].price, 30000, "the price from all three pages")
     eq(ns.db.prices[FISH].lots, 3, "three price points")
 end)
+
+-- Spec 031 FR-013: one rule offers the scan, asked by CanScan, WhyNot, the scan buttons and the minimap menu.
+test("the scan is offered only while the prices are not Auctionator's", function()
+    fire("AUCTION_HOUSE_SHOW")
+    advance(1)
+    eq(ns.Auction.IsOffered(), true, "offered")
+    Auctionator = auctionator_api()
+    eq(ns.Auction.IsOffered(), false, "not offered with Auctionator's prices")
+    eq(ns.Auction.CanScan(), false, "no scan")
+    eq(ns.Auction.WhyNot(), ns.L["Prices come from Auctionator."], "the reason")
+    Auctionator = nil
+    eq(ns.Auction.IsOffered(), true, "offered again")
+end)

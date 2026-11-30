@@ -104,6 +104,7 @@ ns.AddTranslation("zhCN", "简体中文", function(L)
     L["Time fishing"] = "钓鱼时间"
     L["Time casting"] = "抛竿时间"
     L["Casts"] = "抛竿次数"
+    L["Cut short"] = "中途中断"
     L["Catches"] = "渔获"
     L["Catches per hour"] = "每小时渔获"
     L["Value"] = "价值"
@@ -137,7 +138,9 @@ ns.AddTranslation("zhCN", "简体中文", function(L)
     L["Time with the bobber in the water."] = "鱼漂在水中的时间。"
     L["Fishing casts made in fishing mode."] = "在钓鱼模式中的抛竿次数。"
     L["Casts that brought loot."] = "有收获的抛竿。"
-    L["Casts that ended without loot."] = "没有收获的抛竿。"
+    L["Casts the game ended without loot: no fish hooked, or the line ran out. Not those you cut short."] =
+        "游戏结束且没有收获的抛竿：没有鱼上钩，或鱼线一直放到时间结束。你自行中断的抛竿计入“中途中断”。"
+    L["Casts you ended before the game did: a recast, a step, another spell."] = "你在游戏结束前自行中断的抛竿：重新抛竿、移动或施放其他法术。"
     L["Catches per hour of fishing time. Updated with every cast and with Refresh."] =
         "按钓鱼时间计算的每小时渔获。每次抛竿和点击刷新时更新。"
     L["Items caught, at the higher of vendor and auction price; with few lots listed, the vendor price."] =
@@ -198,7 +201,7 @@ ns.AddTranslation("zhCN", "简体中文", function(L)
     L["Show session fishing time under the indicator"] = "在指示器下方显示本次钓鱼时间"
     L["Pause the fishing timer while AFK"] = "暂离时暂停钓鱼计时"
     L["Remind me about the next Fishing rank"] = "提醒下一级钓鱼"
-    L["Use scanned auction prices for catch value"] = "用扫描到的拍卖价格计算渔获价值"
+    L["Use auction prices for catch value"] = "用拍卖价格计算渔获价值"
     L["Zoom the camera while fishing"] = "钓鱼时调整镜头距离"
     L["Show the minimap button"] = "显示小地图按钮"
     L["not bound"] = "未绑定"
@@ -444,6 +447,7 @@ ns.AddTranslation("zhCN", "简体中文", function(L)
     L["Auction prices"] = "拍卖价格"
     L["Take prices from Auctionator"] = "使用 Auctionator 的价格"
     L["Auctionator is not installed."] = "未安装 Auctionator。"
+    L["This version of Auctionator is not supported."] = "不支持此版本的 Auctionator。"
     L["Auctionator failed this session: the addon's own scan is in use."] = "Auctionator 在本次会话中出错：改用插件自己的扫描。"
     L["Prices come from the addon's own scan (last scan %s)."] = "价格来自插件自己的扫描（上次扫描：%s）。"
     L["Prices come from the addon's own scan (no scan yet)."] = "价格来自插件自己的扫描（尚未扫描）。"

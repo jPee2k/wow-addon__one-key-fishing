@@ -16,8 +16,10 @@ local castChannelStart -- channel start time (ms) of the current cast, which ide
 -- bonusCasts, bonusCatches (spec 020): casts with a camp bonus, and those of them that caught a known bonus item
 -- (Fishing/Camp.lua); a bucket saved before them reads them as 0 (Add). talentProcs, talentItems (spec 028): catches
 -- with a Luremaster extra and the extra pieces per item (items keeps every piece); missing in an older bucket.
+-- cut (spec 032): the casts the player cut short (Catch.IsCut); misses holds only the game's misses since then (a
+-- bucket of 1.8.0 keeps its old count); missing in an older bucket, read as 0.
 local function NewBucket()
-    return { casts = 0, catches = 0, misses = 0, modeTime = 0, castTime = 0, items = {}, bonusCasts = 0,
+    return { casts = 0, catches = 0, misses = 0, cut = 0, modeTime = 0, castTime = 0, items = {}, bonusCasts = 0,
         bonusCatches = 0, talentProcs = 0, talentItems = {} }
 end
 
@@ -264,8 +266,9 @@ ns.On("FISH_CAUGHT", function(items, castID)
     Changed()
 end)
 
+-- A cast cut short (spec 032) is no miss: it counts in cut. Both are casts with a camp bonus when they had one.
 ns.On("FISH_MISSED", function(castID)
-    Add("misses", 1)
+    Add(ns.Catch.IsCut(castID) and "cut" or "misses", 1)
     AddBonus(castID, nil)
 end)
 

@@ -44,8 +44,9 @@ house while the scan runs.
    is no "Auction price (OneKeyFishing)" line. Hover a catch Auctionator never saw that the addon scanned before
    (if there is one): the "Auction price (OneKeyFishing)" line is there. Passed 2026-11-18: Oil Covered Fish showed Auctionator's "Vendor 1c" and "Auction 86c" lines and no addon price line (V59).
 7. [x] **The settings page** (FR-015 to FR-018): Options, AddOns, OneKeyFishing, "Auction prices". Expected: "Use
-   scanned auction prices for catch value" is here and no longer on the main page; under it, indented, "Take prices
-   from Auctionator", ticked and usable; the line "Prices come from Auctionator."; the counts line "Your catches:
+   auction prices for catch value" ("Use scanned ..." until 1.8.0) is here and no longer on the main page; under
+   it, indented, "Take prices from Auctionator", ticked and usable; the line "Prices come from Auctionator."; the
+   counts line "Your catches:
    ..." with the numbers of step 1; no scan button. Untick the first checkbox: the second turns grey and the line
    says auction prices are off; tick it again. Passed 2026-11-18: 36 / 0 / 7 / 0; unticked: the second box grey, "auction prices are off", 0 / 0 / 43 / 0.
 8. [x] **Back to the addon's own scan** (SC-003): untick "Take prices from Auctionator", close the settings.

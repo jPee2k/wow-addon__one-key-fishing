@@ -833,6 +833,76 @@ export const tests = [
       assert.match(report, /block one with: npm run harvest -- --block <id> "why"/);
     },
   },
+  {
+    name: "the outlier report reads the Luremaster part: lone items, pieces per extra fish, extras per catch",
+    fn() {
+      const root = fs.mkdtempSync(path.join(os.tmpdir(), "okf-harvest-outliers-talent-"));
+      const file = path.join(root, "author.lua");
+      const records = {};
+      const keys = ["1415:3:51", "1415:3:52", "1415:3:53"];
+      // Four honest players: 40 catches of FISH at each cell, 20 extra fish of one piece each at rank 2.
+      for (const id of ["caaaaaa4", "daaaaaa4", "eaaaaaa4", "faaaaaa4"]) {
+        records[id] = record(id, 0, 30, { "1.60.1": { ...Object.fromEntries(keys.map((key) =>
+          [key, cell(40, 0, { 6291: [40, 40] }, { l: { 2: { c: 40, i: { 6291: [20, 20] } } } })])),
+        // and at rank 1 of another cell 75 catches that could have had an extra, none came (review of spec 031)
+        "1415:3:54": cell(75, 0, { 6291: [75, 75] }, { l: { 1: { c: 75, i: {} } } }),
+        // and at a third cell without the talent: none of these catches could bring an extra
+        "1415:3:56": cell(40, 0, { 6291: [40, 40] }) } });
+      }
+      // One cell each, so the odd players are compared with the honest ones only.
+      records.gaaaaaa4 = record("gaaaaaa4", 0, 10, { "1.60.1": { "1415:3:51": cell(40, 0, { 6291: [40, 40] },
+        { l: { 2: { c: 40, i: { 6291: [20, 20], 99998: [1, 1] } } } }) } }); // an extra nobody else reports
+      records.haaaaaa4 = record("haaaaaa4", 0, 10, { "1.60.1": { "1415:3:52": cell(40, 0, { 6291: [40, 40] },
+        { l: { 2: { c: 40, i: { 6291: [20, 100] } } } }) } }); // 5 pieces per extra fish, the others 1
+      records.iaaaaaa4 = record("iaaaaaa4", 0, 10, { "1.60.1": { "1415:3:53": cell(40, 0, { 6291: [40, 40] },
+        { l: { 2: { c: 40, i: { 6291: [40, 60] } } } }) } }); // 1.5 extra pieces per catch, the others 0.5
+      // Few could-proc catches of the others and, by chance, no extra: not enough to call a record odd.
+      for (const id of ["kaaaaaa4", "laaaaaa4"]) {
+        records[id] = record(id, 0, 10, { "1.60.1": { "1415:3:55": cell(20, 0, { 6291: [20, 20] },
+          { l: { 1: { c: 10, i: {} } } }) } });
+      }
+      records.maaaaaa4 = record("maaaaaa4", 0, 10, { "1.60.1": { "1415:3:55": cell(20, 0, { 6291: [20, 20] },
+        { l: { 1: { c: 20, i: { 6291: [4, 4] } } } }) } });
+      records.naaaaaa4 = record("naaaaaa4", 0, 10, { "1.60.1": { "1415:3:56": cell(40, 0, { 6291: [40, 40] },
+        { l: { 2: { c: 40, i: { 99996: [1, 1] } } } }) } }); // an extra where nobody else could get one
+      records.jaaaaaa4 = record("jaaaaaa4", 0, 10, { "1.60.1": { "1415:3:54": cell(40, 0, { 6291: [40, 40] },
+        { l: { 1: { c: 40, i: { 6291: [40, 60] } } } }) } }); // extras where 300 catches of the others had none
+      fs.writeFileSync(file, savedFile(records));
+      const report = harvest({ files: [file], outDir: path.join(root, "out"), now: NOW }).report.join("\n");
+      const line = (id) => report.split("\n").find((text) => text.startsWith(`  outlier   ${id}@0: `)) || "";
+      assert.match(line("gaaaaaa4"), /items nobody else reports: 99998/, "an item only in the Luremaster part");
+      assert.match(line("haaaaaa4"), /pieces per Luremaster extra fish 3 times the others'/, "pieces per extra fish");
+      assert.doesNotMatch(line("haaaaaa4"), /(: |; )pieces per catch/, "its catches are honest: a reason of its own");
+      assert.match(line("iaaaaaa4"), /extra pieces per catch 3 times the others'/, "extras per catch of the rank");
+      assert.doesNotMatch(line("iaaaaaa4"), /Luremaster extra fish/, "its pieces per extra fish are honest");
+      assert.match(line("jaaaaaa4"), /extra pieces per catch 3 times the others'/, "extras where the others have none");
+      assert.equal(line("maaaaaa4"), "", "a few extras where the others have too few catches to tell");
+      assert.equal(line("naaaaaa4"), "", "an extra beside players without the talent is not lone");
+      for (const id of ["caaaaaa4", "daaaaaa4", "eaaaaaa4", "faaaaaa4"]) {
+        assert.equal(line(id), "", `an honest player: ${id}`);
+      }
+    },
+  },
+  {
+    name: "an item the seed holds only as a Luremaster extra is new once and never lone again (spec 031 review)",
+    fn() {
+      const root = fs.mkdtempSync(path.join(os.tmpdir(), "okf-harvest-talent-old-"));
+      const file = path.join(root, "author.lua");
+      const outDir = path.join(root, "out");
+      const records = {};
+      for (const id of ["caaaaaa5", "daaaaaa5", "eaaaaaa5"]) {
+        records[id] = oneCell(id, 0, 10, "1415:3:61", cell(40, 0, { 6291: [40, 40] }));
+      }
+      records.gaaaaaa5 = oneCell("gaaaaaa5", 0, 10, "1415:3:61", cell(40, 0, { 6291: [40, 40] },
+        { l: { 2: { c: 40, i: { 99997: [1, 1] } } } })); // an item only as an extra
+      fs.writeFileSync(file, savedFile(records));
+      const first = harvest({ files: [file], outDir, now: NOW }).report.join("\n");
+      assert.match(first, /New items: 2 /, "the extra-only item is new in the first seed");
+      const second = harvest({ files: [file], outDir, now: NOW }).report.join("\n");
+      assert.match(second, /New items: 0 /, "and known after it");
+      assert.doesNotMatch(second, /items nobody else reports: 99997/, "an item of the seed is not lone");
+    },
+  },
 
   {
     name: "subzone counts are checked, summed per area, kept to the 8 largest, written sorted and checked (part 4)",
@@ -1100,6 +1170,62 @@ export const tests = [
       }
       const size = encodedSize({ id: A, epoch: 3, seq: 4000, proof: "abcdefghijklmnop", builds: { "1.60.1": cells } });
       assert.ok(size < 28 * 1024, `${size} bytes`);
+    },
+  },
+  // The casts cut short (specs/032-honest-misses FR-012, FR-013, research R5, R7).
+  {
+    name: "checkCell refuses a cut count that does not fit, as the client does",
+    fn() {
+      // Items as the harvest reads them from Lua: { 1: catches, 2: pieces }.
+      const part = (c, m, u) => ({ c, m, ...(u === undefined ? {} : { u }), i: c > 0 ? { 6291: { 1: c, 2: c } } : {} });
+      const base = (u, q) => cell(10, 6, { 6291: { 1: 10, 2: 10 } },
+        { ...(u === undefined ? {} : { u }), ...(q ? { q } : {}) });
+      checkCell(base(), "1415:3:47");
+      checkCell(base(6), "1415:3:47");
+      checkCell(base(3, { 1: part(2, 4, 2) }), "1415:3:47");
+      const cases = [
+        [base(-1), "the cut casts do not fit the misses"],
+        [base(1.5), "the cut casts do not fit the misses"],
+        [base(7), "the cut casts do not fit the misses"],
+        [base(3, { 1: part(2, 4, 5) }), "bonus part 1: the cut casts do not fit"],
+        [base(1, { 1: part(2, 4, 2) }), "the bonus parts' cut casts do not fit the totals"],
+        [base(5, { 1: part(2, 4, 1) }), "no bonus: the cut casts do not fit"],
+      ];
+      for (const [value, reason] of cases) {
+        assert.throws(() => checkCell(value, "1415:3:47"), new RegExp(`cell 1415:3:47: ${reason}$`), reason);
+      }
+    },
+  },
+  {
+    name: "the cut counts are summed into the seed, scaled with the misses and never above them",
+    fn() {
+      const root = fs.mkdtempSync(path.join(os.tmpdir(), "okf-harvest-cut-"));
+      const file = path.join(root, "author.lua");
+      const records = {};
+      for (const id of ["caaaaaa2", "daaaaaa2", "eaaaaaa2", "faaaaaa2", "gaaaaaa2"]) {
+        records[id] = oneCell(id, 0, 10, "1415:3:47", cell(100, 20, { 6291: [100, 100] }, { u: 5 }));
+      }
+      // Many misses, nearly all cut, with a camp part: its casts are capped, so its m and u are scaled down.
+      records.haaaaaa2 = oneCell("haaaaaa2", 0, 200, "1415:3:47", cell(1, 3000, { 6291: [1, 1] }, {
+        u: 2999, q: { 1: { c: 1, m: 1000, u: 999, i: { 6291: [1, 1] } } } }));
+      // A cell without cut casts elsewhere keeps the keys of 1.8.0.
+      records.iaaaaaa2 = oneCell("iaaaaaa2", 0, 1, "1416:2:x", cell(3, 1, { 6358: [3, 3] }));
+      const outDir = path.join(root, "out");
+      fs.writeFileSync(file, savedFile(records));
+      harvest({ files: [file], outDir, now: NOW });
+      const seed = readSeed(outDir);
+      const c = seedCells(seed.text)["1415:3:47"];
+      assert.ok(c.u > 25 && c.u <= c.m, `u summed and scaled within m: ${c.u} of ${c.m}`);
+      assert.ok(c.q["1"].u > 0 && c.q["1"].u <= c.q["1"].m, `the part's u within its m: ${c.q["1"].u}`);
+      assert.ok(c.u - c.q["1"].u <= c.m - c.q["1"].m, "the rest's u within the rest's misses");
+      checkCell(parseSeed(seed.text).cells["1415:3:47"], "1415:3:47");
+      assert.equal(parseSeed(seed.text).cells["1416:2:x"].u, undefined, "no u where none was cut");
+      assert.match(seed.text, /\["1415:3:47"\] = \{ c = \d+, m = \d+, u = \d+, t = /, "u written after m");
+      assert.match(seed.text, /\["1"\] = \{ c = \d+, m = \d+, u = \d+, /, "and in the part's head");
+      assert.doesNotMatch(seed.text, /\["1416:2:x"\] = \{[^\n]*u = /, "not in a cell without cut casts");
+      const stored = seed.store.contributions["iaaaaaa2@0"].builds["1.60.1"]["1416:2:x"];
+      assert.deepEqual(Object.keys(stored).sort(), ["c", "i", "m", "t"], "the 1.8.0 keys only");
+      assert.equal(seed.store.contributions["caaaaaa2@0"].builds["1.60.1"]["1415:3:47"].u, 5, "u kept when stored");
     },
   },
 ];

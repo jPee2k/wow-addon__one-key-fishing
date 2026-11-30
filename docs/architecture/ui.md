@@ -31,15 +31,18 @@ it shows "Paused in combat" instead of the next action, with no pulse, bar or ke
   background" and "Splash focus while fishing" (they write `settings.backgroundSound` / `splashFocus` and fire
   `SETTINGS_CHANGED`, which Mode.lua applies at once while fishing; never greyed). Each has its explanation under
   it; `SETTINGS_CHANGED("fishingSounds")` from the minimap menu updates the shown page.
-- The "Auction prices" subcategory (spec 019), top to bottom: "Use scanned auction prices for catch value" (moved
+- The "Auction prices" subcategory (spec 019), top to bottom: "Use auction prices for catch value" (spec 031; moved
   here from the main page's features), nested under it "Take prices from Auctionator" (inactive and grey while the
-  first is off or `Prices.HasAuctionator()` is false; a grey note then says "Auctionator is not installed.", or
-  after a failing call "Auctionator failed this session: the addon's own scan is in use."), a line with the source
+  first is off or `Prices.AuctionatorStatus()` is not `"ready"`; a grey note then says by that status "Auctionator
+  is not installed.", "This version of Auctionator is not supported." (spec 031) or, after a failing call,
+  "Auctionator failed this session: the addon's own scan is in use."), a line with the source
   in use (`Prices.GetSource()`: Auctionator; the own scan with the time of its last scan or "no scan yet"; auction
   prices off) and a line with the counts of `Prices.CountSources()`. The two checkboxes write through
   `Prices.SetAuctionPrices` / `Prices.SetAuctionator`. The page redraws on `OnShow`, on `SETTINGS_CHANGED` of the
-  two keys and on `PRICES_CHANGED`, while shown. No scan button (opening the settings closes the auction house)
-  and no reset button.
+  two keys and on `PRICES_CHANGED`, while shown; also (spec 031) once a second when `Stats.GetVersion()` changed
+  since it drew (its `OnUpdate`, which runs only while shown) and on `GET_ITEM_INFO_RECEIVED` of a caught item. The
+  scan time uses `ns.FormatDateTime`, as the statistics window does. No scan button (opening the settings closes
+  the auction house) and no reset button.
 
 ## StatsFrame
 
@@ -48,14 +51,25 @@ it shows "Paused in combat" instead of the next action, with no pulse, bar or ke
   `StatsFrame.OpenCatalog(arg)` shows the window on the catalog, `OpenStats` on the statistics (the minimap
   menu, the settings' "Open statistics"; `Toggle` keeps the last tab), `OpenBest` on the best places; a closed
   window opens straight on that tab.
-- The window is set up by `ns.SetupWindow` (Widgets, below) and raised whenever it is shown or opened on the
-  catalog.
-- The statistics page has rows in `ROWS`, cells keyed by row key. The last two rows of the "Results" block (spec
+- The window is made by `ns.CreateWindow` and set up by `ns.SetupWindow` (Widgets, below) and raised whenever it is
+  shown or opened on the catalog. It hangs by its top edge (centered for 736 px), and after a drag by its top-left
+  corner where it was dropped (`StopMoving`), so a change of its height moves only its bottom edge.
+- The statistics page has rows in `ROWS`, cells keyed by row key. "Nothing caught" shows the buckets' `misses` (since
+  spec 032 the casts the game ended without loot) and the always-shown "Cut short" row after it their `cut` (0 in a
+  bucket of 1.8.0), each with its tooltip. The last two rows of the "Results" block (spec
   020) are "Casts with a camp bonus" and "Bonus catches" (`bonusCasts`, `bonusCatches` of the buckets, 0 when
   missing; [catch-and-stats.md](catch-and-stats.md)); they are marked `bonusOnly` and, through `f.rowParts` (each
-  row's label, hover frame and cells), hidden as a whole while the total has no bonus cast, their place kept, so
-  nothing below moves. `HEIGHT` is 736 for them, so the zone lines keep their room above the buttons. A row without
-  a `tip` shows only its label on hover.
+  row's label, hover frame and cells), hidden as a whole while the total has no bonus cast. Since spec 031 a hidden
+  row keeps no place: `Layout` places the table from the shown rows only (`f.tableEntries`, made once by
+  `CreateTable`), then "Top catches" with `f.topCount = min(8, 5 + hidden rows)` lines (8 line frames; 6 before the
+  "Cut short" row of spec 032) and "Zones"
+  after them; it runs at creation and when the set of shown rows changes (`f.layoutKey`, in `ShowBonusRows`). With
+  every row shown the places are those of 1.8.0. `HEIGHT` is 736, the room of every row with 5 "Top catches" lines.
+  A row without a `tip` shows only its label on hover.
+- The bottom row (spec 031): `LayoutButtons` gives a wrapping scan button (`StatsFrame.ButtonRows`, decided once at
+  creation) a row of its own, and the window 28 px more, only while the button is shown; the local
+  `UpdateScanButton` calls it after `ns.UpdateScanButton`, so hiding the button for Auctionator's prices leaves no
+  empty strip.
 - A 1 s tick does a full refresh when `Stats.GetVersion()` changed or the window is marked dirty by
   `PRICES_CHANGED`, `SETTINGS_CHANGED`, a skill change, a level-up, item info of a caught item or game names
   arriving for the "Next rank" line, and otherwise only redraws the time rows, so nothing moves outside fishing
@@ -140,10 +154,11 @@ and the row's tooltip the line of `Catalog.TalentLine` (from the chance the row 
 has one; `ns.ShowItemTooltip`'s fifth argument; the game's item hook
 then adds none of its own, `ns.TooltipHasTalent`; with the switch on, a row without a line passes false, so the hook
 adds none either). The statistics window has two rows, "Luremaster extra fish"
-after the camp rows and "Luremaster value" after "Gold per hour", shown once the total has a proc (`talentOnly`,
-their place kept; a third row with the procs was dropped after the in-game check: it read the same as the extra
-fish); Top catches lists 6 items since then (8 before). The toast shows
-`LURE_WARNING` like `CAMP_BONUS_WARNING`; the Features page has the `luremasterWarning` checkbox after the camp one.
+after the camp rows and "Luremaster value" after "Gold per hour", shown once the total has a proc (`talentOnly`;
+a third row with the procs was dropped after the in-game check: it read the same as the extra fish); hidden, they
+leave no gap since spec 031, and Top catches lists 8 items, 6 with the camp and the Luremaster rows shown. The
+toast shows `LURE_WARNING` like `CAMP_BONUS_WARNING`; the Features page has the `luremasterWarning` checkbox after
+the camp one.
 
 ## CatalogTab
 
@@ -207,7 +222,10 @@ The "Catch catalog" page (`specs/005-catch-catalog`, contracts/ui.md), drawn fro
 - The minimap button's menu has a button "Turn fishing sounds on" / "Turn fishing sounds off" (its text follows
   `Sound.IsEnabled()`, a click calls `Sound.SetEnabled`), like the fishing mode entry; spec 013.
 
-- Widgets: the frame helpers of every window and page: `ns.SetupWindow(frame, globalName)` (what the statistics
+- Widgets: the frame helpers of every window and page: `ns.CreateWindow(width, height)` (spec 031: a frame of
+  `BasicFrameTemplateWithInset`, or on a client without it a `BackdropTemplate` frame with the dialog background and
+  border; no point, no behaviour), `ns.FormatDateTime(seconds)` (an auction scan's time, `%Y-%m-%d %H:%M`),
+  `ns.SetupWindow(frame, globalName)` (what the statistics
   window and the copy window share: the global name, Escape through `UISpecialFrames`, the `HIGH` strata (below the game's popups, which are `DIALOG` and top-level: a click on a window would otherwise cover the question it opened),
   dragging, top-level so that a click raises the window with its children, and the close button, the template's
   or a new one, whose click hides the frame directly: the game's own script goes through `HideUIPanel`, which
@@ -238,7 +256,8 @@ The "Catch catalog" page (`specs/005-catch-catalog`, contracts/ui.md), drawn fro
   `ns.SkillFilterLabel`, `ns.SkillMenuText`, `ns.ShowSkillTooltip` (the Skill button of both catch pages, spec 021),
   `ns.UpdateScanButton(button)`
   (the auction scan button of the statistics window and above the auction window; the settings page has none,
-  since opening the settings closes the auction house window: enabled by `Auction.CanScan()`, the reason
+  since opening the settings closes the auction house window: shown by `Auction.IsOffered()`, enabled by
+  `Auction.CanScan()`, the reason
   `Auction.WhyNot()` on hover, also while disabled) and
   `ns.ShowReasonOnHover(button)` (a button's `reason` in the tooltip, also while disabled; `ns.SetReason(button,
   reason)` sets it and updates a tooltip the button shows). The skill, source and water menus of the two
@@ -256,7 +275,7 @@ The "Catch catalog" page (`specs/005-catch-catalog`, contracts/ui.md), drawn fro
   menu opens it ("Best places") and the catalog ("Catalog") next to "Statistics" (`StatsFrame.OpenBest`,
   `OpenCatalog`); its "Statistics" opens the statistics tab (`OpenStats`).
 - Toast: short messages that rise and fade above the indicator (`ns.Toast`): catches and misses (`FISH_CAUGHT` /
-  `FISH_MISSED`), the next-rank notices (`SKILL_WARNING`), the map pin answers (`MAP_PIN_SET`) and the camp bonus notices
+  `FISH_MISSED`; no "Nothing caught" for a cast cut short, `ns.Catch.IsCut`, spec 032), the next-rank notices (`SKILL_WARNING`), the map pin answers (`MAP_PIN_SET`) and the camp bonus notices
   (`CAMP_BONUS_WARNING`, spec 020: always, in gold `1, 0.82, 0`), and a trophy new to the account (spec 023):
   `ITEM_FIRST_CAUGHT` of a trophy (`Catalog.ItemKind`) is remembered for its cast, and the cast's `FISH_CAUGHT`
   then leaves it out of the catch line and shows "New trophy: <link> (n/36)" always, in gold, n being the count after

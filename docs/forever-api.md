@@ -567,6 +567,46 @@ Facts read from the same export for the catch catalog (`specs/005-catch-catalog`
     a merged Raw Redgill reads 2 in the slot and 1 from the bobber); a stack by nature reads the same in both
     (Stonescale Eel 2 or 3, the Hut's Mageweave Cloth 2). Every slot's source is the bobber.
   - Neither the talent nor a camp bonus gave anything in Riverglades (map 2548) during the spike.
+- **Windows and settings pages** (2026-11-29, build 71139; spec 031, V84 and V85):
+  - After `StopMovingOrSizing`, a dragged window's `GetLeft()` and `GetTop()` give the place it was dropped at in the
+    coordinates `SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)` takes: the statistics window, anchored that
+    way on `OnDragStop`, stays where it was dropped, also after it is closed and opened again.
+  - A canvas page of the Settings panel left selected when the panel closes gets `OnShow` again when the panel
+    reopens on it. Opening the Settings panel closes the addon's statistics window.
+- **How a Fishing cast ends** (2026-11-30, `/run` event logger, Artisan Fishing 18248, fishing mode on; the spike of
+  spec 032, honest misses): every case below logged the player's `UNIT_SPELLCAST_*`, `UI_INFO_MESSAGE`,
+  `UI_ERROR_MESSAGE` and `LOOT_READY`, with the time against the channel's `endTimeMs` from `UnitChannelInfo`.
+  - `UNIT_SPELLCAST_CHANNEL_STOP` carries `interruptedBy` (the export's 4th argument; Blizzard's cast bar reads `nil`
+    as a finished channel), but it is **nil in every case**: a catch, a press without a catch, a channel that ran
+    out, a step, a recast, a shapeshift in a fight. It cannot tell a cast cut short from the others.
+    `UNIT_SPELLCAST_INTERRUPTED` and `UNIT_SPELLCAST_STOP` never came for a Fishing channel.
+  - `castGUID` is nil in `CHANNEL_START` and `CHANNEL_STOP`; only `UNIT_SPELLCAST_SUCCEEDED` at the cast's start has
+    one. A channel is matched to its cast by the order of the events, not by a GUID.
+  - A catch: `CHANNEL_STOP` (here 11.5 s before the end), then `LOOT_READY` **twice** (`autoLoot` true, 250 ms apart).
+  - A press too early, and a press about 5 s after the splash: both answer "No fish are hooked."
+    (`ERR_FISH_NOT_HOOKED`, `UI_INFO_MESSAGE` 417) 135 to 350 ms **before** `CHANNEL_STOP`. "Your fish got away!"
+    (`ERR_FISH_ESCAPED`) never came, neither for a late press nor by itself when a bite passed unanswered.
+  - No press at all: the channel runs out with no line of the game; `CHANNEL_STOP` comes about 1.7 s **after**
+    `endTimeMs` (+1712 and +1718 ms, two casts).
+  - A step, a recast by `/cast` and a shapeshift (Cat Form, in a fight) end the channel early (11.5 to 25.7 s before
+    its end) with no line and no loot. A recast stops the old channel before the new one starts, in the same frame.
+    A recast that misses the water ("Your cast didn't land in fishable water", `UI_ERROR_MESSAGE` 57, with
+    `UNIT_SPELLCAST_FAILED`) leaves the running channel alone and opens no channel of its own.
+  - A mob's hit does not end the channel: it ran on 5 s after `PLAYER_REGEN_DISABLED` until the player shapeshifted.
+    Hits do not shorten it either (no pushback): with a mob hitting the player for a whole cast no
+    `UNIT_SPELLCAST_CHANNEL_UPDATE` came, and the channel ran out at its first end (+1886 ms; spec 032, V88).
+  - No event tells the bite (the bobber's splash), checked on 2026-11-30 with every event registered
+    (`RegisterAllEvents`, also the combat log's subevents): around the splash only the player's own mouse events
+    came; `SPELL_ACTIVATION_OVERLAY_HIDE` once came 1 s before a splash mark but 4.7 s after the splash in another
+    cast, so it belongs to an action bar glow; control marks without a bite showed nothing. `PLAYER_SOFT_INTERACT_CHANGED`
+    comes only when the bobber lands (0.14 s after the start). So a press before the bite and a press after a missed
+    bite cannot be told apart: both answer "No fish are hooked." and both are misses (spec 032, decision A).
+  - So the game ends a cast in three ways, each with its own sign: loot (`LOOT_READY`), a fish line before the stop,
+    or a stop at `endTimeMs` or later. An early stop with neither loot nor a line is the player's.
+  - Gear: a fight that starts while Fishing is channeled leaves the pole in the hands until the fight ends. Fishing
+    mode's `Gear.RestoreWeapons()` at `PLAYER_REGEN_DISABLED` cannot equip while channeling (it waits for the
+    channel's end), and at that end the lockdown blocks the addon's equip (ROADMAP, "The weapons when fishing mode is
+    interrupted").
 
 ## Open questions
 
@@ -583,8 +623,9 @@ move to "Verified in game":
   ("History", 2026-11-16).
 - Does `GetLootSlotInfo(i)` give the item quality as its 5th value for fishing loot, also for an item the client has
   not cached (the rare sound of spec 013, V51, `docs/checklists/sounds.md` step 3)?
-- Is the auction house in Forever per game mode, per faction or shared? This decides whether auction prices can
-  ever be shared between players (`docs/ROADMAP.md`).
+- Is the auction house in Forever per game mode, per faction or shared? This decides whether the saved auction
+  prices must be kept per game mode (`docs/ROADMAP.md`, "Auction prices per game mode"; sharing prices between
+  players was dropped on 2026-11-29).
 
 Answered on 2026-11-16 (`/run`, see "Verified in game"): addon messages in a custom channel pass again between
 players, also in `OneKeyFishingShare` and from a level 4 character (V19). The channel comes back in its own feature

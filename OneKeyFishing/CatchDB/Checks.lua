@@ -118,13 +118,17 @@ local function CheckBonusParts(cell)
     if ns.CountKeys(q) > MAX_BONUS_PARTS then
         return false, "too many bonus parts"
     end
-    local sum = { c = 0, m = 0, i = {} } -- every part together
+    local sum = { c = 0, m = 0, u = 0, i = {} } -- every part together
     for key, part in pairs(q) do
         if not P.PartMask(key) then
             return false, "bonus part " .. tostring(key) .. ": not a mask"
         end
         if type(part) ~= "table" or not (IsCount(part.c) and IsCount(part.m)) then
             return false, "bonus part " .. key .. ": not a part"
+        end
+        -- The part's casts cut short (spec 032): a count within its misses.
+        if part.u ~= nil and not (IsCount(part.u) and part.u <= part.m) then
+            return false, "bonus part " .. key .. ": the cut casts do not fit"
         end
         local ok, reason = CheckItems(part.i, part.c)
         if not ok then
@@ -134,6 +138,14 @@ local function CheckBonusParts(cell)
     end
     if sum.c > cell.c or sum.m > cell.m then
         return false, "the bonus parts do not fit the totals"
+    end
+    -- The cut casts (spec 032): the parts' within the cell's, the rest's within the rest's misses.
+    local cut = cell.u or 0
+    if sum.u > cut then
+        return false, "the bonus parts' cut casts do not fit the totals"
+    end
+    if cut - sum.u > cell.m - sum.m then
+        return false, "no bonus: the cut casts do not fit"
     end
     for itemID in pairs(sum.i) do
         if not (cell.i and cell.i[itemID]) then
@@ -201,6 +213,10 @@ local function CheckCell(cell)
     if casts > cell.t then
         return false, "more casts than seconds of casting"
     end
+    -- The casts cut short (spec 032): a count within the misses (inclusive in m), absent when none.
+    if cell.u ~= nil and not (IsCount(cell.u) and cell.u <= cell.m) then
+        return false, "the cut casts do not fit the misses"
+    end
     if (cell.px == nil) ~= (cell.py == nil) then
         return false, "px and py come together"
     end
@@ -251,6 +267,7 @@ end
 -- A fishing cast lasts 30 s in Forever (UnitChannelInfo, V26, seen in game), so no honest step reaches STEP_SECONDS
 local STEP_SECONDS = 180
 P.STEP_SECONDS = STEP_SECONDS -- for the tests
+P.CheckCell = CheckCell -- for the tests: the bundled seed's cells pass it (spec 032)
 
 -- True, or false and the reason, for a record received from another player (the store refuses the own ID). An item
 -- this client does not know is accepted: WoW Forever reveals some items only when they are found (FR-017a).

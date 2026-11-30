@@ -204,6 +204,9 @@ GameData.ItemKinds = {
         [11138] = "reagents", -- Small Glowing Shard (7 / 12)
         [13423] = "reagents", -- Stonescale Oil (7 / 11)
         [14227] = "reagents", -- Ironweb Spider Silk (7 / 5)
+        -- Reagents of the seed of epoch 16 (2026-11-30; names and classes read in game with /okf debug)
+        [2838] = "reagents", -- Heavy Stone (7 / 7)
+        [4359] = "reagents", -- Handful of Copper Bolts (7 / 1)
 
         [8836] = "reagents", -- Arthas' Tears (7 / 9)
         [8845] = "reagents", -- Ghost Mushroom (7 / 9)
@@ -331,6 +334,11 @@ GameData.ItemKinds = {
         [6514] = "other", -- Disciple's Cloak (4 / 1)
         [7523] = "other", -- Gossamer Shoulderpads (4 / 1)
         [9743] = "other", -- Simple Shoes (4 / 1)
+        -- Other of the seed of epoch 16 (2026-11-30; names and classes read in game with /okf debug)
+        [2819] = "other", -- Cross Dagger (2 / 15)
+        [6388] = "other", -- Glimmering Mail Pauldrons (4 / 3)
+        [7350] = "other", -- Disciple's Bracers (4 / 1)
+        [10078] = "other", -- Lord's Crest (4 / 6)
 
     },
     -- For an item not in byItem: "<classID>:<subClassID>" first, then "<classID>"; anything else is "other".

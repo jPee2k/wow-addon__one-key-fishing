@@ -106,6 +106,7 @@ ns.AddTranslation("koKR", "한국어", function(L)
     L["Time fishing"] = "낚시 시간"
     L["Time casting"] = "찌 대기 시간"
     L["Casts"] = "던진 횟수"
+    L["Cut short"] = "중단됨"
     L["Catches"] = "어획"
     L["Catches per hour"] = "시간당 어획"
     L["Value"] = "가치"
@@ -142,7 +143,10 @@ ns.AddTranslation("koKR", "한국어", function(L)
     L["Time with the bobber in the water."] = "찌가 물에 떠 있던 시간입니다."
     L["Fishing casts made in fishing mode."] = "낚시 모드에서 던진 횟수입니다."
     L["Casts that brought loot."] = "전리품을 얻은 던지기입니다."
-    L["Casts that ended without loot."] = "전리품 없이 끝난 던지기입니다."
+    L["Casts the game ended without loot: no fish hooked, or the line ran out. Not those you cut short."] =
+        "게임이 전리품 없이 끝낸 던지기입니다: 물고기를 낚아채지 못했거나 낚싯줄을 끝까지 둔 경우입니다. 직접 끝낸 던지기는 중단됨에 셉니다."
+    L["Casts you ended before the game did: a recast, a step, another spell."] =
+        "게임보다 먼저 직접 끝낸 던지기입니다: 다시 던지기, 이동, 다른 주문."
     L["Catches per hour of fishing time. Updated with every cast and with Refresh."] =
         "낚시 시간 1시간당 어획입니다. 던질 때마다, 그리고 새로고침할 때 갱신됩니다."
     L["Items caught, at the higher of vendor and auction price; with few lots listed, the vendor price."] =
@@ -203,7 +207,7 @@ ns.AddTranslation("koKR", "한국어", function(L)
     L["Show session fishing time under the indicator"] = "표시기 아래에 세션 낚시 시간 표시"
     L["Pause the fishing timer while AFK"] = "자리 비움 중 낚시 타이머 일시 중지"
     L["Remind me about the next Fishing rank"] = "다음 낚시 등급 알림"
-    L["Use scanned auction prices for catch value"] = "어획 가치에 검색한 경매장 가격 사용"
+    L["Use auction prices for catch value"] = "어획 가치에 경매장 가격 사용"
     L["Zoom the camera while fishing"] = "낚시 중 카메라 확대"
     L["Show the minimap button"] = "미니맵 버튼 표시"
     L["not bound"] = "지정 안 됨"
@@ -451,6 +455,7 @@ ns.AddTranslation("koKR", "한국어", function(L)
     L["Auction prices"] = "경매장 가격"
     L["Take prices from Auctionator"] = "Auctionator의 가격 사용"
     L["Auctionator is not installed."] = "Auctionator가 설치되어 있지 않습니다."
+    L["This version of Auctionator is not supported."] = "이 버전의 Auctionator는 지원되지 않습니다."
     L["Auctionator failed this session: the addon's own scan is in use."] =
         "이번 접속에서 Auctionator에 오류가 발생했습니다. 애드온 자체 검색을 사용합니다."
     L["Prices come from the addon's own scan (last scan %s)."] = "가격은 애드온 자체 검색에서 가져옵니다 (마지막 검색: %s)."

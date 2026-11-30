@@ -107,10 +107,16 @@ Shift+Click open it on the one you used last, the menu's **Statistics** and the 
 Statistics tab.
 
 - **Session**, **This zone** and **All time** columns in three sections: **Time** (time fishing, time casting),
-  **Results** (casts, catches, nothing caught, catches per hour; and, once you fished with a [camp
+  **Results** (casts, catches, nothing caught, cut short, catches per hour; and, once you fished with a [camp
   bonus](#camp-bonus), casts with a camp bonus and bonus catches; once the [Luremaster](#luremaster) talent brought
   an extra fish, the Luremaster extra fish) and **Money** (value, gold per hour, and the value of Luremaster's extra
-  fish). Top catches lists six items. Hover a row name to see how it is counted. Decimal numbers use your game
+  fish). Rows that have nothing to show yet stay out and leave no gap; Top catches lists 8 items, or 5 once both
+  the camp bonus and the Luremaster rows are shown. **Nothing caught** counts the casts the game ended without loot
+  (no fish hooked, or the line left until it ran out); **Cut short** the casts that ended before the game's answer: you
+  ended them (a recast, a step, another spell) or a fight did (a stun, a knockback). A press before a bite answers
+  "No fish are hooked.", like a press after a missed bite, so both count as Nothing caught. For the casts you
+  finished since 1.8.1, **Casts** is the three together (a cast still running is already in Casts; older statistics
+  keep their recasts in Nothing caught). Hover a row name to see how it is counted. Decimal numbers use your game
   client's separator (2,5 on a German client), whatever the interface language.
 - **Top catches** and **zones** of all time. Items your game client does not know yet are counted too and show by
   their number until the game knows them.
@@ -141,7 +147,8 @@ The second tab of the statistics window lists what the spot you stand at gives:
   catches): **Up to 74**, **Up to 149**, **Up to 224**, **Up to 299** or **All (300+)**. Your own range is the
   default, marked "(yours)" in the menu, and follows your skill as it grows until you pick another value (kept until
   the interface reloads). The share of casts that catch nothing comes from the chosen range alone, since less skill
-  misses more: "Nothing caught: little data" until that range has 50 casts. Hover the button for what it holds;
+  misses more: "Nothing caught: little data" until that range has 50 casts. It leaves out the casts players cut
+  short (since 1.8.1; older data still holds them). Hover the button for what it holds;
 - **Source**: **All** (your catches, the catch database bundled with the addon and what other players shared with
   you) or **Only mine**. Under **All** the tab says how many players the numbers come from ("60 catches from 3
   players");
@@ -417,7 +424,8 @@ The tooltip of an item in the statistics window's lists shows this price as **Au
 auction addon's own line in the same tooltip may differ: it usually shows the single cheapest auction.
 
 The catch value uses the higher of the vendor and the auction price. To use vendor prices only, turn off **Use
-scanned auction prices for catch value** on the **Auction prices** settings page.
+auction prices for catch value** on the **Auction prices** settings page (it switches Auctionator's prices off as
+well).
 
 ### Prices from Auctionator
 
@@ -444,8 +452,10 @@ the statistics window, the catalog and the catch values follow at once, without 
 The **Auction prices** settings page (**Options → AddOns → OneKeyFishing → Auction prices**) holds both switches,
 says which source is in use and counts your catches by where their price comes from: Auctionator, the addon's
 scan, a vendor only, or no price at all (bound items, which cannot be sold at auction, are not counted). The
-second switch is grey while auction prices are off or Auctionator is not installed. Should Auctionator fail, the
-page says so and the addon's own scan is used until you log in again.
+second switch is grey while auction prices are off or Auctionator is not installed; a version of Auctionator the
+addon cannot use is named as such ("This version of Auctionator is not supported."). Should Auctionator fail, the
+page says so and the addon's own scan is used until you log in again. The counts follow your catches while the page
+is open.
 
 ## Sound effects
 
@@ -519,7 +529,7 @@ The same entry is in the Addon Compartment (the addons button next to the minima
   while the first is off) with the channel's state, what is shared and the current state; see [Shared catch
   database](#shared-catch-database).
 - **Sound effects**: a page of its own, see [Sound effects](#sound-effects).
-- **Auction prices**: a page of its own: **Use scanned auction prices for catch value**, **Take prices from
+- **Auction prices**: a page of its own: **Use auction prices for catch value**, **Take prices from
   Auctionator**, the price source in use and the counts of your catches; see [Auction prices](#auction-prices).
 - **Import and export**: a page of its own, see [Import and export](#import-and-export).
 
