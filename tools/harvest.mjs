@@ -311,6 +311,7 @@ function checkBonusParts(cell, where) {
   }
   let catches = 0;
   let misses = 0;
+  let cut = 0;
   for (const [key, part] of entries) {
     if (!MASK_KEY.test(key) || Number(key) > 255) {
       throw new Error(`${where}: bonus part ${key}: not a mask`);
@@ -318,9 +319,14 @@ function checkBonusParts(cell, where) {
     if (typeof part !== "object" || part === null || !isCount(part.c) || !isCount(part.m)) {
       throw new Error(`${where}: bonus part ${key}: not a part`);
     }
+    // The part's casts cut short (spec 032, CatchDB/Checks.lua): a count within its misses.
+    if (part.u !== undefined && !(isCount(part.u) && part.u <= part.m)) {
+      throw new Error(`${where}: bonus part ${key}: the cut casts do not fit`);
+    }
     checkItems(part.i, part.c, `${where} (bonus part ${key})`);
     catches += part.c;
     misses += part.m;
+    cut += part.u || 0;
     for (const itemID of Object.keys(part.i || {})) {
       if (!(cell.i && cell.i[itemID])) {
         throw new Error(`${where} (no bonus): item ${itemID} has impossible counts`);
@@ -329,6 +335,14 @@ function checkBonusParts(cell, where) {
   }
   if (catches > cell.c || misses > cell.m) {
     throw new Error(`${where}: the bonus parts do not fit the totals`);
+  }
+  // The cut casts (spec 032): the parts' within the cell's, the rest's within the rest's misses.
+  const cellCut = cell.u === undefined ? 0 : cell.u;
+  if (cut > cellCut) {
+    throw new Error(`${where}: the bonus parts' cut casts do not fit the totals`);
+  }
+  if (cellCut - cut > cell.m - misses) {
+    throw new Error(`${where}: no bonus: the cut casts do not fit`);
   }
   checkItems(restItems(cell), cell.c - catches, `${where} (no bonus)`);
 }
@@ -372,11 +386,15 @@ function checkTalent(cell, where) {
   }
 }
 
+// The casts cut short (spec 032) of a cell or a part, as { u } when it has them as an own property above 0, else {}:
+// a cell without cut casts keeps exactly the keys of 1.8.0.
+const cutOf = (source) => (Object.hasOwn(source, "u") && source.u > 0 ? { u: source.u } : {});
+
 // Only the fields the client reads (as Share.lua's CleanCell rebuilds a received cell), as own properties.
 function cleanCell(cell) {
   const items = (source) => Object.fromEntries(Object.entries(source || {})
     .map(([itemID, entry]) => [itemID, { 1: entry["1"], 2: entry["2"] }]));
-  const clean = { c: cell.c, m: cell.m, t: cell.t };
+  const clean = { c: cell.c, m: cell.m, ...cutOf(cell), t: cell.t };
   if (cell.px !== undefined) {
     clean.px = cell.px;
     clean.py = cell.py;
@@ -390,7 +408,7 @@ function cleanCell(cell) {
   }
   if (cell.q !== undefined) {
     clean.q = Object.fromEntries(Object.entries(cell.q)
-      .map(([mask, part]) => [mask, { c: part.c, m: part.m, i: items(part.i) }]));
+      .map(([mask, part]) => [mask, { c: part.c, m: part.m, ...cutOf(part), i: items(part.i) }]));
   }
   if (cell.l !== undefined) {
     clean.l = Object.fromEntries(Object.entries(cell.l).map(([rank, part]) => [rank, { c: part.c, i: items(part.i) }]));
@@ -413,6 +431,10 @@ export function checkCell(cell, key) {
   const casts = cell.c + cell.m;
   if (casts > cell.t) {
     throw new Error(`${where}: ${casts} casts in ${cell.t} s of casting`);
+  }
+  // The casts cut short (spec 032): a count within the misses (inclusive in m), absent when none.
+  if (cell.u !== undefined && !(isCount(cell.u) && cell.u <= cell.m)) {
+    throw new Error(`${where}: the cut casts do not fit the misses`);
   }
   if ((cell.px === undefined) !== (cell.py === undefined)) {
     throw new Error(`${where}: px and py come together`);
@@ -608,23 +630,31 @@ function scaleBonusCell(cell, factor, missFactor) {
   const i = {};
   let partCatches = 0;
   let partMisses = 0;
+  let partCut = 0;
   let c = 0;
   let m = 0;
+  let u = 0; // the casts cut short (spec 032), scaled with the misses and never above them
   for (const [mask, part] of Object.entries(cell.q)) {
     const pc = Math.round(part.c * factor);
-    const scaledPart = { c: pc, m: Math.round(part.m * missFactor), i: scaleItems(part.i, factor, pc) };
+    const pm = Math.round(part.m * missFactor);
+    const pu = Math.min(Math.round((part.u || 0) * missFactor), pm);
+    const scaledPart = { c: pc, m: pm, ...(pu > 0 ? { u: pu } : {}), i: scaleItems(part.i, factor, pc) };
     q[mask] = scaledPart;
     partCatches += part.c;
     partMisses += part.m;
+    partCut += part.u || 0;
     c += scaledPart.c;
     m += scaledPart.m;
+    u += pu;
     sumItems(i, scaledPart.i);
   }
   const restCatches = Math.round((cell.c - partCatches) * factor);
+  const restMisses = Math.round((cell.m - partMisses) * missFactor);
   c += restCatches;
-  m += Math.round((cell.m - partMisses) * missFactor);
+  m += restMisses;
+  u += Math.min(Math.round(((cell.u || 0) - partCut) * missFactor), restMisses);
   sumItems(i, scaleItems(restItems(cell), factor, restCatches));
-  return { c, m, i, q };
+  return { c, m, u, i, q };
 }
 
 // The Luremaster part l scaled with its cell (spec 028): catches within the scaled cell's, extra catches within the
@@ -654,6 +684,11 @@ function scaleCell(cell, factor, missFactor = factor) {
   const m = bonus ? bonus.m : Math.round(cell.m * missFactor);
   // t goes with the catches (the best places' pace is catches over t, spec 024), never below one second a cast.
   const scaled = { c, m, t: Math.max(Math.round(cell.t * factor), c + m) };
+  // The casts cut short (spec 032) go with the misses and stay within them; none is written when 0.
+  const u = bonus ? bonus.u : Math.min(Math.round((cell.u || 0) * missFactor), m);
+  if (u > 0) {
+    scaled.u = u;
+  }
   if (bonus) {
     scaled.i = bonus.i;
     scaled.q = bonus.q;
@@ -739,6 +774,7 @@ function sumContributions(store) {
     const castFactors = weightFactors(casts, players);
     // k: the contributors who caught something there, as the views count players (CatchDB.lua).
     const sum = { c: 0, m: 0, t: 0, k: players, i: {} };
+    let cut = 0; // the casts cut short (spec 032), within sum.m: each scaled cell keeps u <= m
     let castCatches = 0; // the catches weighted by casts
     let rawCatches = 0;
     for (const { id, cell: original } of list) {
@@ -751,6 +787,7 @@ function sumContributions(store) {
       sum.c += cell.c;
       sum.m += cell.m;
       sum.t += cell.t;
+      cut += cell.u || 0;
       if (cell.px !== undefined) {
         sum.px = (sum.px || 0) + cell.px;
         sum.py = (sum.py || 0) + cell.py;
@@ -769,11 +806,12 @@ function sumContributions(store) {
       // casts (spec 020, research R15): the views read a bonus's players and threshold from them.
       for (const [mask, part] of Object.entries(cell.q || {})) {
         sum.q = sum.q || {};
-        const total = sum.q[mask] || { c: 0, m: 0, i: {}, players: new Set(), raw: 0, cast: 0 };
+        const total = sum.q[mask] || { c: 0, m: 0, u: 0, i: {}, players: new Set(), raw: 0, cast: 0 };
         sum.q[mask] = total;
         const raw = original.q[mask];
         total.c += part.c;
         total.m += part.m;
+        total.u += part.u || 0;
         addItems(total.i, part.i);
         total.raw += raw.c;
         total.cast += castFactor === factor ? part.c : raw.c * castFactor;
@@ -794,7 +832,8 @@ function sumContributions(store) {
       // A pool part beside bonus parts: their overlap is not in the data (research R15 of spec 020).
       delete sum.p;
       for (const [mask, total] of Object.entries(sum.q)) {
-        const part = { c: total.c, m: total.m, k: total.players.size, i: total.i };
+        const part = { c: total.c, m: total.m, ...(total.u > 0 ? { u: total.u } : {}), k: total.players.size,
+          i: total.i };
         if (Math.round(total.cast) !== total.c) {
           part.x = Math.round(total.cast);
         }
@@ -806,6 +845,9 @@ function sumContributions(store) {
     }
     if (sum.a) {
       sum.a = largestAreas(sum.a, MAX_AREAS); // a client keeps at most MAX_AREAS per cell
+    }
+    if (cut > 0) {
+      sum.u = cut;
     }
     // The catches weighted by casts, when they differ from those weighted by catches: the views take the miss rate
     // from x + m (CatchDB.lua), so it is the one weighted by casts, while c gives the chances.
@@ -1011,7 +1053,11 @@ function itemParts(items) {
 }
 
 function cellLines(key, cell) {
-  const head = [`c = ${cell.c}`, `m = ${cell.m}`, `t = ${cell.t}`];
+  const head = [`c = ${cell.c}`, `m = ${cell.m}`];
+  if (cell.u !== undefined && cell.u > 0) {
+    head.push(`u = ${cell.u}`); // the casts cut short among the misses (spec 032)
+  }
+  head.push(`t = ${cell.t}`);
   if (cell.x !== undefined) {
     head.push(`x = ${cell.x}`);
   }
@@ -1038,6 +1084,9 @@ function cellLines(key, cell) {
     for (const mask of Object.keys(cell.q).sort(byNumber)) {
       const part = cell.q[mask];
       const head = [`c = ${part.c}`, `m = ${part.m}`];
+      if (part.u !== undefined && part.u > 0) {
+        head.push(`u = ${part.u}`);
+      }
       if (part.x !== undefined) {
         head.push(`x = ${part.x}`);
       }

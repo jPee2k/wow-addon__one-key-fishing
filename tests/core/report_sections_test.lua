@@ -172,3 +172,11 @@ test("the Luremaster section", function()
     ns.db.shared.mine["1415:4:47"] = nil
     temp_enchant, ns.IsFishingPoleEquipped = nil, equipped
 end)
+
+-- The "Casts" section (specs/032-honest-misses FR-016): how Catch judged the last casts. Earlier tests of this file
+-- cast already, so "none" (no judged cast yet) is not seen here.
+test("the Casts section lists the judged casts, newest first", function()
+    cut_cast()
+    local section = assert(made():match("%-%- Casts %-%-\n(.-)\n\n"), "a Casts section")
+    assert(section:find(("cast %d: cut, stop -25000 ms to the end"):format(ns.GetFishingCastID()), 1, true), section)
+end)

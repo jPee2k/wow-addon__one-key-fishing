@@ -149,13 +149,15 @@ local function CleanItems(items)
 end
 
 -- A part of a cell (the pool part p, a camp bonus part of q) as fresh tables of its fields only; misses only where
--- the part has them (q's parts, spec 020).
+-- the part has them (q's parts, spec 020), with the casts cut short among them (u, spec 032).
 local function CleanPart(part, withMisses)
-    return { c = part.c, m = withMisses and part.m or nil, i = CleanItems(part.i) }
+    return { c = part.c, m = withMisses and part.m or nil, u = withMisses and part.u or nil, i = CleanItems(part.i) }
 end
 
 local function CleanCell(cell)
-    local out = { c = cell.c, m = cell.m, t = cell.t, px = cell.px, py = cell.py, i = CleanItems(cell.i) }
+    -- u: the casts cut short among the misses (spec 032); a client before 032 drops it here and relays the totals,
+    -- which stay right (u is inclusive in m).
+    local out = { c = cell.c, m = cell.m, u = cell.u, t = cell.t, px = cell.px, py = cell.py, i = CleanItems(cell.i) }
     if cell.p then
         out.p = CleanPart(cell.p, false)
     end

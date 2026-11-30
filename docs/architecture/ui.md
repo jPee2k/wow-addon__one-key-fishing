@@ -54,14 +54,17 @@ it shows "Paused in combat" instead of the next action, with no pulse, bar or ke
 - The window is made by `ns.CreateWindow` and set up by `ns.SetupWindow` (Widgets, below) and raised whenever it is
   shown or opened on the catalog. It hangs by its top edge (centered for 736 px), and after a drag by its top-left
   corner where it was dropped (`StopMoving`), so a change of its height moves only its bottom edge.
-- The statistics page has rows in `ROWS`, cells keyed by row key. The last two rows of the "Results" block (spec
+- The statistics page has rows in `ROWS`, cells keyed by row key. "Nothing caught" shows the buckets' `misses` (since
+  spec 032 the casts the game ended without loot) and the always-shown "Cut short" row after it their `cut` (0 in a
+  bucket of 1.8.0), each with its tooltip. The last two rows of the "Results" block (spec
   020) are "Casts with a camp bonus" and "Bonus catches" (`bonusCasts`, `bonusCatches` of the buckets, 0 when
   missing; [catch-and-stats.md](catch-and-stats.md)); they are marked `bonusOnly` and, through `f.rowParts` (each
   row's label, hover frame and cells), hidden as a whole while the total has no bonus cast. Since spec 031 a hidden
   row keeps no place: `Layout` places the table from the shown rows only (`f.tableEntries`, made once by
-  `CreateTable`), then "Top catches" with `f.topCount = min(8, 6 + hidden rows)` lines (8 line frames) and "Zones"
+  `CreateTable`), then "Top catches" with `f.topCount = min(8, 5 + hidden rows)` lines (8 line frames; 6 before the
+  "Cut short" row of spec 032) and "Zones"
   after them; it runs at creation and when the set of shown rows changes (`f.layoutKey`, in `ShowBonusRows`). With
-  every row shown the places are those of 1.8.0. `HEIGHT` is 736, the room of every row with 6 "Top catches" lines.
+  every row shown the places are those of 1.8.0. `HEIGHT` is 736, the room of every row with 5 "Top catches" lines.
   A row without a `tip` shows only its label on hover.
 - The bottom row (spec 031): `LayoutButtons` gives a wrapping scan button (`StatsFrame.ButtonRows`, decided once at
   creation) a row of its own, and the window 28 px more, only while the button is shown; the local
@@ -272,7 +275,7 @@ The "Catch catalog" page (`specs/005-catch-catalog`, contracts/ui.md), drawn fro
   menu opens it ("Best places") and the catalog ("Catalog") next to "Statistics" (`StatsFrame.OpenBest`,
   `OpenCatalog`); its "Statistics" opens the statistics tab (`OpenStats`).
 - Toast: short messages that rise and fade above the indicator (`ns.Toast`): catches and misses (`FISH_CAUGHT` /
-  `FISH_MISSED`), the next-rank notices (`SKILL_WARNING`), the map pin answers (`MAP_PIN_SET`) and the camp bonus notices
+  `FISH_MISSED`; no "Nothing caught" for a cast cut short, `ns.Catch.IsCut`, spec 032), the next-rank notices (`SKILL_WARNING`), the map pin answers (`MAP_PIN_SET`) and the camp bonus notices
   (`CAMP_BONUS_WARNING`, spec 020: always, in gold `1, 0.82, 0`), and a trophy new to the account (spec 023):
   `ITEM_FIRST_CAUGHT` of a trophy (`Catalog.ItemKind`) is remembered for its cast, and the cast's `FISH_CAUGHT`
   then leaves it out of the catch line and shows "New trophy: <link> (n/36)" always, in gold, n being the count after

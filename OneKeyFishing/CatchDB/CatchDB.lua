@@ -676,12 +676,15 @@ local function AddItems(target, pieces)
     end
 end
 
--- Adds a cell's counts (c, m and items { catches, pieces }) into target, times factor (1 when nil; -1 takes them
--- off): the views' sums, a bonus filter's reduced cell, the check of a cell's bonus parts.
+-- Adds a cell's counts (c, m, u and items { catches, pieces }) into target, times factor (1 when nil; -1 takes them
+-- off): the views' sums, a bonus filter's reduced cell, the check of a cell's bonus parts. Never a saved cell: the
+-- target always gets u (0 when no cut cast), which Settle writes only once above 0.
 local function AddCounts(target, cell, factor)
     factor = factor or 1
     target.c = target.c + (tonumber(cell.c) or 0) * factor
     target.m = target.m + (tonumber(cell.m) or 0) * factor
+    -- The casts cut short among the misses (spec 032); a cell or a target without them reads 0.
+    target.u = (target.u or 0) + (tonumber(cell.u) or 0) * factor
     if type(cell.i) == "table" then
         for itemID, entry in pairs(cell.i) do
             if type(entry) == "table" then
@@ -739,13 +742,15 @@ end
 -- (cast.mask > 0, from Camp.CastMask) also adds to the part of that mask: parts are inclusive (already in c, m, i)
 -- and disjoint (a cast is in one part only), spec 020.
 -- No catch writes a pool part: the source is not known (V3); a received pool part is still read.
+-- cut (spec 032): the miss was a cast cut short (Catch.IsCut): it is written as a miss (m, t, position, subzone) and
+-- counted in u of the cell and of its bonus part (u <= m, inclusive like q; written only once above 0).
 -- An item new to the account's own catch fires ITEM_FIRST_CAUGHT(itemID, castID) once the cast is written (spec 023);
 -- the own items are read before the write, so the first catch is seen even before any view built them.
 -- talent (spec 028): the catch's talent part from TalentItems, written into l[rank] of both tables (a caught cast
 -- that could have had a proc); its items count as the own catch's too (a trophy that came as an extra). The talent's
 -- slots of a cast whose state was not known are recorded nowhere (FR-012), so they are not the own catch's either:
 -- the limit of spec 023 research R3 for a catch the database does not record; the item counts when caught again.
-local function Settle(cast, caught, castID, talent)
+local function Settle(cast, caught, castID, talent, cut)
     local own = caught and P.OwnItems()
     local seconds = math.max(1, math.floor((cast.stop or GetTime()) - cast.start + 0.5))
     local cells, build = TargetCells(cast.key)
@@ -766,6 +771,9 @@ local function Settle(cast, caught, castID, talent)
                 AddItems(target, caught)
             else
                 target.m = target.m + 1
+                if cut then
+                    target.u = (target.u or 0) + 1
+                end
             end
         end
         if caught and talent then

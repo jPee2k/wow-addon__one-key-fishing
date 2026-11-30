@@ -144,7 +144,7 @@ new field only needs a default.
 | `gearSwap`, the CVar and camera snapshots, `resumeMode` | what fishing mode changed, stored *before* the change so that exit, logout, `/reload` and crashes restore it ([fishing-mode.md](fishing-mode.md)) | Mode.lua, Gear.lua, Camera.lua |
 | `resumeOwned` | CVar name -> true: the live rows ("Sound effects") the player changed by hand while fishing, from the logout of a `/reload` to the resume, so the resumed mode leaves them alone (spec 015); nil otherwise | Mode.lua |
 | `savedCameraZoom` | the zoom before fishing mode; survives a `/reload`, dropped on a real login | Camera.lua |
-| `stats`, `countedCast` | the statistics buckets (`session`, `total`, `zones[key]`; since spec 020 also `bonusCasts` and `bonusCatches`, since spec 028 `talentProcs` and `talentItems`, read as 0 or empty when missing) and the cast running across a `/reload` | Stats.lua |
+| `stats`, `countedCast` | the statistics buckets (`session`, `total`, `zones[key]`; since spec 020 also `bonusCasts` and `bonusCatches`, since spec 028 `talentProcs` and `talentItems`, since spec 032 `cut`, read as 0 or empty when missing) and the cast running across a `/reload` | Stats.lua |
 | `session` | the current fishing session (its counts and times; `skillStart`, the Fishing rank it began with, read by Fishing/Skill.lua) | Catch/Stats.lua, Fishing/Skill.lua (`skillStart`) |
 | `bestPlaces` | `{ safe, continent }`: the best places' Safe for me (true by default) and continent (`"all"`, `"kalimdor"`, `"eastern"`), spec 024; written only by `BestPlaces.SetSafe` / `SetContinent` | Catalog/BestPlaces.lua |
 | `pin` | `{ mapID, x, y }` of the map pin as the addon last set it (nil by default), to tell it from a pin the player set | Core/MapPin.lua |
@@ -199,7 +199,8 @@ Shared helpers; the game data they read is in `GameData/` ([game-data.md](game-d
 ## Core/Debug.lua
 
 Builds the `/okf debug` report (English, not localized): versions and locale, the language setting, the mode state
-and keys, the Fishing spell and skill, "Camp bonus" (`Camp.Describe()`, spec 020: each bonus's aura and state,
+and keys, the Fishing spell and skill, "Casts" (`Catch.Describe()`, spec 032: the last 5 judged casts, catch, miss or
+cut short, the stop against the channel's end, a fish line), "Camp bonus" (`Camp.Describe()`, spec 020: each bonus's aura and state,
 whether aura reads are restricted, the last cast's mask, the setting), "Luremaster" (`Luremaster.Describe()` and
 `CatchDB.DescribeTalentData()`, spec 028: the rank and its source, the deprecation CVar, the pole's enchant, the last
 sorted catches, the setting, the own talent part), gear, lures, pending restore, fished items,

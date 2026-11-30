@@ -1,6 +1,7 @@
 -- The statistics table lays out only its shown rows (specs/031-tech-debt-batch FR-001 to FR-003): without a camp bonus
 -- cast and a Luremaster proc, the four rows they show stay hidden and leave no gap, and "Top catches" takes the room
--- (8 lines instead of 6). Its own session: tests/ui/stats_window_test.lua runs one fishing session in ordered steps.
+-- (8 lines instead of 5). The "Cut short" row (spec 032) is always shown. Its own session:
+-- tests/ui/stats_window_test.lua runs one fishing session in ordered steps.
 
 load_addon()
 
@@ -32,7 +33,8 @@ end
 test("without a camp bonus cast and a proc the rows follow each other with no gap", function()
     local parts = window.rowParts
     assert(not parts.bonusCasts.label:IsShown() and not parts.talentPieces.label:IsShown(), "the four rows hidden")
-    local results = { "casts", "catches", "misses", "catchesPerHour" }
+    assert(parts.cut.label:IsShown(), "the Cut short row is shown")
+    local results = { "casts", "catches", "misses", "cut", "catchesPerHour" }
     for i = 2, #results do
         eq(y(parts[results[i]].label), y(parts[results[i - 1]].label) - 18, results[i])
     end
@@ -44,11 +46,11 @@ test("without a camp bonus cast and a proc the rows follow each other with no ga
 end)
 
 test("the freed room goes to Top catches: 8 lines, all shown with 8 items; Zones follows them", function()
-    eq(y(window.itemsHeader), -360, "72 px higher than with every row shown (-432)")
+    eq(y(window.itemsHeader), -378, "72 px higher than with every row shown (-450)")
     eq(#window.itemLines, 8, "8 line frames")
     eq(window.topCount, 8, "8 lines in use")
     eq(ShownLines(), 8, "the 8 caught items")
-    eq(y(window.itemLines[8]), -360 - 8 * 18 - 2, "the 8th line")
-    eq(y(window.zonesHeader), -360 - 9 * 18 - 12, "Zones after the 8 lines")
+    eq(y(window.itemLines[8]), -378 - 8 * 18 - 2, "the 8th line")
+    eq(y(window.zonesHeader), -378 - 9 * 18 - 12, "Zones after the 8 lines (-552)")
     eq(window:GetHeight(), 736, "the window keeps its height")
 end)

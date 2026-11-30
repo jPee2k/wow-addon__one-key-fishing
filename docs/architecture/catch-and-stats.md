@@ -13,11 +13,30 @@ How casts become catch messages, how they are counted, and how items are valued.
   quantity pairs), nil when it gives none: a Luremaster merge shows as a slot quantity above it.
 - Whether the loot came from a fishing pool is not known: in Forever a pool catch has the bobber (35591) as its
   loot source, like open water (V3, spec 011).
-- A cast without loot is settled as a miss 1 s after it ends, also when the next cast already started.
+- A cast without loot is settled 1 s after it ends, also when the next cast already started, by `FISH_MISSED`
+  (castID). Spec 032 ([specs/032-honest-misses](../../specs/032-honest-misses/)) judges it first, by the rule of the
+  spike of 2026-11-30 ([forever-api.md](../forever-api.md), "How a Fishing cast ends"): a fish line named for the
+  cast (below), an unknown channel end, or a stop no earlier than 1 s (`END_MARGIN_MS`) before the channel's end
+  (it ran out) make it a **miss**; any other early stop is **cut short** (a recast, a step, another spell: the player
+  ended it; also a stun or a knockback in a fight, which ends the channel before the game's answer: the place's miss
+  rate counts how the water answers, not the mobs, as the ROADMAP item of spec 032 put a fight among the casts cut
+  short). The end is `UnitChannelInfo("player")`'s 5th value (`endTimeMs`), read at the cast's start (also at a
+  pickup after a `/reload`) and kept per cast, so a recast's new channel, which starts in the same frame, cannot
+  change the old cast's judgment; nil or secret (an instance) means unknown. A `UNIT_SPELLCAST_CHANNEL_UPDATE` of the
+  Fishing channel while the line is out (pushback from a hit) reads the end again, so a channel the game shortened
+  and then ran out is a miss. The stop is `GetTime() * 1000` at
+  `FISHING_CAST_STOP`. `interruptedBy` of `CHANNEL_STOP` is nil in every case and is not read (VERIFY V86: the rule
+  holds in everyday play).
+- `ns.Catch` (spec 032): `Catch.IsCut(castID)` is true when that cast ended without loot and was judged cut short;
+  the judgment is stored before `FISH_MISSED` fires and kept for the last 10 casts. `FISH_MISSED` keeps its
+  arguments and still fires for every cast without loot; its listeners ask (Stats, CatchDB/Events, UI/Toast), as they
+  ask `Camp.CastMask`. `Catch.Describe()` gives the last 5 judged casts for `/okf debug` ("Casts" section):
+  `cast <n>: <catch|miss|cut>, stop <±ms> ms to the end` or `end unknown`, and `, fish line` when one came.
 - The game's lines `ERR_FISH_ESCAPED` / `ERR_FISH_NOT_HOOKED` (`UI_INFO_MESSAGE` or `UI_ERROR_MESSAGE`, compared
   with the client's own strings) while the line is out or within the same 1 s after it fire `FISH_ESCAPED` (castID), once per cast: the
   answer of a hook press without a catch, which the hook sound needs (spec 013). The cast is still settled by
-  `FISH_MISSED`.
+  `FISH_MISSED`, and the line makes it a miss. "Your fish got away!" never came in the spike of 2026-11-30; it is
+  still read (V87, accepted).
 - The messages are consumed by Stats.lua, UI/Toast.lua, CatchDB/Events.lua ([catch-db.md](catch-db.md)) and
   Fishing/Sound.lua ([fishing-mode.md](fishing-mode.md)), which also reads `FISH_ESCAPED`.
 
@@ -29,6 +48,10 @@ How casts become catch messages, how they are counted, and how items are valued.
 - A cast that runs across a `/reload` is recognised by its channel start time (`charDB.countedCast`) and not
   counted twice.
 - The item value is computed at read time through Prices.lua.
+- Spec 032: each bucket also has `cut` (the casts cut short, `Catch.IsCut`), missing in an older bucket and read as
+  0; from then on `misses` counts only the casts the game ended without loot (a bucket of 1.8.0 keeps its old count,
+  cut casts included). `casts` still counts every cast at its start, so Casts = Catches + Nothing caught + Cut short
+  for the finished casts made since; a cut cast with a camp bonus is still a bonus cast.
 - The camp bonus (spec 020): each bucket also has `bonusCasts` (casts with a camp bonus) and `bonusCatches` (those
   of them that brought an extra item: a known bonus item, or a second loot slot that is not a fished quest item,
   decision 33); a bucket saved before them reads them as 0 (`Add` counts a missing field

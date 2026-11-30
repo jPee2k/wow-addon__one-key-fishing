@@ -114,6 +114,7 @@ ns.AddTranslation("ptBR", "Português", function(L)
     L["Time fishing"] = "Tempo pescando"
     L["Time casting"] = "Tempo lançando"
     L["Casts"] = "Lançamentos"
+    L["Cut short"] = "Interrompidos"
     L["Catches"] = "Capturas"
     L["Catches per hour"] = "Capturas por hora"
     L["Value"] = "Valor"
@@ -150,7 +151,11 @@ ns.AddTranslation("ptBR", "Português", function(L)
     L["Time with the bobber in the water."] = "Tempo com a boia na água."
     L["Fishing casts made in fishing mode."] = "Lançamentos de Pesca feitos no modo de pesca."
     L["Casts that brought loot."] = "Lançamentos que trouxeram saque."
-    L["Casts that ended without loot."] = "Lançamentos que terminaram sem saque."
+    L["Casts the game ended without loot: no fish hooked, or the line ran out. Not those you cut short."] =
+        "Lançamentos que o jogo encerrou sem saque: nenhum peixe fisgado, ou a linha deixada até o fim. " ..
+        "Os que você encerrou contam em Interrompidos."
+    L["Casts you ended before the game did: a recast, a step, another spell."] =
+        "Lançamentos que você encerrou antes do jogo: um novo lançamento, um passo, outro feitiço."
     L["Catches per hour of fishing time. Updated with every cast and with Refresh."] =
         "Capturas por hora de pesca. Atualizado a cada lançamento e com Atualizar."
     L["Items caught, at the higher of vendor and auction price; with few lots listed, the vendor price."] =

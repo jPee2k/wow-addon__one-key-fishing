@@ -179,6 +179,14 @@ channel as it ships; the stub flag `channel_off` switches it off for the tests o
   "The Luremaster part"). It is outside the totals, so a client before 028 drops it and relays a clean base. A record
   grows with it: measured outside the game on 2026-11-28, 500 busy places encode in about 23 KB without `l` and 30 KB
   with `l` at every place, under the 32 KB a peer takes (research P17 of spec 028; V18 checks it in game).
+- Spec 032: `CleanCell` also copies a cell's `u` (the casts cut short among its misses) and `CleanPart` a camp
+  part's `u` with its `m` ([catch-db.md](catch-db.md) "The casts cut short"). It is inclusive in `m`, so a client
+  before 032 drops it, passes its checks and relays the totals under the same `seq`; a newer version relayed only by
+  such clients reaches others without `u`, and a receiver keeps that copy, since the owner's copy of the same `seq` is
+  not newer: the cut casts of that version count as misses there until the owner's next version (the same limit as
+  `q` and `l`). The
+  hourly limits and the record budget do not change: `u` adds a few bytes to a cell with cut casts and none to the
+  others. An import string carries it the same way (`Store.Accept`, `CleanCell`).
 
 ## Exchange/ShareNode.lua and ShareProtocol.lua: the protocol
 

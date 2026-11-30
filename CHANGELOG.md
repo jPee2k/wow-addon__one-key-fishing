@@ -8,6 +8,16 @@ All notable changes to OneKeyFishing are listed here. The format follows
 
 ### Fixed
 
+- A cast you cut short yourself (a recast to land the bobber in a pool, a step, another spell before a bite) no
+  longer counts as **Nothing caught** and shows no "Nothing caught" notice: a miss is now only a cast the game ended
+  without loot (no fish hooked, or the line left until it ran out). The statistics window has a new row, **Cut
+  short**, for the others (also a cast a fight ended, a stun or a knockback); **Casts** still counts every cast, and
+  Top catches lists 5 items when every row is shown. Your statistics from before keep their old count. A press of
+  the fishing key while the line is out is a hook press: without a fish it stays **Nothing caught**.
+- The **Nothing caught** share on "What can be caught here" counts only the casts the game ended, for the data of
+  this version on; older data and players who have not updated keep their recasts in it until newer casts outweigh
+  them. Item chances and the best places' gold per hour never counted misses and do not change.
+- `/okf debug` lists how the last five casts ended (catch, miss or cut short), for bug reports.
 - The statistics window no longer leaves empty rows where the camp bonus and Luremaster rows would be: the rows
   close up, and Top catches lists up to 8 items again while those rows are hidden.
 - No empty strip under the statistics window's buttons when **Scan auction prices** is hidden because the prices

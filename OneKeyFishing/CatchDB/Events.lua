@@ -99,10 +99,11 @@ ns.On("FISH_CAUGHT", function(items, castID)
     end
 end)
 
+-- A cast cut short (spec 032) settles like a miss plus its cut count: Catch.IsCut is asked, never sent.
 ns.On("FISH_MISSED", function(castID)
     local cast = TakeCast(castID)
     if cast then
-        Settle(cast, nil)
+        Settle(cast, nil, castID, nil, ns.Catch.IsCut(castID))
     end
 end)
 

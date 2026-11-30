@@ -104,6 +104,7 @@ ns.AddTranslation("zhCN", "简体中文", function(L)
     L["Time fishing"] = "钓鱼时间"
     L["Time casting"] = "抛竿时间"
     L["Casts"] = "抛竿次数"
+    L["Cut short"] = "中途中断"
     L["Catches"] = "渔获"
     L["Catches per hour"] = "每小时渔获"
     L["Value"] = "价值"
@@ -137,7 +138,9 @@ ns.AddTranslation("zhCN", "简体中文", function(L)
     L["Time with the bobber in the water."] = "鱼漂在水中的时间。"
     L["Fishing casts made in fishing mode."] = "在钓鱼模式中的抛竿次数。"
     L["Casts that brought loot."] = "有收获的抛竿。"
-    L["Casts that ended without loot."] = "没有收获的抛竿。"
+    L["Casts the game ended without loot: no fish hooked, or the line ran out. Not those you cut short."] =
+        "游戏结束且没有收获的抛竿：没有鱼上钩，或鱼线一直放到时间结束。你自行中断的抛竿计入“中途中断”。"
+    L["Casts you ended before the game did: a recast, a step, another spell."] = "你在游戏结束前自行中断的抛竿：重新抛竿、移动或施放其他法术。"
     L["Catches per hour of fishing time. Updated with every cast and with Refresh."] =
         "按钓鱼时间计算的每小时渔获。每次抛竿和点击刷新时更新。"
     L["Items caught, at the higher of vendor and auction price; with few lots listed, the vendor price."] =
