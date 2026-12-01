@@ -77,6 +77,20 @@ Review of the Auctionator prices (spec 019, `/code-review high`, three rounds an
   go into no rank) instead of as rank 0. The tree answered within 6 seconds of every login of the spike. Direction:
   once the game shows `C_SpellBook.IsSpellKnown` is reliable at login, read "spell not known" as rank 0.
 
+Reviews of spec 033 (the weapons when fishing mode is interrupted, five `/code-review high` rounds, 2026-12-01): the
+low items left; the others were fixed with tests, documented as accepted limits in
+[fishing-mode.md](architecture/fishing-mode.md) (two copies of one item ID; a weapon put on by hand in a fight), or
+are open `VERIFY` rows (V91, the Fishing channel's name).
+
+- **No hint after leaving fishing mode with the line out** (low, spec 033 review). The toggle key stays on the weapons
+  button while the weapons are owed, and a press in a fight brings them back, but a fight that starts then prints no
+  line saying so: the hint lives in Mode's `PLAYER_REGEN_DISABLED` handler, inside `if active`. Direction: the same
+  hint when the mode is off, a Fishing channel runs and `Gear.WeaponsDeferred()` is true.
+- **The hint misses a fight that starts while a weapon's swap still waits for its answer** (low, spec 033 review).
+  `RestoreSlots` checks the wait before the cast, so a fight within about 250 ms of the pole's swap queues the
+  weapons' restore instead of deferring it; `Gear.WeaponsDeferred()` is false and the old line is printed, though the
+  press works. Direction: base the hint on a Fishing channel and `Gear.WeaponsToReturn()`.
+
 ## History
 
 Every review of the shared catch database was closed with tests the same or the next day; the details are in the

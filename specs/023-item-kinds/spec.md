@@ -8,7 +8,7 @@
 
 **Input**: User description: "new fishing types". The author's request (translated): "kinds: add a quest group, and a
 kind for the fish you can hold in the hand: 10 Pound, 12, 15, 17 and so on". The design was agreed in a quiz on
-2026-11-23; research and decisions: [docs/extravaganza-research.md](../../docs/extravaganza-research.md), sections 9
+2026-11-23; research and decisions: [docs/research/extravaganza-research.md](../../docs/research/extravaganza-research.md), sections 9
 and 11.
 
 ## Clarifications

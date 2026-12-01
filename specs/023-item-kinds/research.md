@@ -1,7 +1,7 @@
 # Research: New Item Kinds and the Trophy Collection
 
 Decisions for the plan of spec 023. The game facts are in
-[docs/extravaganza-research.md](../../docs/extravaganza-research.md), section 9.
+[docs/research/extravaganza-research.md](../../docs/research/extravaganza-research.md), section 9.
 
 ## R1. The lists by ID, no in-game check
 

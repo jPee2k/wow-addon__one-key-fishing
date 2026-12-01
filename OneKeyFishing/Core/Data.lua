@@ -274,6 +274,16 @@ function ns.IsFishingSpell(spellID)
     return fishingSpellLookup[spellID] == true
 end
 
+-- True while the player is dead or a ghost, when the game refuses an equip (spec 033). A hunter's Feign Death is not
+-- death: no revival event ends it, so a restore held for one would wait for nothing.
+-- UnitIsFeignDeath("player") is true while the player feigns death (V92, accepted 2026-12-01).
+function ns.IsPlayerDead()
+    if UnitIsFeignDeath and UnitIsFeignDeath("player") then
+        return false
+    end
+    return UnitIsDeadOrGhost("player") == true
+end
+
 local function IsSpellKnown(spellID)
     if C_SpellBook and C_SpellBook.IsSpellKnown then
         return C_SpellBook.IsSpellKnown(spellID)

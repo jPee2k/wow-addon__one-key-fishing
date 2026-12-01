@@ -4,7 +4,7 @@ Pre-spec research (2026-11-23) for two roadmap items taken together: the helper 
 Extravaganza (the Booty Bay fishing contest) and new item kinds in the catch lists (a group for quest fish, a kind for
 the weighed "N Pound" fish). No code is written yet. The design quiz with the author's decisions is
 [section 11](#11-decisions-agreed-with-the-author-2026-11-23); the specs (023 kinds, released in 1.5.2; 025 the helper, after 024 the best places) are listed in
-[ROADMAP.md](ROADMAP.md).
+[ROADMAP.md](../ROADMAP.md).
 
 Sources and tags used below:
 
@@ -99,7 +99,7 @@ Sources and tags used below:
 | 274974 | Message in a Bottle | | 20 Tastyfish; reported as not sold live |
 
 - `ItemExtendedCost` 11642 = 1 coin; 11643-11646 = 1, 5, 10, 20 Tastyfish [DB2]. Which vendor sells what is server
-  data; the list comes from guides and OneCast, not checked in game ([fishing-investigation.md](fishing-investigation.md)
+  data; the list comes from guides and OneCast, not checked in game ([fishing-investigation.md](../fishing-investigation.md)
   lists the coin as open).
 - The 4 h expiry matters: Tastyfish caught on one Sunday do not last to the next.
 

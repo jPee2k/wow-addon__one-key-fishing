@@ -11,42 +11,10 @@ author more than the players. An item marked "an idea, not decided" needs a deci
 
 ## Open items
 
-- **The weapons when fishing mode is interrupted** (bugs, one spec with an in-game spike first; the author's choice,
-  2026-11-30): three cases where the pole stays in the hands, all in `Fishing/Gear.lua` and `Fishing/Mode.lua`.
-  Constitution Principle III lists what may start or finish a gear swap (a fight, a logout, the resume after a
-  `/reload`, a login): the spec settles a resurrection and the key press in a fight against it.
-  - *After a death* (seen 2026-11-29 at Azshara): after the character died in fishing mode the pole stayed in the hands;
-    `/okf debug` showed fishing mode off and `pending restore: slot 16 [Bigger Rock on Bigger Stick] -> 6367
-    (restoring)`. No death event is heard (`PLAYER_DEAD`, `PLAYER_ALIVE`, `PLAYER_UNGHOST`); an equip is likely refused
-    while dead or a ghost, and a refused swap sends no `PLAYER_EQUIPMENT_CHANGED` (spec 030), so the restore waits for
-    an answer that never comes. Direction: finish the pending restore once the character is alive again and out of
-    combat.
-  - *A fight that starts during a Fishing channel* (seen 2026-11-30 in the spike of spec 032): a mob hit the character
-    during a channel (the hit does not end it); fishing mode would leave after the fight, but the pole stayed in the
-    hands for the whole fight. `Mode.lua`'s `PLAYER_REGEN_DISABLED` handler calls `Gear.RestoreWeapons()`, the one
-    moment before the lockdown, but `C_Item.EquipItemByName` fails silently while channeling, so the restore waits for
-    the channel's end (`deferredSlots`, `Gear.lua` `OnCastEnd`); by then the lockdown blocks the addon's equip, and
-    `RestoreSlots` waits for the fight's end ([forever-api.md](forever-api.md), "How a Fishing cast ends").
-  - *Leaving fishing mode in a fight*: today the toggle key in a fight (`OneKeyFishing_ToggleMode`, plain Lua) only
-    sets `pendingExit` ("Leaving fishing mode after combat."); with "Leave fishing mode when attacked" on (the default)
-    that is set already, so the press adds nothing. The author wants the toggle key (the one that enters the mode) to
-    leave it in a fight with the weapons back at once.
-  - Direction for the last two: a player may swap weapons in a fight by hand or by a macro (`/equipslot`, a secure
-    command on a real key press), never armor. Before the fight (whenever the saved weapons change) the addon writes a
-    secure button's macro (`/stopcasting` if needed, `/equipslot 16 item:<ID>`, `/equipslot 17 item:<ID>`); the secure
-    combat handler (`_onstate-combat`, `Fishing/Action.lua`), which today only clears the overrides, binds the toggle
-    key (and perhaps the fishing key) to that button with `SetBindingClick`, the keys passed in as attributes before
-    the fight. One press in a fight brings the weapons back; the hat, the rest of the gear, the CVars and the camera
-    come back at the fight's end as today. `Gear` must take the press's `PLAYER_EQUIPMENT_CHANGED` as the weapons'
-    restore (spec 030), so nothing is equipped twice; to settle: the same item in both hands, a two-hander, a weapon
-    gone from the bags during the fight.
-  - To check in game first: a plain macro `/equipslot 16 <weapon>` in a fight; the same during a Fishing channel in a
-    fight, alone and after `/stopcasting` in one press; then the addon's secure button bound by `SetBindingClick` in
-    the combat handler; and what an equip answers while dead or a ghost.
 - **A helper for the Stranglethorn Fishing Extravaganza** (spec 025, after 024): notices before and during the contest,
   the Tastyfish counter, rare fish notices, a settings page, its own tab and minimap menu entry (the window's fourth tab
   and the "Catalog" entry come with spec 024), `/okf event`. Research and the agreed decisions:
-  [extravaganza-research.md](extravaganza-research.md), section 11.
+  [research/extravaganza-research.md](research/extravaganza-research.md), section 11.
 - **Controller support** (an idea, not decided): fish with a gamepad, the two bindings on its buttons. Other fishing
   addons for WoW Forever offer it (seen on their CurseForge pages, 2026-11-20). To check in game before a spec: whether
   the game's gamepad mode (`GamePadEnable`) lets the addon's two bindings take a pad button; whether the override
@@ -75,7 +43,7 @@ author more than the players. An item marked "an idea, not decided" needs a deci
 - **The Wide-Brimmed Fishing Hat as a lure** (259846, use spell 1265220, enchant 263, +25 for 10 minutes): the fishing
   key applies only the lures of `GameData/Lures.lua`, which lacks the hat (and "Secret" Bait 268880; Camper's Lure
   291005 is there since spec 020). The hat is worn, not in the bags: a use of an equipped item with its cooldown. Left
-  out of spec 028 ([luremaster-research.md](luremaster-research.md), decision L18).
+  out of spec 028 ([research/luremaster-research.md](research/luremaster-research.md), decision L18).
 - **A settings page for the notifications**: one page for every notice ([notifications.md](notifications.md)). The
   switches that are spread over other pages move there with their saved keys unchanged ("Show catch notifications",
   "Remind me about the next Fishing rank", "Warn when a camp bonus is ending", "Warn when Luremaster has no lure", and
@@ -93,7 +61,7 @@ author more than the players. An item marked "an idea, not decided" needs a deci
   tabs, the settings pages) are looked at the same way in its spec.
 - **Day and night fish**: some fish bite only by day or by night (Raw Sunscale Salmon left Lake Elune'ara and Raw
   Nightfin Snapper rose from 11 % to 34 % near 18:00 server time, the Luremaster spike of 2026-11-27/28,
-  [luremaster-research.md](luremaster-research.md) section 6). The catch database mixes both, so a place's chances are
+  [research/luremaster-research.md](research/luremaster-research.md) section 6). The catch database mixes both, so a place's chances are
   an average over the hours its players fished; a filter or a note would need the cast's game time stored.
 - **Hostile towns in the best places** (after spec 026): "Safe for me" hides the other faction's zones but not its towns
   inside contested zones (Tarren Mill and Southshore, Astranaar and Splintertree Post, Theramore and Brackenwall

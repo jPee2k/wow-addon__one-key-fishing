@@ -2,7 +2,7 @@
 
 The code built on assumptions only the game can confirm carries `-- VERIFY(<id>): <what>`. This feature adds no
 marker: every call it relies on was measured in the spike of 2026-11-27/28
-([docs/luremaster-research.md](../../docs/luremaster-research.md), section 6, and
+([docs/research/luremaster-research.md](../../docs/research/luremaster-research.md), section 6, and
 [docs/checklists/luremaster.md](../../docs/checklists/luremaster.md)).
 
 Seen in game, no marker: the rank from `C_Traits.GetConfigIDByTreeID(1187)` and `GetNodeInfo(..., 110293)`,

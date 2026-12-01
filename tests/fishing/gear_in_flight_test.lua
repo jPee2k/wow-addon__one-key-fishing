@@ -440,3 +440,30 @@ test("the debug state shows the waiting slots and the queued action", function()
     slots, action = ns.Gear.DebugState()
     eq(action, "restore all", "still all")
 end)
+
+-- The toggle key in a fight (spec 033, review round 3): a fight that starts before the pole's answer still finds the
+-- weapons to bring back, though the main hand shows the old weapon until the answer; an item no longer owned is not
+-- asked for, and the key keeps its own binding.
+test("a fight before the pole's answer: the toggle key's press still brings the weapon and the shield", function()
+    reset()
+    bag_items[WEAPON], bag_items[SHIELD] = 1, 1
+    spell_names[7620] = "Fishing"
+    ns.Mode.Enter()
+    eq(inventory[MAIN], WEAPON, "the answer not yet in: the old weapon shows")
+    in_combat = false -- PLAYER_REGEN_DISABLED runs before the lockdown
+    fire("PLAYER_REGEN_DISABLED")
+    local text = OneKeyFishingWeaponsButton:GetAttribute("macrotext") or ""
+    assert(text:find("/equipslot [combat] 16 item:" .. WEAPON, 1, true), "the weapon in the macro text: " .. text)
+    assert(text:find("/equipslot [combat] 17 item:" .. SHIELD, 1, true), "the shield in the macro text: " .. text)
+    in_combat = false
+    fire("PLAYER_REGEN_ENABLED")
+end)
+
+test("a weapon no longer owned is not asked for by the press", function()
+    reset()
+    bag_items[WEAPON], bag_items[SHIELD] = nil, nil
+    ns.Mode.Enter()
+    land_pole()
+    eq(ns.Gear.WeaponsToReturn(), nil, "nothing to bring back")
+    eq(OneKeyFishingWeaponsButton:GetAttribute("macrotext"), nil, "no macro text")
+end)

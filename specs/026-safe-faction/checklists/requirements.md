@@ -33,5 +33,5 @@
 
 - Map IDs and the game's area data are game data (the rule "by ID, never by name"), not implementation details; the
   table's source build is named so the in-game check (SC-003) can be traced.
-- Every decision comes from the author's quiz of 2026-11-24 (docs/best-places-research.md, section 4); no
+- Every decision comes from the author's quiz of 2026-11-24 (docs/research/best-places-research.md, section 4); no
   clarification is left open.

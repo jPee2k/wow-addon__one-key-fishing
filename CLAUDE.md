@@ -16,9 +16,10 @@ such as `Core/Core.lua` or `Locales/enUS.lua` are inside `OneKeyFishing/`, which
 
 - **Blizzard's UI Add-On Policy.** Every game action (cast, hook, use item) happens on a real key press through
   secure buttons and override bindings. No automatic reaction to the bobber splash, no external tools. Fishing
-  mode's gear swap starts and ends on a key press (or by constitution III: a fight, a logout, the resume after a
-  `/reload`, a login) and may finish after the game's answer (or the end of the wait for it), a cast, a fight or a
-  login; nothing else starts one.
+  mode's gear swap starts and ends on a key press (or by constitution III: a fight, a death, a logout, the resume
+  after a `/reload`, a login) and may finish after the game's answer (or the end of the wait for it), a cast, a fight,
+  a revival or a login; nothing else starts one. In a fight the weapons come back only on the player's press of the
+  toggle key, through the addon's secure button (the game's own equip command); the addon never ends a cast itself.
 - **By ID, never by name.** The game client can run in any language, so game data is matched by ID.
 - **English is the development language.** Code, identifiers, comments, documentation (`README.md`, `docs/`,
   `specs/`, `CHANGELOG.md`, this file), commit messages, branch names and pull requests are in English, whatever
@@ -35,7 +36,7 @@ such as `Core/Core.lua` or `Locales/enUS.lua` are inside `OneKeyFishing/`, which
   `/dump`) is at most 255 characters, the chat line's limit (a longer one is cut and fails): count it with a tool
   before giving it, and split a longer one into several. Code built on an assumption only the game can
   confirm carries `-- VERIFY(<id>): <what>`, explained in the feature's `verification.md` (features 001 to 006,
-  008, 009, 013, 016, 018, 019, 020, 022, 024, 026, 027, 028, 029, 030, 031 and 032 have one); a marker is removed only after the author confirms the behaviour in game, or when the
+  008, 009, 013, 016, 018, 019, 020, 022, 024, 026, 027, 028, 029, 030, 031, 032 and 033 have one); a marker is removed only after the author confirms the behaviour in game, or when the
   author accepts the assumption without a check (its `verification.md` row then says "Accepted" and what happens
   if it is wrong).
 
@@ -106,9 +107,9 @@ folder only for a new area, with its document in `docs/architecture/` and its fo
 | `Core/Core.lua` | events, the message bus `ns.On` / `ns.Fire`, each handler run through `ns.Safe` (the error log, also the actions the game blocked: `ns.RecordEntry`, `ns.NoteMenu`), chat output and popups, saved variables and migrations, the slash dispatcher | [core.md](docs/architecture/core.md) |
 | `Core/Data.lua` | shared helpers (the Fishing spell and bobber checks, bag iterator, names and the own name, text folding, base32, SHA-256, rolling counts) | [core.md](docs/architecture/core.md) |
 | `Core/MapPin.lua` | the game's map pin with its tracking (the minimap's arrow; the map stays closed), and chat map links: every pin of the addon (the next rank, the catalog) | [core.md](docs/architecture/core.md) |
-| `Fishing/Gear.lua`, `Fishing/Bags.lua`, `Fishing/Camera.lua` | the fishing gear swap; lures and fished containers; the camera zoom | [fishing-mode.md](docs/architecture/fishing-mode.md) |
-| `Fishing/Action.lua` | the single fishing key: secure button, override bindings, `INTERACTTARGET` while channeling | [fishing-mode.md](docs/architecture/fishing-mode.md) |
-| `Fishing/Mode.lua` | enter and exit fishing mode, restore after `/reload`, logout, crash | [fishing-mode.md](docs/architecture/fishing-mode.md) |
+| `Fishing/Gear.lua`, `Fishing/Bags.lua`, `Fishing/Camera.lua` | the fishing gear swap (nothing asked while dead or a ghost: the restore waits for the revival, spec 033); lures and fished containers; the camera zoom | [fishing-mode.md](docs/architecture/fishing-mode.md) |
+| `Fishing/Action.lua` | the single fishing key: secure button, override bindings, `INTERACTTARGET` while channeling; the toggle key in a fight (spec 033): while the mode is on, and after it while its weapons are owed, it clicks the weapons button, whose macro text (written out of combat from the gear record) ends a Fishing channel and equips the weapons | [fishing-mode.md](docs/architecture/fishing-mode.md) |
+| `Fishing/Mode.lua` | enter and exit fishing mode, restore after `/reload`, logout, crash; a death ends it, no entry while dead (spec 033) | [fishing-mode.md](docs/architecture/fishing-mode.md) |
 | `Catch/Catch.lua` | casts and loot become `FISH_CAUGHT` / `FISH_MISSED`; `ns.Catch` (spec 032): a cast without loot judged a miss or cut short (`IsCut`), the last judgments for `/okf debug` (`Describe`) | [catch-and-stats.md](docs/architecture/catch-and-stats.md) |
 | `Catch/Prices.lua`, `Catch/Auction.lua` | item values, their auction price from the own scan or from Auctionator; auction scans | [catch-and-stats.md](docs/architecture/catch-and-stats.md) |
 | `Fishing/Skill.lua` | the Fishing rank, rank names, the next-rank advice and its notices | [fishing-mode.md](docs/architecture/fishing-mode.md) |
@@ -251,7 +252,13 @@ go there.
   to 17853); pool loot comes from the bobber (35591), like open
   water; `GetExploredAreaIDsAtPosition` gives map regions, often not the subzone.
 - `C_Item.EquipItemByName` is protected in combat, weapons too (only `PLAYER_REGEN_DISABLED` runs before the
-  lockdown).
+  lockdown). The game's own `/equipslot [combat] 16 item:<ID>` in a secure button's macro text, clicked by an override
+  set before the fight, equips in the lockdown, and `/stopcasting [channeling:<name>]` before it ends a Fishing channel
+  in the same press; `SpellStopCasting` from addon code is blocked ("ForceTaint_Strong", 2026-11-30, spec 033).
+- A death: `PLAYER_DEAD` comes still in the lockdown, then `PLAYER_REGEN_ENABLED` in the same frame. An equip while
+  dead or a ghost is refused (`UI_ERROR_MESSAGE` 174 "You can't do that when you're dead.", no
+  `PLAYER_EQUIPMENT_CHANGED`). The release fires `PLAYER_ALIVE` with the character a ghost, the revival at the corpse
+  `PLAYER_UNGHOST` (2026-11-30, spec 033).
 - An equip swap is answered 150 to 250 ms after the call (`PLAYER_EQUIPMENT_CHANGED` per slot, the second value true
   when the slot became empty); until then the slot still shows the old item and `IsInventoryItemLocked` is false. A
   refused swap sends no `PLAYER_EQUIPMENT_CHANGED` (spec 030: a restore judged in that window lost the weapons).

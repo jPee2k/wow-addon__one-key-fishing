@@ -1,6 +1,6 @@
 -- tests/fishing/luremaster_spike_data.lua: the catches of the Luremaster spike (2026-11-27/28, enUS, build
--- 1.60.1.71139; docs/luremaster-research.md section 6, docs/checklists/luremaster.md) as a test fixture, made once
--- from the throwaway logger's saved file. Data only, not a test. One entry per caught cast, in the log's order:
+-- 1.60.1.71139; docs/research/luremaster-research.md section 6, docs/checklists/luremaster.md) as a test fixture, made
+-- once from the throwaway logger's saved file. Data only, not a test. One entry per caught cast, in the log's order:
 -- map: the map ID; session: the spike's label (A no lure and no camp, B a lure, C the Hut, D the Hut and a lure, E
 -- the Hut and Bright Baubles at Tanaris); lure: the pole's temporary enchant at the cast's start, or false; camp:
 -- the camp bonus mask (1 the Rack, 2 the Hut); rank: Luremaster's rank, or false when not read; slots: the loot

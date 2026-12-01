@@ -105,3 +105,85 @@ test("an attack with the mode off: no line", function()
     in_combat = false
     fire("PLAYER_REGEN_ENABLED")
 end)
+
+-- The hint at a fight's start (specs/033-weapons-interrupted, contracts/weapons-key.md M3): a Fishing channel keeps the
+-- weapons from coming back before the lockdown, so the line names the toggle key whose press brings them.
+local function HintFight(toggleKeys, channel, otherCast)
+    bag_items[101], bag_items[102] = 1, 1 -- owe_gear's weapons, in the bags
+    bindings["ONEKEYFISHING_TOGGLE"] = toggleKeys
+    enter_fishing_mode()
+    owe_gear()
+    equip_calls, chat = {}, {}
+    local realCasting = UnitCastingInfo
+    if channel then
+        channel_info = { "Fishing", "", 0, GetTime() * 1000, GetTime() * 1000 + 30000, false, false, 7620 }
+        fire("UNIT_SPELLCAST_CHANNEL_START", "player", nil, 7620)
+    end
+    if otherCast then
+        UnitCastingInfo = function() return "Hearthstone" end
+    end
+    in_combat = false -- PLAYER_REGEN_DISABLED runs before the lockdown
+    fire("PLAYER_REGEN_DISABLED")
+    UnitCastingInfo = realCasting
+    if channel then
+        channel_info = nil
+        in_combat = true
+        fire("UNIT_SPELLCAST_CHANNEL_STOP", "player", nil, 7620)
+    end
+    EndFight()
+end
+
+test("a fight during a Fishing channel names the toggle key instead of the old line", function()
+    ns.db.settings.exitOnCombat = true
+    HintFight({ "SHIFT-`" }, true)
+    eq(chat_count((L["Press %s to take your weapons back."]):format("Shift-`")), 1, "the hint with the key's text")
+    eq(chat_count(LEAVING), 0, "not the old line")
+end)
+
+test("the old line without a toggle key, without a channel, during another cast", function()
+    HintFight({}, true)
+    eq(chat_count(LEAVING), 1, "no toggle key: the old line")
+    HintFight({ "F8" }, false)
+    eq(chat_count(LEAVING), 1, "no channel (the weapons come back): the old line")
+    HintFight({ "F8" }, false, true)
+    eq(chat_count(LEAVING), 1, "another cast: the old line")
+    eq(chat_count((L["Press %s to take your weapons back."]):format("F8")), 0, "no hint")
+end)
+
+test("a fight during a channel with the setting off: no line", function()
+    ns.db.settings.exitOnCombat = false
+    bindings["ONEKEYFISHING_TOGGLE"] = { "F8" }
+    enter_fishing_mode()
+    owe_gear()
+    chat = {}
+    channel_info = { "Fishing", "", 0, GetTime() * 1000, GetTime() * 1000 + 30000, false, false, 7620 }
+    fire("UNIT_SPELLCAST_CHANNEL_START", "player", nil, 7620)
+    in_combat = false
+    fire("PLAYER_REGEN_DISABLED")
+    eq(#chat, 0, "no line")
+    channel_info = nil
+    fire("UNIT_SPELLCAST_CHANNEL_STOP", "player", nil, 7620)
+    in_combat = false
+    ns.Mode.Exit()
+    ns.db.settings.exitOnCombat = true
+end)
+
+test("the fishing key in the fight does not bury the hint with the leaving line", function()
+    ns.db.settings.exitOnCombat = true
+    bindings["ONEKEYFISHING_TOGGLE"] = { "F8" }
+    enter_fishing_mode()
+    owe_gear()
+    bag_items[101], bag_items[102] = 1, 1
+    chat = {}
+    channel_info = { "Fishing", "", 0, GetTime() * 1000, GetTime() * 1000 + 30000, false, false, 7620 }
+    fire("UNIT_SPELLCAST_CHANNEL_START", "player", nil, 7620)
+    in_combat = false
+    fire("PLAYER_REGEN_DISABLED")
+    in_combat = true
+    OneKeyFishing_ActionKeyIdle()
+    eq(chat_count((L["Press %s to take your weapons back."]):format("F8")), 1, "the hint")
+    eq(chat_count(LEAVING), 0, "no leaving line within 5 s")
+    channel_info = nil
+    fire("UNIT_SPELLCAST_CHANNEL_STOP", "player", nil, 7620)
+    EndFight()
+end)

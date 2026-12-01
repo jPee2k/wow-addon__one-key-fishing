@@ -68,6 +68,7 @@ local function BuildReport()
             Value(InCombatLockdown()))
         add("keys: fishing action [%s], toggle [%s], interact with target [%s]",
             Keys("ONEKEYFISHING_ACTION"), Keys("ONEKEYFISHING_TOGGLE"), Keys("INTERACTTARGET"))
+        add("toggle key in a fight: %s", ns.Action.DescribeWeapons())
     end)
 
     Section(lines, "Fishing", function()
@@ -144,6 +145,10 @@ local function BuildReport()
         for slot, entry in pairs(swap or {}) do
             add("pending restore: slot %d %s -> %s%s", slot, tostring(entry.previous), tostring(entry.equipped),
                 entry.restoring and " (restoring)" or "")
+        end
+        local wait = ns.Gear.DescribeWait()
+        if wait then
+            add("restore waits for: %s", wait)
         end
         local inFlight, queuedAction = ns.Gear.DebugState()
         add("swap in flight: %s, queued: %s", #inFlight > 0 and table.concat(inFlight, " ") or "none",

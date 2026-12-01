@@ -63,6 +63,10 @@
 --   channel_info = { name, ... }        UnitChannelInfo("player") returns these values (nil: not channeling)
 --   known_spells[spellID] = true        C_SpellBook.IsSpellKnown and IsSpellKnown
 --   Frame:SetAttribute / GetAttribute   stored per frame (a secure snippet can be read back)
+--   player_dead = true, player_ghost = true   UnitIsDead / UnitIsGhost / UnitIsDeadOrGhost("player"); player_feign =
+--                                       true: UnitIsFeignDeath("player")
+--                                       (specs/033-weapons-interrupted; default false: alive)
+--   spell_names[spellID] = "Fishing"    C_Spell.GetSpellName (nil by default)
 -- Helpers: enter_fishing_mode(), owe_gear(), equipped_slots(), chat_count(text), cut_cast(seconds) (a cast cut short
 -- before a bite, specs/032-honest-misses).
 -- The fishing sounds (specs/013-fishing-sounds):
@@ -2527,6 +2531,29 @@ equip_calls = {}
 inventory = {}
 override_bindings = {}
 known_spells = {}
+player_dead, player_ghost = false, false
+spell_names = {}
+
+function UnitIsDead(unit)
+    return unit == "player" and player_dead == true
+end
+
+function UnitIsGhost(unit)
+    return unit == "player" and player_ghost == true
+end
+
+function UnitIsDeadOrGhost(unit)
+    return UnitIsDead(unit) or UnitIsGhost(unit)
+end
+
+-- A hunter's Feign Death (player_feign = true): the game may read it as dead; the addon must not.
+function UnitIsFeignDeath(unit)
+    return unit == "player" and player_feign == true
+end
+
+C_Spell.GetSpellName = function(spellID)
+    return spell_names[spellID]
+end
 
 C_Item.EquipItemByName = function(item, slot)
     table.insert(equip_calls, { item = item, slot = slot })

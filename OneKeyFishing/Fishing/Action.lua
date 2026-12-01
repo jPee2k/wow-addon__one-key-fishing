@@ -28,11 +28,39 @@ owner:SetAttribute("_onstate-combat", [[
 ]])
 RegisterStateDriver(owner, "combat", "[combat] 1; 0")
 
+-- The toggle key in a fight (spec 033): while fishing mode is on, the keys bound to "Toggle fishing mode" click this
+-- hidden secure button. Its macro text, written out of combat from the gear record, ends a Fishing channel and puts the
+-- weapons back, each line only in a fight ([combat]); out of combat a click equips nothing, and PostClick runs the
+-- toggle as the key's own binding does. Seen in game (spike of 2026-11-30): an override set before a fight stays
+-- through it, the game's /equipslot from a secure click equips in the lockdown, and /stopcasting before it ends the
+-- channel in the same press. The overrides have their own owner: the [combat] handler above clears only the fishing
+-- key's. The addon never ends a cast itself (SpellStopCasting is blocked for addon code).
+local WEAPONS_BUTTON_NAME = "OneKeyFishingWeaponsButton"
+local weaponsButton = CreateFrame("Button", WEAPONS_BUTTON_NAME, UIParent, "SecureActionButtonTemplate")
+-- One action and one PostClick per press, on the down edge like the key's own binding (seen in game, spike W2).
+weaponsButton:RegisterForClicks("AnyDown")
+weaponsButton:SetAttribute("useOnKeyDown", true)
+weaponsButton:SetAttribute("type", "macro")
+weaponsButton:SetScript("PostClick", function()
+    -- With the mode off the key is here only to bring the owed weapons back (an exit with the line out, a death): in a
+    -- fight that is all it does, as an entry is refused there anyway ("Cannot enter fishing mode in combat." would
+    -- follow a press that worked).
+    if InCombatLockdown() and not ns.Mode.IsActive() then
+        return
+    end
+    ns.Mode.Toggle()
+end)
+local toggleOwner = CreateFrame("Frame", "OneKeyFishingToggleOwner", UIParent)
+
 local enabled = false
 local paused = false -- in a fight the secure handler has dropped the key's overrides (spec 009)
 local channeling = false
 local fishingSpellID
 local keys = {}
+local toggleKeys = {} -- the keys of "Toggle fishing mode" bound to the weapons button (empty: none bound)
+local weaponsText -- the weapons button's macro text as last set (nil: nothing to bring back)
+local weaponsStop -- the spell name its /stopcasting line names, for the report
+local weaponsMain, weaponsOff -- the item IDs its /equipslot lines name, for the report
 
 -- What the next press should do, by priority: apply a lure, open a fished container, cast.
 -- Returns kind ("lure" | "open" | "cast") and its arguments.
@@ -77,9 +105,9 @@ button:SetScript("PreClick", function(self)
     end
 end)
 
-local function BoundKeys()
+local function BoundKeys(binding)
     local list = {}
-    local key1, key2 = GetBindingKey("ONEKEYFISHING_ACTION")
+    local key1, key2 = GetBindingKey(binding or "ONEKEYFISHING_ACTION")
     if key1 then
         table.insert(list, key1)
     end
@@ -119,6 +147,83 @@ local function Bind()
     end
 end
 
+-- The keys of "Toggle fishing mode" (one or two; none: an empty list).
+function Action.ToggleKeys()
+    return BoundKeys("ONEKEYFISHING_TOGGLE")
+end
+
+-- The toggle keys click the weapons button while fishing mode is on, and after it while its weapons are still owed (an
+-- exit with the line out waits for the cast's end, a death for the revival): a fight that starts then is met by the
+-- same press. Out of combat a click is the key's own toggle (PostClick), so nothing changes for the player. Out of
+-- combat only; rebound only when the keys or the need changed.
+local function UpdateToggleBinding()
+    if InCombatLockdown() then
+        return
+    end
+    local fresh = (enabled or weaponsText) and Action.ToggleKeys() or {}
+    local same = #fresh == #toggleKeys
+    for i, key in ipairs(fresh) do
+        same = same and toggleKeys[i] == key
+    end
+    if same then
+        return
+    end
+    toggleKeys = fresh
+    ClearOverrideBindings(toggleOwner)
+    for _, key in ipairs(toggleKeys) do
+        SetOverrideBindingClick(toggleOwner, true, key, WEAPONS_BUTTON_NAME, "LeftButton")
+    end
+end
+
+-- Writes the weapons button's macro text from the gear record (contract A2), out of combat only: in the lockdown the
+-- text of the fight's start stays, and PLAYER_REGEN_ENABLED catches up. The main-hand line only with a main hand to
+-- bring back (an empty hand brings nothing, D9), the off hand's only with it, the /stopcasting line only with them.
+function Action.RefreshWeapons()
+    if InCombatLockdown() then
+        return
+    end
+    local main, off = ns.Gear.WeaponsToReturn()
+    local text, stop
+    if main then
+        local lines = {}
+        local spellID = fishingSpellID or ns.GetFishingSpellID()
+        stop = spellID and C_Spell.GetSpellName(spellID)
+        if stop then
+            -- The condition takes a name: the client's own, read by the spell's ID (Principle II).
+            -- [channeling:<spellID>] does nothing (seen 2026-12-01); the name matched 7620 in English (V91, accepted
+            -- for the other ranks and languages).
+            table.insert(lines, ("/stopcasting [combat,channeling:%s]"):format(stop))
+        end
+        -- item:<ID>: a bare number would be read as an inventory slot (SecureCmdItemParse).
+        table.insert(lines, ("/equipslot [combat] %d item:%d"):format(ns.GameData.EquipSlots.mainHand, main))
+        if off then
+            -- Two identical one-handed weapons are assumed to fill both hands in one press (V89, accepted).
+            table.insert(lines, ("/equipslot [combat] %d item:%d"):format(ns.GameData.EquipSlots.offHand, off))
+        end
+        text = table.concat(lines, "\n")
+    end
+    weaponsStop, weaponsMain, weaponsOff = stop, main, off
+    if text ~= weaponsText then
+        weaponsText = text
+        weaponsButton:SetAttribute("macrotext", text)
+    end
+    UpdateToggleBinding()
+end
+
+-- For /okf debug: the toggle keys bound to the weapons button and what a press in a fight brings back.
+function Action.DescribeWeapons()
+    if #toggleKeys == 0 then
+        return "not bound"
+    end
+    -- What the press runs: the macro text as last written (fixed in a fight), not the record as it is now.
+    local what = "nothing"
+    if weaponsText then
+        what = ("main %d, off %s%s"):format(weaponsMain, tostring(weaponsOff),
+            weaponsStop and (", stops " .. weaponsStop) or "")
+    end
+    return ("%s -> %s"):format(table.concat(toggleKeys, ", "), what)
+end
+
 -- Returns false (with a chat hint) when the key cannot work yet.
 function Action.Enable()
     local spellID = ns.GetFishingSpellID()
@@ -144,6 +249,7 @@ function Action.Enable()
     end
     -- `channeling` is left to CHANNEL_STOP: re-entering during a cast must still bind the hook.
     Bind()
+    Action.RefreshWeapons() -- and the toggle keys
     return true
 end
 
@@ -154,6 +260,7 @@ function Action.Disable()
     if not InCombatLockdown() then
         ClearOverrideBindings(owner)
     end
+    UpdateToggleBinding() -- kept while the weapons are still owed
     ns.Fire("ACTION_STATE", nil)
 end
 
@@ -179,9 +286,18 @@ end
 
 -- Our own overrides fire this event too, so rebind only when the keys really changed.
 ns.RegisterEvent("UPDATE_BINDINGS", function()
-    if enabled and not InCombatLockdown() and RefreshKeys() then
+    if InCombatLockdown() then
+        return
+    end
+    if enabled and RefreshKeys() then
         Bind()
     end
+    UpdateToggleBinding()
+end)
+
+-- The gear record changes with every answered swap (an entry, a restore, a slot the player changed by hand).
+ns.RegisterEvent("PLAYER_EQUIPMENT_CHANGED", function()
+    Action.RefreshWeapons()
 end)
 
 function Action.IsChanneling()
@@ -195,6 +311,7 @@ function Action.IsPaused()
 end
 
 ns.RegisterEvent("PLAYER_REGEN_DISABLED", function()
+    Action.RefreshWeapons() -- the last moment before the lockdown
     if enabled then
         paused = true
         ns.Fire("ACTION_STATE", "paused")
@@ -204,6 +321,7 @@ end)
 -- Runs before Mode's handler (TOC order), which rebinds the key or leaves the mode; both fire ACTION_STATE again.
 ns.RegisterEvent("PLAYER_REGEN_ENABLED", function()
     paused = false
+    Action.RefreshWeapons() -- a record changed in the fight
 end)
 
 ns.RegisterEvent("UNIT_SPELLCAST_CHANNEL_START", function(_, unit, _, spellID)
