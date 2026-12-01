@@ -10,7 +10,7 @@
 'Safe for me'." The author's request (translated): "Safe for me ignores factions. On a PvP server that matters: an
 Alliance character should see Alliance and contested zones, a Horde character Horde and contested zones." The
 research and the decisions of the author's quiz of 2026-11-24 are in
-[docs/best-places-research.md](../../docs/best-places-research.md), section 4.
+[docs/research/best-places-research.md](../../docs/research/best-places-research.md), section 4.
 
 ## Clarifications
 

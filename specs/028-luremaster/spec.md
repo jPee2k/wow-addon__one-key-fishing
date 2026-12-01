@@ -8,7 +8,7 @@
 
 **Input**: User description: "The Luremaster Legacy talent: keep its extra fish out of the shared catch data and show
 its part on its own." The design was agreed in two quizzes with the author (2026-11-26, and after the in-game spike
-on 2026-11-28); research, decisions and the spike's results: [docs/luremaster-research.md](../../docs/luremaster-research.md),
+on 2026-11-28); research, decisions and the spike's results: [docs/research/luremaster-research.md](../../docs/research/luremaster-research.md),
 sections 4 (L1 to L18 and the revision R1 to R13, which wins where they disagree) and 6.
 
 ## Clarifications

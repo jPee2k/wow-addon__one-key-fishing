@@ -62,7 +62,8 @@ How they differ:
 | Notice | Text | Source |
 |---|---|---|
 | Fishing mode on / off | "Fishing mode %s." with "ON" (green) or "OFF" (red) | `Fishing/Mode.lua` |
-| Fishing mode refused | "Cannot enter fishing mode in combat."; "Fishing mode needs a free bag slot for %s." | `Fishing/Mode.lua`, `Fishing/Gear.lua` |
+| Fishing mode refused | "Cannot enter fishing mode in combat."; "Cannot enter fishing mode while dead." (spec 033); "Fishing mode needs a free bag slot for %s." | `Fishing/Mode.lua`, `Fishing/Gear.lua` |
+| A fight starts during a Fishing cast with "Leave fishing mode when attacked" on (the weapons stay in the bags) | "Press %s to take your weapons back." with the first toggle key (instead of "Leaving fishing mode after combat."; spec 033) | `Fishing/Mode.lua` |
 | The fishing key pressed when it cannot act (the same line at most every 5 s) | "Fishing mode is off. Press your 'Toggle fishing mode' key first."; "Leaving fishing mode after combat."; "The fishing key is paused in combat." | `Fishing/Mode.lua` |
 | Settings restored after a crash or a logout in fishing mode | "Restored game settings from an unfinished fishing session." | `Fishing/Mode.lua` |
 | The toggle key without Fishing or a binding | "You have not learned Fishing."; "No key is bound to 'Fishing action'. Bind one in Options -> Keybindings -> AddOns -> OneKeyFishing." | `Fishing/Action.lua` |

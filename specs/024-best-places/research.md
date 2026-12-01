@@ -1,7 +1,7 @@
 # Research: The Best Places to Farm, and the Three-Level Place List
 
 Decisions for the plan of spec 024. The game and data facts behind them are in
-[docs/best-places-research.md](../../docs/best-places-research.md), section 1.
+[docs/research/best-places-research.md](../../docs/research/best-places-research.md), section 1.
 
 ## R1. Gold per hour from the views
 

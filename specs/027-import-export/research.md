@@ -1,7 +1,7 @@
 # Research: Import and Export of Catch Records
 
 Phase 0 of [plan.md](plan.md). The background (what limits the exchange, the export-string pattern) is in
-[docs/import-export-research.md](../../docs/import-export-research.md).
+[docs/research/import-export-research.md](../../docs/research/import-export-research.md).
 
 ## R1. The string's shape
 

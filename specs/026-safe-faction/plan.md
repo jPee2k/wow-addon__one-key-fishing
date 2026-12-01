@@ -3,7 +3,7 @@
 **Branch**: `026-safe-faction` | **Date**: 2026-11-24 | **Spec**: [spec.md](spec.md)
 
 **Input**: Feature specification from `specs/026-safe-faction/spec.md`; the research and the author's quiz of
-2026-11-24 ([docs/best-places-research.md](../../docs/best-places-research.md), section 4).
+2026-11-24 ([docs/research/best-places-research.md](../../docs/research/best-places-research.md), section 4).
 
 ## Summary
 
@@ -54,7 +54,7 @@ and the filter reads it with the character's faction when the list is read; one 
   the VERIFY feature list), `docs/architecture/game-data.md`, `docs/architecture/catalog.md`,
   `docs/forever-api.md` (after the check), `specs/026-safe-faction/verification.md`,
   `docs/checklists/best-places.md` (the check steps) and its row in `docs/checklists/README.md`, `docs/README.md`,
-  `docs/ROADMAP.md` (hostile towns, the known limit; research R8), `docs/best-places-research.md` (a pointer to this
+  `docs/ROADMAP.md` (hostile towns, the known limit; research R8), `docs/research/best-places-research.md` (a pointer to this
   spec).
 
 ## Constitution Check

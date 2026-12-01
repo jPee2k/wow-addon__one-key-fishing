@@ -9,7 +9,7 @@
 **Input**: User description: "best farming places". The author's request (translated): "the best farming place by
 skill, level and auction price"; and "a three-level list: today the catalog shows Wetlands, then Baradin Bay, Baradin
 Bay, Baradin Bay; the subzones should be grouped so there are no duplicates, and they open into the list with pins".
-The design was agreed in a quiz on 2026-11-23: [docs/best-places-research.md](../../docs/best-places-research.md).
+The design was agreed in a quiz on 2026-11-23: [docs/research/best-places-research.md](../../docs/research/best-places-research.md).
 
 ## Clarifications
 

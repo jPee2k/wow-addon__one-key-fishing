@@ -10,10 +10,14 @@ The addon MUST stay within Blizzard's UI Add-On Development Policy at all times.
   press, through secure action buttons and override bindings.
 - Equipping and unequipping the player's own gear belongs to fishing mode, which MUST start and
   end only on a real key press or by Principle III (the exit at a fight's start, a fight's end,
-  a logout, the resume after a `/reload`, the login after a crash). The swap MAY finish later,
-  once the game answered an earlier swap or the wait for that answer ran out, a cast ended, a
-  fight ended or the player logged in; nothing else MAY start a swap, and no gear change reacts
-  to the bobber, a catch or any other game event by itself.
+  a death, a logout, the resume after a `/reload`, the login after a crash). The swap MAY finish
+  later, once the game answered an earlier swap or the wait for that answer ran out, a cast
+  ended, a fight ended, the character was alive again after a death, or the player logged in;
+  nothing else MAY start a swap, and no gear change reacts to the bobber, a catch or any other
+  game event by itself.
+- In a fight the weapons MAY return only on the player's own press of the key that toggles
+  fishing mode, through the addon's secure button running the game's own equip command (main and
+  off hand only); the addon MUST NOT end a cast by itself.
 - The addon MUST NOT react by itself to game events that would replace a player decision: no
   automatic hook on the bobber splash, no sound monitoring, no timed or chained actions (the
   finishing of a fishing mode swap above is not one).
@@ -62,7 +66,11 @@ settings and the gear back, and the camera whenever the mode ends in the same se
   there.
 - Combat rules MUST be honoured: protected changes wait until combat ends. Equipping is protected
   in combat, weapons too: the weapons return when the fight starts, before the combat lockdown
-  (`PLAYER_REGEN_DISABLED`), and everything else after it ends.
+  (`PLAYER_REGEN_DISABLED`), or in the fight on the player's press of the toggle key through the
+  addon's secure button (Principle I); everything else returns after the fight ends.
+- A death ends fishing mode: the CVars and the camera come back at once, the gear once the
+  character is alive again. No equip is asked of the game while the character is dead or a
+  ghost (the game refuses it); the restore waits, also through a `/reload` or a login.
 - A renamed, moved or reshaped saved field MUST bump `DB_SCHEMA` with a migration; defaults fill
   missing keys without overwriting player data.
 
@@ -167,4 +175,4 @@ development guidance and MUST stay consistent with it.
 - Every spec, plan and review MUST check compliance with the principles above; a deviation
   MUST be justified in the plan's complexity tracking, and Principle I allows no deviation.
 
-**Version**: 1.5.5 | **Ratified**: 2026-10-24 | **Last Amended**: 2026-11-27
+**Version**: 1.6.0 | **Ratified**: 2026-10-24 | **Last Amended**: 2026-11-30

@@ -2,7 +2,7 @@
 
 **Feature**: the game facts spec 028 (the Luremaster talent) is to be written on: how the talent's rank is read, what
 a lure on the pole looks like, and how the talent's extra fish shows in the loot next to a camp bonus. Research and
-the agreed decisions: [luremaster-research.md](../luremaster-research.md); this checklist runs its section 5.
+the agreed decisions: [luremaster-research.md](../research/luremaster-research.md); this checklist runs its section 5.
 **Closes**: section 5, steps 1 to 8 (no `VERIFY` ids yet: the spec, written after this spike, will cite these
 results).
 **Needs**: a character with Luremaster rank 1, Fishing 300, ordinary lures (Nightcrawlers or better), a Fishing Hut
@@ -68,7 +68,7 @@ the auto loot as usual. Pause with `/okfspike stop` when you step away.
   ordinary one? (The addon records the lines, auras and spells; this is what you saw.) ____
 
 Round 1 (2026-11-27) ran B and D at Riverglades and C, D and a session E (the Hut with Bright Baubles) at Tanaris;
-results in [luremaster-research.md](../luremaster-research.md) section 6: a proc is a second slot with an ordinary
+results in [luremaster-research.md](../research/luremaster-research.md) section 6: a proc is a second slot with an ordinary
 fish of the water, and Riverglades showed neither the talent nor the camp. The loot lines now say `TWO SLOTS` for
 a second slot; `/okfspike sum` prints a line per session and map, and session D expects any lure.
 
@@ -102,4 +102,4 @@ The same spot of open water at Lake Elune'ara for all four, a fishing pole, Brig
 - Build: 1.60.1.71139, OneKeyFishing 1.7.2
 - Problems found: the statistics count Luremaster procs under a camp as camp bonus catches (`Camp.IsBonusCatch`);
   neither the talent nor the camp acted in Riverglades (map 2548). Results in
-  [luremaster-research.md](../luremaster-research.md) section 6.
+  [luremaster-research.md](../research/luremaster-research.md) section 6.

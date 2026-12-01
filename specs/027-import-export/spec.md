@@ -8,7 +8,7 @@
 
 **Input**: User description (translated): "The roadmap has an item about faster data exchange between the author and
 the players; time to talk about it." The research and the decisions of the author's interview of 2026-11-25 are in
-[docs/import-export-research.md](../../docs/import-export-research.md) (section 4, decisions I1-I10).
+[docs/research/import-export-research.md](../../docs/research/import-export-research.md) (section 4, decisions I1-I10).
 
 ## Clarifications
 

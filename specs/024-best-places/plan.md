@@ -3,7 +3,7 @@
 **Branch**: `024-best-places` | **Date**: 2026-11-23 | **Spec**: [spec.md](spec.md)
 
 **Input**: Feature specification from `specs/024-best-places/spec.md`; the author's quiz and clarifications of
-2026-11-23 ([docs/best-places-research.md](../../docs/best-places-research.md)).
+2026-11-23 ([docs/research/best-places-research.md](../../docs/research/best-places-research.md)).
 
 ## Summary
 

@@ -8,18 +8,18 @@ author's quiz of 2026-11-23.
 
 ## 1. What the addon already has
 
-- **The catch database** ([architecture/catch-db.md](architecture/catch-db.md)): every place is
+- **The catch database** ([architecture/catch-db.md](../architecture/catch-db.md)): every place is
   `<mapID>:<range>:<cell>` (the map, the Fishing skill range in steps of 75, a 10x10 grid cell); a cell keeps catches
   `c`, misses `m`, **seconds of casting `t`**, the items `i` (catches and pieces), the subzone counts `a` (area ID ->
   casts), the average position and the camp bonus parts `q`. The seed, the own record and other players' records all
   have the same cells, so an hour's catch can be computed for any place without new data: the value of the cell's
   items divided by its `t` (misses are in `t`, so they lower the rate as they should).
-- **Prices** ([architecture/catch-and-stats.md](architecture/catch-and-stats.md)): `Prices.Get(itemID)` is the
+- **Prices** ([architecture/catch-and-stats.md](../architecture/catch-and-stats.md)): `Prices.Get(itemID)` is the
   statistics' value, the higher of the vendor price and the auction price (the own scan or Auctionator).
 - **Views and filters**: `CatchDB.QueryMap` / `QueryCells` with the filters Skill (cumulative "Up to N", spec 021),
   Source (All, Only mine), Water (open, pools) and Camp bonus (spec 020); the kind choice (specs 014, 023) applies to
   finished lists.
-- **The catalog** ([architecture/catalog.md](architecture/catalog.md)): an item's zones with their chance, skill span
+- **The catalog** ([architecture/catalog.md](../architecture/catalog.md)): an item's zones with their chance, skill span
   and catches, and its spots (`Catalog.Spots`: each spot named by its subzone through the area ID with the most
   casts, or its coordinates) with a map pin (`Core/MapPin.lua`). Today a zone opens straight into its spots, so a
   subzone repeats ("Baradin Bay" six times in Wetlands for Oily Blackmouth, seen 2026-11-23).
@@ -171,7 +171,7 @@ tables `AreaTable`, `UiMapAssignment` (UiMap -> area) and `UiMap`:
 
 ### Decisions agreed with the author (quiz of 2026-11-24)
 
-Built by spec 026 ([specs/026-safe-faction](../specs/026-safe-faction/spec.md)); the in-game check V77 passed on 2026-11-24 (a Horde and an Alliance character, the tab with Safe for me on and off).
+Built by spec 026 ([specs/026-safe-faction](../../specs/026-safe-faction/spec.md)); the in-game check V77 passed on 2026-11-24 (a Horde and an Alliance character, the tab with Safe for me on and off).
 
 1. **Part of "Safe for me"**: one switch hides both the zones too high for the character and the other faction's
    zones. No new button, no new text.

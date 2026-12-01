@@ -1,4 +1,5 @@
--- The spike's 667 catches replayed (spec 028 SC-001 to SC-005, research section 6 of docs/luremaster-research.md):
+-- The spike's 667 catches replayed (spec 028 SC-001 to SC-005, research section 6 of
+-- docs/research/luremaster-research.md):
 -- every catch of tests/fishing/luremaster_spike_data.lua goes through the stubs (the rank, the lure, the Hut) into
 -- the sort, the statistics and the catch database, one cell per map and session. The base equals the catches without
 -- a lure; the base plus the talent part gives back the real amounts; no later slot lands on the wrong side.

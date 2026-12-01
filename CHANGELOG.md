@@ -4,6 +4,27 @@ All notable changes to OneKeyFishing are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [1.8.2] - 2026-12-01
+
+### Fixed
+
+- After a death in fishing mode the fishing pole no longer stays in your hands: your weapons and the rest of your gear
+  come back as soon as you are alive again.
+- A fight that starts while your line is out no longer leaves you with the pole for the whole fight: press your
+  toggle key once to end the cast and take your weapons back (with "Leave fishing mode when attacked" on, the chat
+  line names the key).
+
+### Changed
+
+- In a fight, your toggle key puts your weapons back in your hands at once and ends fishing mode after the fight,
+  whether "Leave fishing mode when attacked" is on or off; it also works right after you left fishing mode with the
+  line still out. A weapon you put on by hand while fishing is left alone.
+- A death ends fishing mode, also out of a fight and with "Leave fishing mode when attacked" off (a hunter's Feign
+  Death is not a death).
+- Fishing mode cannot be entered while dead or as a ghost ("Cannot enter fishing mode while dead.").
+- `/okf debug` shows what your toggle key brings back in a fight and what an owed gear restore waits for.
+- The bundled catch database now knows 1411 fishing places (9 new) and 2 more items, from the catches players shared.
+
 ## [1.8.1] - 2026-11-30
 
 ### Fixed

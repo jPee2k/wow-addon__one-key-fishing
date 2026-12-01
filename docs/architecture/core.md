@@ -164,6 +164,7 @@ player manual `OneKeyFishing/README.md` (`npm run check`), except a temporary on
 Shared helpers; the game data they read is in `GameData/` ([game-data.md](game-data.md)):
 
 - Fishing: `ns.IsFishingSpell`, `ns.GetFishingSpellID` (the highest rank learned, from `GameData.FishingSpells`),
+  `ns.IsPlayerDead()` (dead or a ghost, when the game refuses an equip; a hunter's Feign Death is not death; spec 033),
   `ns.GameObjectID(guid)` (the object ID of a game object GUID; Forever scrambles the spawn part; nil for a secret
   value) and `ns.IsBobberTargeted()` -> `targeted, known` (the soft interact target is `GameData.Bobber`; in an
   instance its GUID is a secret value, so the answer is `false, false`: unknown, spec 012).

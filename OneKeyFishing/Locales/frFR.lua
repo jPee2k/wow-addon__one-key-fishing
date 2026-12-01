@@ -41,6 +41,7 @@ ns.AddTranslation("frFR", "Français", function(L)
 
     -- Mode.lua
     L["Cannot enter fishing mode in combat."] = "Impossible d'activer le mode pêche en combat."
+    L["Cannot enter fishing mode while dead."] = "Impossible d'activer le mode pêche quand vous êtes mort."
     L["Fishing mode %s."] = "Mode pêche %s."
     L["ON"] = "ACTIVÉ"
     L["OFF"] = "DÉSACTIVÉ"
@@ -50,6 +51,7 @@ ns.AddTranslation("frFR", "Français", function(L)
         "Le mode pêche est désactivé. Appuyez d'abord sur votre touche « Activer/désactiver le mode pêche »."
     L["The fishing key is paused in combat."] = "La touche de pêche est en pause pendant le combat."
     L["Leaving fishing mode after combat."] = "Sortie du mode pêche après le combat."
+    L["Press %s to take your weapons back."] = "Appuyez sur %s pour reprendre vos armes."
 
     -- Auction.lua
     L["Scanning %d/%d"] = "Analyse %d/%d"
