@@ -4,7 +4,7 @@ All notable changes to OneKeyFishing are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.8.2] - 2026-12-01
 
 ### Fixed
 
@@ -23,6 +23,7 @@ All notable changes to OneKeyFishing are listed here. The format follows
   Death is not a death).
 - Fishing mode cannot be entered while dead or as a ghost ("Cannot enter fishing mode while dead.").
 - `/okf debug` shows what your toggle key brings back in a fight and what an owed gear restore waits for.
+- The bundled catch database now knows 1411 fishing places (9 new) and 2 more items, from the catches players shared.
 
 ## [1.8.1] - 2026-11-30
 

@@ -339,6 +339,8 @@ GameData.ItemKinds = {
         [6388] = "other", -- Glimmering Mail Pauldrons (4 / 3)
         [7350] = "other", -- Disciple's Bracers (4 / 1)
         [10078] = "other", -- Lord's Crest (4 / 6)
+        -- Other of the seed of epoch 17 (2026-12-01; the class from the game's Item table, wago.tools build 71139)
+        [6576] = "other", -- Defender Girdle (4 / 3)
 
     },
     -- For an item not in byItem: "<classID>:<subClassID>" first, then "<classID>"; anything else is "other".
