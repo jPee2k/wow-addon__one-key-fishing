@@ -38,6 +38,7 @@ L["No key is bound to 'Fishing action'. Bind one in Options -> Keybindings -> Ad
 
 -- Mode.lua
 L["Cannot enter fishing mode in combat."] = true
+L["Cannot enter fishing mode while dead."] = true
 L["Fishing mode %s."] = true
 L["ON"] = true
 L["OFF"] = true
@@ -45,6 +46,7 @@ L["Restored game settings from an unfinished fishing session."] = true
 L["Fishing mode is off. Press your 'Toggle fishing mode' key first."] = true
 L["The fishing key is paused in combat."] = true
 L["Leaving fishing mode after combat."] = true
+L["Press %s to take your weapons back."] = true
 
 -- Auction.lua
 L["Scanning %d/%d"] = true

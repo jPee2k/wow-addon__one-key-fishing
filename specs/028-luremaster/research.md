@@ -1,6 +1,6 @@
 # Research: The Luremaster Talent
 
-The game facts are in [docs/luremaster-research.md](../../docs/luremaster-research.md) (sections 1 to 3 and 6) and
+The game facts are in [docs/research/luremaster-research.md](../../docs/research/luremaster-research.md) (sections 1 to 3 and 6) and
 the author's decisions in its section 4 (L1 to L18, revised by R1 to R13). This file settles how the addon builds
 them. Each entry: Decision, Rationale, Alternatives considered.
 

@@ -20,6 +20,28 @@ The single fishing key.
   `CHANNEL_START` comes for a cast begun before a `/reload` or before the mode was switched on.
 - The keys are re-read on `UPDATE_BINDINGS` and after combat; our own overrides fire that event too, so it rebinds
   only when the keys changed.
+- **The toggle key in a fight** (spec 033, [research](../research/fishing-mode-combat-research.md)): while fishing mode is on,
+  and after it while its weapons are still owed (an exit with the line out waits for the cast's end, a death for the
+  revival; review round 1), the keys of `ONEKEYFISHING_TOGGLE` (`Action.ToggleKeys()`, one or two) are overridden to
+  click `OneKeyFishingWeaponsButton` (`SecureActionButtonTemplate`, `type = "macro"`, clicks `AnyDown` with `useOnKeyDown`:
+  one action and one `PostClick` per press). Their owner is `OneKeyFishingToggleOwner`, a plain frame with no state
+  driver, so the `[combat]` handler above leaves them alone and they work in the fight (an override set before a
+  fight stays through it, spike W1). `PostClick` runs `Mode.Toggle()`: out of combat the key leaves the mode as its
+  own binding does; in a fight `Mode.Exit` sets the pending exit.
+- The button's macro text (`Action.RefreshWeapons()`, out of combat only; at `Action.Enable`,
+  `PLAYER_EQUIPMENT_CHANGED`, `PLAYER_REGEN_DISABLED` before the lockdown and `PLAYER_REGEN_ENABLED`; it also binds or
+  frees the toggle keys) comes from `Gear.WeaponsToReturn()` (only a slot that still holds the addon's item, or whose
+  swap is still on its way; a weapon the player put on by hand is theirs; an item no longer owned is left out): `/stopcasting [combat,channeling:<the client's name of the Fishing spell>]`, `/equipslot
+  [combat] 16 item:<ID>`, `/equipslot [combat] 17 item:<ID>`; the off hand only with a main hand, the `/stopcasting`
+  line only with an equip line, nothing (`macrotext` nil) without a main hand to bring back. Out of combat the
+  `[combat]` lines do nothing; in a fight one press ends a Fishing channel (never another cast) and equips both
+  hands in the same frame (spike S2, S3). The game runs these commands itself; the addon cannot end a cast
+  (`SpellStopCasting` from addon code is blocked). `Action.DescribeWeapons()` gives `/okf debug` the keys and what a
+  press brings back. Open: V89 (two identical one-handers), V91 (the name for other ranks and languages).
+  Accepted limits (review round 2): the press names the weapons by item ID, so with two copies of one ID in the bags
+  (random-suffix items) it may take the other copy, which the restore then leaves to the player; and the macro text
+  is fixed at the fight's start, so a weapon the player puts on by hand during the fight is replaced by the press.
+  The restore after the fight brings everything else back either way.
 
 ## Fishing/Mode.lua
 
@@ -41,7 +63,15 @@ Enter and exit fishing mode.
 - Leaving in combat only sets a pending exit and says "Leaving fishing mode after combat." once; nothing is equipped
   in the lockdown, and the whole exit (gear, camera, CVars) runs on `PLAYER_REGEN_ENABLED`.
 - An attack with "Leave fishing mode when attacked" on (`PLAYER_REGEN_DISABLED`, before the lockdown) swaps the
-  weapons back, sets the pending exit and prints the same line once; the key hint waits 5 s before repeating it.
+  weapons back, sets the pending exit and prints the same line once; the key hint waits 5 s before repeating it. When
+  a Fishing channel keeps the weapons in the bags (`Action.IsChanneling()` and `Gear.WeaponsDeferred()`) and a toggle
+  key is bound, the line is "Press %s to take your weapons back." with `GetBindingText` of the first toggle key
+  (spec 033); with the setting off, no line.
+- A death (`PLAYER_DEAD`) ends fishing mode whatever "Leave fishing mode when attacked" says (spec 033): in a fight
+  the death comes first, still in the lockdown, so `Mode.Exit` sets the pending exit and the `PLAYER_REGEN_ENABLED` of
+  the same frame leaves; out of a fight it leaves at once. The CVars and the camera come back then, the gear at the
+  revival (Gear). `Enter` refuses while `ns.IsPlayerDead()` (dead or a ghost; not a hunter's Feign Death) ("Cannot enter fishing mode while dead."), the
+  resume after a `/reload` too.
 - While the mode is on, the plain binding body of the action key only runs when combat dropped the overrides, so
   `OneKeyFishing_ActionKeyIdle` says why the key does nothing.
 - The CVars are rows of `CVARS` (`name`, `value` or `value(old)`, `setting`, `live`, `combat`); `Mode.CVAR_NAMES`
@@ -98,10 +128,23 @@ The fishing sounds of the "Sound effects" page (spec 013), `ns.Sound`, loaded af
   what the addon put there.
 - The fishing bonus is parsed from tooltip lines that contain the client's localized Fishing spell name minus its
   first UTF-8 character (tooltips may lowercase it, and `string.lower` only handles ASCII).
-- Weapons return only before the combat lockdown (`PLAYER_REGEN_DISABLED`); a restore asked for in the lockdown
-  waits for `PLAYER_REGEN_ENABLED` (Gear's `restoreAfterCombat`: only a restore the lockdown refused, done there when fishing mode is off; Mode's exit
-  does it otherwise). An attack during a cast defers the swap past that moment, so the weapons come back after the
-  fight: the game's limit, not covered by constitution III's "weapons at once".
+- Weapons return before the combat lockdown (`PLAYER_REGEN_DISABLED`), or in the fight on the toggle key's press
+  (Action, the weapons button); a restore asked for in the lockdown waits for `PLAYER_REGEN_ENABLED` (Gear's
+  `restoreAfterCombat`: only a restore the lockdown refused, done there when fishing mode is off; Mode's exit does it
+  otherwise). An attack during a cast defers the swap past the fight's start (`Gear.WeaponsDeferred()`); the toggle
+  key's press then brings the weapons, and the restore at the fight's end drops the records of the slots the press
+  changed (they no longer hold the addon's item), so nothing is equipped twice.
+- **Dead or a ghost** (spec 033): the game refuses an equip then (`UI_ERROR_MESSAGE` 174, no answer), so
+  `RestoreSlots` checks `ns.IsPlayerDead()` first (`UnitIsDeadOrGhost`, but not a hunter's Feign Death, which no
+  revival event ends) and asks nothing: the records and any queued action stay,
+  and `restoreAfterRevival` (memory only) is set. `PLAYER_UNGHOST`, or `PLAYER_ALIVE` with the character alive (the
+  release fires it as a ghost), runs the full restore while fishing mode is off; in a fight it waits for the fight's
+  end. A login or `/reload` while dead reaches `RestoreSlots` again and waits the same way. Open: V90 (the spirit
+  healer, another player's resurrection). The order in `RestoreSlots`: dead or a ghost, the lockdown, the wait for
+  answers, a cast.
+- `Gear.WeaponsToReturn()` (the main hand's previous item from the record, the off hand's only with it),
+  `Gear.WeaponsDeferred()` (a weapon slot waits for the cast's end) and `Gear.DescribeWait()` (`revival`, `the fight's
+  end`, `the cast's end`, for `/okf debug`) serve Action, Mode and the report.
 - `C_Item.EquipItemByName` fails silently while casting or channeling ([forever-api.md](../forever-api.md)).
 - **The wait for the game's answer** (spec 030, [research](../../specs/030-gear-in-flight/research.md)): the server
   answers a swap 150 to 250 ms after the call, and the slot shows the old item until then. Every slot Gear asks to
@@ -117,7 +160,7 @@ The fishing sounds of the "Sound effects" page (spec 013), `ns.Sound`, loaded af
   and a queued full restore waits only for other slots brings the weapons back at once (Gear's `PLAYER_REGEN_DISABLED`).
   A queued equip asks `Gear.HasRoomForPole()` again (the bags may
   have filled meanwhile) and, without room, prints the line and equips nothing, the mode staying on. In `RestoreSlots`
-  the combat lockdown is checked first, then the wait, then the cast. Nothing of it is saved: after a `/reload` the
+  the death is checked first (spec 033), then the combat lockdown, then the wait, then the cast. Nothing of it is saved: after a `/reload` the
   records are, and the login restore runs after the answer. Before, an exit 0.1 s after entering dropped the records and
   left the pole in hand for good.
 - `Gear.HasRoomForPole()`: false (and the off-hand item's link) when the gear setting is on, the pole to equip is
@@ -244,7 +287,7 @@ and it creates no frame (FR-008).
 
 The Luremaster talent (spec 028), `ns.Luremaster`: the Legacy talent's extra fish with a lure on the pole, kept out of
 the shared numbers ([catch-db.md](catch-db.md) "The Luremaster part"). It only reads: nothing is cast, used or
-applied, and it makes no frame. Facts and decisions: [luremaster-research.md](../luremaster-research.md), research
+applied, and it makes no frame. Facts and decisions: [luremaster-research.md](../research/luremaster-research.md), research
 P1 to P18 of [specs/028-luremaster](../../specs/028-luremaster/research.md).
 
 - The rank: `C_Traits.GetConfigIDByTreeID` and `GetNodeInfo` with the IDs of `GameData.Luremaster`, out of combat, on

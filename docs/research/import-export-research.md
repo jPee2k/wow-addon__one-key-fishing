@@ -12,11 +12,11 @@ Sources are marked: **[Wiki]** warcraft.wiki.gg, **[Addon]** this repository, **
 
 - **[Addon]** A session moves at most 25 records or 8 KB in each direction, one session at a time, 2 min between
   starts, and 30 min between two sessions with the same channel or friend peer. The send budget is 50 KB an hour,
-  about 130 records ([exchange.md](architecture/exchange.md)).
+  about 130 records ([exchange.md](../architecture/exchange.md)).
 - **[Addon]** A cold network of N clients needs about N² records sent, so a full spread takes far longer than a play
   session (research R5 of `specs/004-public-channel-sync/`). The seed of each release fills the gap.
 - **[Addon]** The public channel is one per faction, and an addon whisper does not cross the factions. Battle.net game
-  data does ([forever-api.md](forever-api.md), "The other faction", 2026-11-24).
+  data does ([forever-api.md](../forever-api.md), "The other faction", 2026-11-24).
 - **[Data]** Two of the author's accounts held 74 and 166 records of other players beyond the seed, whose 942
   contributions (epoch 11) the store no longer keeps.
 - **[Wiki]** Saved variables are written only at a logout, a disconnect, the exit or a `/reload`. Records gathered in

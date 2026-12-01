@@ -3,7 +3,7 @@
 **Branch**: `027-import-export` | **Date**: 2026-11-25 | **Spec**: [spec.md](spec.md)
 
 **Input**: Feature specification from `specs/027-import-export/spec.md`; the research and the author's decisions of
-2026-11-25 ([docs/import-export-research.md](../../docs/import-export-research.md)).
+2026-11-25 ([docs/research/import-export-research.md](../../docs/research/import-export-research.md)).
 
 ## Summary
 

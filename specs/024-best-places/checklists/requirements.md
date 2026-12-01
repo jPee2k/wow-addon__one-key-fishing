@@ -33,4 +33,4 @@
 
 - Map, area and item IDs are game data (the rule "by ID, never by name"), not implementation details; two game facts
   (level range, continent) are assumptions to check in game.
-- Every decision comes from the author's quiz of 2026-11-23 (docs/best-places-research.md).
+- Every decision comes from the author's quiz of 2026-11-23 (docs/research/best-places-research.md).

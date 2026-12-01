@@ -42,6 +42,7 @@ ns.AddTranslation("deDE", "Deutsch", function(L)
 
     -- Mode.lua
     L["Cannot enter fishing mode in combat."] = "Im Kampf kann der Angelmodus nicht aktiviert werden."
+    L["Cannot enter fishing mode while dead."] = "Solange du tot bist, kann der Angelmodus nicht aktiviert werden."
     L["Fishing mode %s."] = "Angelmodus %s."
     L["ON"] = "AN"
     L["OFF"] = "AUS"
@@ -51,6 +52,7 @@ ns.AddTranslation("deDE", "Deutsch", function(L)
         "Der Angelmodus ist aus. Drücke zuerst deine Taste für 'Angelmodus umschalten'."
     L["The fishing key is paused in combat."] = "Die Angeltaste ist im Kampf pausiert."
     L["Leaving fishing mode after combat."] = "Der Angelmodus wird nach dem Kampf verlassen."
+    L["Press %s to take your weapons back."] = "Drücke %s, um deine Waffen zurückzunehmen."
 
     -- Auction.lua
     L["Scanning %d/%d"] = "Scanne %d/%d"

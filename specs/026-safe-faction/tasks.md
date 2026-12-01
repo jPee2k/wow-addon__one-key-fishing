@@ -166,7 +166,7 @@ zone within the level not red.
   hides hostile zones; `Unsafe` red for them; `Describe` names the faction)
 - [X] T022 [P] `docs/ROADMAP.md`: a "Planned" or ideas entry for the known limit (hostile towns inside contested
   zones are not filtered: the game's data marks only Dalaran; would need a list of area IDs)
-- [X] T023 [P] `docs/best-places-research.md` section 4: a line that spec 026 builds the decisions; its row in
+- [X] T023 [P] `docs/research/best-places-research.md` section 4: a line that spec 026 builds the decisions; its row in
   `docs/README.md` mentions the faction research (spec 026)
 - [X] T024 Run `npm run check` and `npm test`; fix what they report; hand the in-game checklist (T018) to the author;
   commit only when the author asks

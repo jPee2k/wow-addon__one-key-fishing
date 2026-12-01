@@ -3,7 +3,7 @@
 **Branch**: `028-luremaster` | **Date**: 2026-11-28 | **Spec**: [spec.md](spec.md)
 
 **Input**: Feature specification from `specs/028-luremaster/spec.md`; the author's decisions L1 to L18 and their
-revision R1 to R13 in [docs/luremaster-research.md](../../docs/luremaster-research.md), section 4; the spike's
+revision R1 to R13 in [docs/research/luremaster-research.md](../../docs/research/luremaster-research.md), section 4; the spike's
 results in its section 6 and [docs/checklists/luremaster.md](../../docs/checklists/luremaster.md).
 
 ## Summary
@@ -100,7 +100,7 @@ pass it already makes, the switch off adds a field per item with talent data onl
 | I. Blizzard Policy | The addon reads the talent, the pole's enchant and the loot; no cast, item use or lure applied by it; the notice is text; no new addon message, `l` rides in the records already exchanged | Pass |
 | II. Language-Independent Game Data | The tree, node, spell and lure enchants by ID in the game data model; the sort by item ID and kind (class numbers), never names; texts through `ns.L` with nine translations at runtime; debug lines English | Pass |
 | III. Safe, Restorable State | Only added fields (a cell's `l`, a setting, two bucket fields); defaults fill the setting, missing fields read as 0; no `DB_SCHEMA` bump; no CVar, gear or camera | Pass |
-| IV. Verified Forever API | Every call measured in the spike (`docs/luremaster-research.md` section 6); a missing namespace or a nil answer gives the unknown state; three assumptions accepted in `verification.md`; a checklist for the look in game; the new globals in `.luacheckrc`; the facts go to `docs/forever-api.md` | Pass |
+| IV. Verified Forever API | Every call measured in the spike (`docs/research/luremaster-research.md` section 6); a missing namespace or a nil answer gives the unknown state; three assumptions accepted in `verification.md`; a checklist for the look in game; the new globals in `.luacheckrc`; the facts go to `docs/forever-api.md` | Pass |
 | V. Checked and Tested Changes | Every rule that runs without the game has a test that fails without it (quickstart), the spike's log as a fixture for the success criteria | Pass |
 | VI. Simple Module Boundaries | One new module in an existing area (`Fishing/`); the kind rule moves to layer 0 so layer 1 can use it (one owner); one new message, listed in `CLAUDE.md`; no command; the one new setting has a concrete need (L17); no new frame type (a button and a menu like the Camp bonus one, a second tag icon) | Pass |
 | Technical Constraints | Two TOC lines; the game data stays data only, one file per entity (the talent's IDs in `GameData/Luremaster.lua`, the lure enchants beside the lures); ASCII outside the locales | Pass |

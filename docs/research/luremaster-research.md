@@ -1,6 +1,6 @@
 # Luremaster: research
 
-Pre-spec research for spec 028 (2026-11-26); built in [specs/028-luremaster](../specs/028-luremaster/spec.md)
+Pre-spec research for spec 028 (2026-11-26); built in [specs/028-luremaster](../../specs/028-luremaster/spec.md)
 (2026-11-28). Luremaster is a Legacy talent: "While fishing with a Lure active, you
 have a 25% chance to catch an extra fish" (rank 1), 50 % at rank 2. The extra fish raises what a player brings home
 with a lure on, so the catch data of players with and without the talent no longer compare: the pieces per catch,
@@ -9,7 +9,7 @@ shows the talent's part on its own.
 
 Sources are marked: **[Data]** the game's DB2 tables from wago.tools, product `wowf`, build 1.60.1.71139
 (2026-11-25); **[Client]** the author's interface export (build 1.60.1.70685, see
-[forever-api.md](forever-api.md)); **[Addon]** this repository; **[Game]** seen by the author in play, not yet
+[forever-api.md](../forever-api.md)); **[Addon]** this repository; **[Game]** seen by the author in play, not yet
 checked step by step. Wowhead's Forever page for the spell refused the request (HTTP 403), so nothing comes from
 there.
 
@@ -24,14 +24,14 @@ there.
   300, dungeons and raids, PvP ranks, exalted battleground reputations, Explore Azeroth, "Play in the WoW: Forever
   Beta". None is about fishing. The author has rank 1 and cannot buy rank 2 yet. **[Game]** Rank 1 was bought on
   2026-11-25 or 2026-11-26: every catch before it, the Rack and Hut sessions of 2026-11-19 and 2026-11-20 in
-  [fishing-investigation.md](fishing-investigation.md) included, was made without the talent.
+  [fishing-investigation.md](../fishing-investigation.md) included, was made without the talent.
 - **[Data]** Luremaster: `TraitDefinition` 141612 -> `TraitNodeEntry` 136849 (MaxRanks 2) -> `TraitNode` **110293**
   in tree 1187, the bottom row. It sits in node group 12441 with Performance Bonus, Master Chef and Bartering; that
   group needs 5 points spent in group 12440 (the tree's seven other real nodes). It is the only fishing node in the
   tree. An unused older definition, 135546, points to the same spell.
 - **[Data]** **One spell for both ranks: 1225455.** The value comes from `TraitDefinitionEffectPoints` 24323, curve
   97516: rank 1 = 25, rank 2 = 50 (the client's tooltip value 50 noted in
-  [fishing-investigation.md](fishing-investigation.md) is the spell's base value, not the rank 1 chance).
+  [fishing-investigation.md](../fishing-investigation.md) is the spell's base value, not the rank 1 chance).
 - **[Data]** The effect (`SpellEffect` 1214653) is `APPLY_AURA` with aura 4, `SPELL_AURA_DUMMY`, base points 50;
   trigger spell, misc value and class mask are 0, and `SpellMisc`, `SpellAuraOptions`, `SpellAuraRestrictions` have
   no rows. **The server alone adds the extra fish**: no proc spell, aura or combat log event shows it to the client.
@@ -66,7 +66,7 @@ there.
   hour: **the extra fish raises it**, and the best places then mix players with and without the talent.
 - **[Addon]** `Camp.IsBonusCatch` (`Fishing/Camp.lua:233-251`) counts any catch with two or more non-quest slots as a
   camp bonus catch. A Luremaster crate of two slots under a camp buff counts as a camp bonus today. The Hut casts of
-  [fishing-investigation.md](fishing-investigation.md) were made with Camper's Lure on, but before the talent was
+  [fishing-investigation.md](../fishing-investigation.md) were made with Camper's Lure on, but before the talent was
   bought (section 1), so none of them was Luremaster: the camp's extra as a second slot of a different item stands.
 - **[Addon]** Camp bonus masks (spec 020): bit 1 Rack (aura 1280341), bit 2 Hut (1280342), "the next bonus takes 4"
   (`GameData/CampBonuses.lua:29-33`). A cast's mask is read at its start and counted only if unchanged at its settle;
@@ -210,7 +210,7 @@ a revision and an earlier decision disagree, the revision holds.
 
 ## 5. In-game checks for the spike
 
-The checklist is [checklists/luremaster.md](checklists/luremaster.md) (2026-11-27): four sessions of about 30
+The checklist is [checklists/luremaster.md](../checklists/luremaster.md) (2026-11-27): four sessions of about 30
 minutes at one spot of open water (A no lure and no camp, B an ordinary lure, C the Hut without a lure, D the Hut
 with Camper's Lure), the loot recorded by a throwaway logger addon (OKFSpike, outside the repository). The Rack is
 left out: its extra came twice in about two hours (too few for 30 minutes), and the Hut gives its Bloated fish too.

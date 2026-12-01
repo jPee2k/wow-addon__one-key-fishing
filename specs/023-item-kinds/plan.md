@@ -3,7 +3,7 @@
 **Branch**: `023-item-kinds` | **Date**: 2026-11-23 | **Spec**: [spec.md](spec.md)
 
 **Input**: Feature specification from `specs/023-item-kinds/spec.md`; the author's decisions of 2026-11-23
-([docs/extravaganza-research.md](../../docs/extravaganza-research.md), sections 9 and 11).
+([docs/research/extravaganza-research.md](../../docs/research/extravaganza-research.md), sections 9 and 11).
 
 ## Summary
 

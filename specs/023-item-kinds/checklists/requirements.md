@@ -32,4 +32,4 @@
 ## Notes
 
 - Item IDs are game data (the project's rule "by ID, never by name"), not implementation details.
-- Every decision comes from the author's quiz of 2026-11-23 (docs/extravaganza-research.md, section 11).
+- Every decision comes from the author's quiz of 2026-11-23 (docs/research/extravaganza-research.md, section 11).

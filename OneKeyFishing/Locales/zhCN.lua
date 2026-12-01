@@ -38,6 +38,7 @@ ns.AddTranslation("zhCN", "简体中文", function(L)
 
     -- Mode.lua
     L["Cannot enter fishing mode in combat."] = "战斗中无法进入钓鱼模式。"
+    L["Cannot enter fishing mode while dead."] = "死亡状态下无法进入钓鱼模式。"
     L["Fishing mode %s."] = "钓鱼模式已%s。"
     L["ON"] = "开启"
     L["OFF"] = "关闭"
@@ -45,6 +46,7 @@ ns.AddTranslation("zhCN", "简体中文", function(L)
     L["Fishing mode is off. Press your 'Toggle fishing mode' key first."] = "钓鱼模式未开启。请先按“切换钓鱼模式”键。"
     L["The fishing key is paused in combat."] = "战斗中钓鱼键暂停使用。"
     L["Leaving fishing mode after combat."] = "战斗结束后将退出钓鱼模式。"
+    L["Press %s to take your weapons back."] = "按 %s 重新装备武器。"
 
     -- Auction.lua
     L["Scanning %d/%d"] = "扫描中 %d/%d"

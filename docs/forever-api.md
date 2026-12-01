@@ -553,7 +553,7 @@ Facts read from the same export for the catch catalog (`specs/005-catch-catalog`
     `GameObject-...-612090-...`.
   - `C_VignetteInfo.GetVignettes()` returns an empty table there.
 - **The Luremaster talent and the lure** (spike of 2026-11-27/28, build 1.60.1.71139,
-  [luremaster-research.md](luremaster-research.md) section 6; spec 028):
+  [research/luremaster-research.md](research/luremaster-research.md) section 6; spec 028):
   - The rank: `C_Traits.GetConfigIDByTreeID(1187)` and `C_Traits.GetNodeInfo(configID, 110293).activeRank`, without
     Blizzard's Legacy UI loaded. At a login the config is nil until `TRAIT_CONFIG_LIST_UPDATED` (4 to 6 s later); after
     a `/reload` it is readable at once. `C_SpellBook.IsSpellKnown(1225455)` is true with the talent; `IsPlayerSpell`
@@ -605,8 +605,43 @@ Facts read from the same export for the catch catalog (`specs/005-catch-catalog`
     or a stop at `endTimeMs` or later. An early stop with neither loot nor a line is the player's.
   - Gear: a fight that starts while Fishing is channeled leaves the pole in the hands until the fight ends. Fishing
     mode's `Gear.RestoreWeapons()` at `PLAYER_REGEN_DISABLED` cannot equip while channeling (it waits for the
-    channel's end), and at that end the lockdown blocks the addon's equip (ROADMAP, "The weapons when fishing mode is
-    interrupted").
+    channel's end), and at that end the lockdown blocks the addon's equip
+    ([research/fishing-mode-combat-research.md](research/fishing-mode-combat-research.md), spec 033).
+- **The toggle key in a fight, a death and a revival in the addon** (2026-12-01, the checklist of spec 033 on a level 10
+  paladin, enUS): one press of the toggle key in a fight with the line out ends the channel and brings a one-handed
+  weapon and a shield back; a second press in the same fight does nothing; the corpse revival and the spirit
+  healer's both restore the gear by themselves; drowning in fishing mode ends it at once. The macro condition
+  `[channeling:7620]` (a spell ID) does nothing while `[channeling:Fishing]` ends the channel: the condition takes a
+  name only. `GetBindingText` gives the binding's own key name ("SHIFT-" and the key), not a localized "Shift-".
+- **Weapons in a fight, a death, a revival** (2026-11-30, build 71139, a level 10 paladin with Apprentice Fishing
+  7620, a one-handed mace and a shield, the two-handed Fishing Pole 6256, enUS client; a spike build with an event
+  log; the spike of spec 033, [research/fishing-mode-combat-research.md](research/fishing-mode-combat-research.md) section 7):
+  - A hidden `SecureActionButtonTemplate` button of the addon (`type = "macro"`, `macrotext`
+    `/stopcasting [combat,channeling:Fishing]` + `/equipslot [combat] 16 item:<ID>` + `/equipslot [combat] 17
+    item:<ID>`), bound out of combat with `SetOverrideBindingClick` under a plain (not protected) owner frame: the
+    override stays through a fight and one key press in the lockdown brings both weapons back
+    (`PLAYER_EQUIPMENT_CHANGED` 16 and 17 in one frame, 120 to 150 ms after the press), with no
+    `ADDON_ACTION_BLOCKED` / `FORBIDDEN` and no "Interface action failed".
+  - During a Fishing channel in a fight the same single press ends the channel and equips: `CHANNEL_STOP` and both
+    `PLAYER_EQUIPMENT_CHANGED` came in one frame, 120 ms after the press. `[channeling:Fishing]` matched the channel
+    of spell 7620.
+  - Out of combat the `[combat]` lines do nothing. With `RegisterForClicks("AnyDown")` and the `useOnKeyDown`
+    attribute true, a key press (also one held a second) clicks once, and `PostClick` runs once.
+  - A death: `PLAYER_DEAD` comes first, still in the lockdown (`InCombatLockdown()` true), then
+    `PLAYER_REGEN_ENABLED` in the same frame. Fishing mode's exit at that `PLAYER_REGEN_ENABLED` asked for the
+    weapons and got `UI_ERROR_MESSAGE` type **174** "You can't do that when you're dead." 200 ms later, no
+    `PLAYER_EQUIPMENT_CHANGED`; the records stayed `restoring` and the pole in the hands.
+  - An equip is refused with the same line (type 174) while dead and as a ghost. Releasing the spirit fires
+    `PLAYER_ALIVE` with `UnitIsGhost` true; the revival at the corpse fires `PLAYER_UNGHOST` (`UnitIsDeadOrGhost`
+    false); nothing of the addon tried again, and an equip after it was answered as usual.
+  - A fight that starts during a channel with "Leave fishing mode when attacked" on: the weapons stayed in the bags
+    and the channel's stop came in the lockdown, so nothing was equipped until the death (the second case of spec
+    033, seen again).
+  - `SpellStopCasting` is a global function for addon code (`type` gives `function`), but called from a
+    `C_Timer.After` callback during a Fishing channel it is blocked: the game's popup "\*\*\* ForceTaint_Strong \*\*\*
+    has been blocked from an action only available to the Blizzard UI." Only secure code ends a cast (a key binding,
+    `/stopcasting` in a secure button's macro text); fishing mode cannot end a channel by itself at a fight's start.
+    (`C_Timer.After(1, SpellStopCasting)` is refused as a usage error: pass a Lua function.)
 
 ## Open questions
 

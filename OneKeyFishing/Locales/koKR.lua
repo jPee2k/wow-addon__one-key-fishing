@@ -38,6 +38,7 @@ ns.AddTranslation("koKR", "한국어", function(L)
 
     -- Mode.lua
     L["Cannot enter fishing mode in combat."] = "전투 중에는 낚시 모드를 켤 수 없습니다."
+    L["Cannot enter fishing mode while dead."] = "죽은 상태에서는 낚시 모드를 켤 수 없습니다."
     L["Fishing mode %s."] = "낚시 모드 %s."
     L["ON"] = "켜짐"
     L["OFF"] = "꺼짐"
@@ -46,6 +47,7 @@ ns.AddTranslation("koKR", "한국어", function(L)
         "낚시 모드가 꺼져 있습니다. 먼저 '낚시 모드 전환' 키를 누르세요."
     L["The fishing key is paused in combat."] = "전투 중에는 낚시 키가 일시 중지됩니다."
     L["Leaving fishing mode after combat."] = "전투가 끝나면 낚시 모드를 종료합니다."
+    L["Press %s to take your weapons back."] = "%s 키를 눌러 무기를 다시 장착하세요."
 
     -- Auction.lua
     L["Scanning %d/%d"] = "검색 중 %d/%d"

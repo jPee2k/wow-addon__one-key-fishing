@@ -85,3 +85,25 @@ test("gear owed for another reason is not retried after every fight", function()
     fire("PLAYER_REGEN_ENABLED")
     eq(#equip_calls, 0, "no retry after a fight the restore did not wait for")
 end)
+
+-- The toggle key's press in a fight (specs/033-weapons-interrupted, research R9): the game's /equipslot put the
+-- weapons back during the fight, so the slots no longer hold what the addon put there; the restore at the fight's end
+-- drops their records and brings back only the head.
+test("after the press brought the weapons back, the fight's end restores the head only", function()
+    local slots = ns.GameData.EquipSlots
+    local head = slots.byEquipLoc.INVTYPE_HEAD[1]
+    owe_gear()
+    equip_calls = {}
+    in_combat = true
+    ns.Gear.Restore()
+    inventory[slots.mainHand], inventory[slots.offHand] = 101, 102
+    fire("PLAYER_EQUIPMENT_CHANGED", slots.mainHand, false)
+    fire("PLAYER_EQUIPMENT_CHANGED", slots.offHand, false)
+    in_combat = false
+    fire("PLAYER_REGEN_ENABLED")
+    local equipped = equipped_slots()
+    eq(equipped[head], 1, "the head once")
+    eq(equipped[slots.mainHand], nil, "the main hand not equipped again")
+    eq(equipped[slots.offHand], nil, "the off hand not equipped again")
+    eq(ns.charDB.gearSwap and ns.charDB.gearSwap[slots.mainHand], nil, "the main hand's record dropped")
+end)

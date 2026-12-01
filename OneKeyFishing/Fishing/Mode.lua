@@ -176,6 +176,11 @@ local function Enter(owned)
         ns.Print(L["Cannot enter fishing mode in combat."])
         return
     end
+    -- The game refuses the pole while dead or a ghost, and the record would wait for an answer (spec 033, D4).
+    if ns.IsPlayerDead() then
+        ns.Print(L["Cannot enter fishing mode while dead."])
+        return
+    end
     -- Before anything changes: without room for the off hand the game refuses the pole (spec 030).
     local room, offhand = ns.Gear.HasRoomForPole()
     if not room then
@@ -263,7 +268,34 @@ ns.RegisterEvent("PLAYER_REGEN_DISABLED", function()
         pendingExit = true
         -- Weapons can be swapped here, before the combat lockdown; the rest of the gear waits until combat ends.
         ns.Gear.RestoreWeapons()
-        PrintHint(L["Leaving fishing mode after combat."])
+        -- A Fishing channel keeps them in the bags (an equip fails while channeling, and the addon cannot end the
+        -- cast): the line names the toggle key, whose press in the fight ends the channel and brings them (spec 033,
+        -- D11).
+        local key = ns.Action.IsChanneling() and ns.Gear.WeaponsDeferred() and ns.Gear.WeaponsToReturn()
+            and ns.Action.ToggleKeys()[1]
+        if key then
+            PrintHint(L["Press %s to take your weapons back."]:format(GetBindingText(key)))
+            -- The hint says more than the leaving line: the fishing key's idle line must not bury it within 5 s.
+            lastHintText = L["Leaving fishing mode after combat."]
+        else
+            PrintHint(L["Leaving fishing mode after combat."])
+        end
+    end
+end)
+
+-- A death ends fishing mode, whatever "Leave fishing mode when attacked" says (spec 033, D2). In a fight the death
+-- comes first, still in the lockdown (spike of 2026-11-30, S7): Exit sets the pending exit, and the
+-- PLAYER_REGEN_ENABLED of the same frame leaves; out of a fight it leaves at once. Gear keeps its restore until the
+-- character is alive again.
+ns.RegisterEvent("PLAYER_DEAD", function()
+    if not active then
+        return
+    end
+    if InCombatLockdown() then
+        -- Silently: the fight's end comes in the same frame, and "Leaving ... after combat" would mislead.
+        pendingExit = true
+    else
+        Mode.Exit()
     end
 end)
 
@@ -348,7 +380,8 @@ ns.RegisterEvent("PLAYER_ENTERING_WORLD", function(_, isInitialLogin, isReloadin
         ns.Camera.Forget()
     end
     C_Timer.After(RESUME_DELAY, function()
-        if resume then
+        -- No resume while dead or a ghost, and no line about it: the player pressed nothing (spec 033).
+        if resume and not ns.IsPlayerDead() then
             Enter(owned)
         end
         if not active then

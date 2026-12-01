@@ -3,8 +3,8 @@
 -- means for the Luremaster talent (spec 028, research P3); other temporary enchants (oils, stones) fit a pole too and
 -- are no lure. The items are the lures of GameData/Lures.lua (the fishing key applies them) and two the key does not
 -- apply: "Secret" Bait and the Wide-Brimmed Fishing Hat (worn; its use). Source: the game's tables, wago.tools product
--- wowf build 1.60.1.71139 (docs/luremaster-research.md section 3), and the spike of 2026-11-27/28 (265 and 8773 seen
--- in game).
+-- wowf build 1.60.1.71139 (docs/research/luremaster-research.md section 3), and the spike of 2026-11-27/28 (265 and
+-- 8773 seen in game).
 local _, ns = ...
 local GameData = ns.GameData or {}
 ns.GameData = GameData

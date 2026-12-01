@@ -479,10 +479,36 @@ local deferredSlots
 -- A restore the combat lockdown refused: it is done when the fight ends. Only that one: gear owed for another reason
 -- (full bags, an item gone) waits for the next exit or login, not for every fight (spec 009 review).
 local restoreAfterCombat = false
+-- A restore asked while the character was dead or a ghost: it is done once the character is alive again (spec 033).
+-- Not saved: a login or a /reload while dead reaches RestoreSlots again and waits the same way.
+local restoreAfterRevival = false
+
+-- True while the slot still holds what the addon put there (`equipped == false`: the addon left it empty). A slot the
+-- player changed while fishing is theirs: neither the restore nor the toggle key's press touches it.
+local function StillOurs(slot, entry)
+    local current = GetInventoryItemID("player", slot)
+    if entry.equipped == false then
+        return current == nil
+    end
+    return current == entry.equipped
+end
 
 -- `onlySlots` limits restoring to a subset (the weapons as a fight starts).
 function RestoreSlots(onlySlots)
     local swap = ns.charDB.gearSwap
+    -- The game refuses an equip while the character is dead or a ghost ("You can't do that when you're dead.",
+    -- UI_ERROR_MESSAGE 174, and no PLAYER_EQUIPMENT_CHANGED: spike of 2026-11-30), so nothing is asked then: the
+    -- records and any queued action stay, and the revival runs the whole restore (spec 033).
+    if ns.IsPlayerDead() then
+        restoreAfterRevival = restoreAfterRevival or swap ~= nil
+        if not onlySlots then
+            restoreAfterCombat = false -- the revival owns the whole restore now (review round 5)
+        end
+        return
+    end
+    if not onlySlots then
+        restoreAfterRevival = false
+    end
     -- Equipping is protected in combat, weapons too (constitution III): in the lockdown nothing is equipped, and the
     -- whole restore waits for the fight's end. Only the moment the fight starts (PLAYER_REGEN_DISABLED) comes before
     -- the lockdown.
@@ -518,18 +544,16 @@ function RestoreSlots(onlySlots)
         end
         return
     end
+    -- A full restore under way settles any wait for a cast's end (a channel whose end never reached OnCastEnd).
+    if not onlySlots then
+        deferredSlots = nil
+    end
     local reserved = {}
     for slot = FIRST_SLOT, LAST_SLOT do
         local entry = swap[slot]
         if entry and (not onlySlots or onlySlots[slot]) then
             local current = GetInventoryItemID("player", slot)
-            local stillOurs
-            if entry.equipped == false then
-                stillOurs = current == nil
-            else
-                stillOurs = current == entry.equipped
-            end
-            if not stillOurs then
+            if not StillOurs(slot, entry) then
                 -- The player put something else here while fishing: leave it alone.
                 swap[slot] = nil
             elseif entry.previous then
@@ -556,6 +580,57 @@ end
 
 function Gear.HasPendingRestore()
     return ns.charDB.gearSwap ~= nil
+end
+
+-- The item ID a gear record keeps as the slot's previous item: a link (an entry) or an ID (older records, the tests).
+local function PreviousID(entry)
+    local previous = entry and entry.previous
+    if type(previous) == "number" then
+        return previous
+    end
+    return type(previous) == "string" and tonumber(previous:match("item:(%d+)")) or nil
+end
+
+-- The previous item of a slot whose record the press may act on: the slot still holds what the addon put there.
+-- A slot whose swap is still on its way counts as the addon's: until the answer it shows the old item (spec 030), and a
+-- fight that starts then must still find the weapons (review round 3). An item no longer owned (banked, destroyed) is
+-- not asked for: the key then keeps its own binding instead of a press that does nothing (review round 3).
+local function ReturnableID(swap, slot)
+    local entry = swap and swap[slot]
+    if not entry or not (StillOurs(slot, entry) or (waiting[slot] or 0) > GetTime()) then
+        return nil
+    end
+    local id = PreviousID(entry)
+    return id and GetItemCount(id) > 0 and id or nil
+end
+
+-- The weapons the toggle key's press in a fight brings back (spec 033, contract G1): the main hand's previous item from
+-- the gear record, and the off hand's only with it (an empty main hand brings nothing, D9); a slot the player changed
+-- by hand is theirs, as for the restore. nil without one.
+function Gear.WeaponsToReturn()
+    local swap = ns.charDB.gearSwap
+    local main = ReturnableID(swap, MAINHAND_SLOT)
+    if not main then
+        return nil
+    end
+    return main, ReturnableID(swap, OFFHAND_SLOT)
+end
+
+-- True while a weapon slot's restore waits for the current cast's end (contract G2).
+function Gear.WeaponsDeferred()
+    return deferredSlots == true or (type(deferredSlots) == "table"
+        and (deferredSlots[MAINHAND_SLOT] or deferredSlots[OFFHAND_SLOT])) and true or false
+end
+
+-- For /okf debug: what an owed restore waits for, or nil.
+function Gear.DescribeWait()
+    if restoreAfterRevival then
+        return "revival"
+    elseif restoreAfterCombat then
+        return "the fight's end"
+    elseif deferredSlots then
+        return "the cast's end"
+    end
 end
 
 -- False (and the off-hand item's link) when the gear swap cannot work: the two-handed pole to equip would push the
@@ -640,6 +715,54 @@ ns.RegisterEvent("PLAYER_REGEN_ENABLED", function()
     end
     -- An equip queued through the fight runs now (on the next frame, after Mode's own handler).
     Settle()
+end)
+
+-- The revival finishes a restore the death held back (spec 033). The release of the spirit fires PLAYER_ALIVE with the
+-- character a ghost (still waiting); the revival at the corpse fires PLAYER_UNGHOST, a resurrection before the release
+-- PLAYER_ALIVE with the character alive (spike of 2026-11-30). In a fight the restore waits for its end
+-- (restoreAfterCombat); with fishing mode on again, its own entry owns the gear.
+-- The corpse revival and the spirit healer were seen to restore the gear; another player's resurrection is assumed
+-- to fire one of these events with the character alive (V90, 2026-12-01).
+-- An event that came before the state turned alive is looked at again, once a second for a few seconds (reviews); the
+-- release (a ghost now) simply waits for the next event after those looks.
+local REVIVAL_RETRY, REVIVAL_LOOKS = 1, 5
+local OnRevival
+OnRevival = function(looks)
+    if not restoreAfterRevival then
+        return
+    end
+    if ns.IsPlayerDead() then
+        looks = looks or 0
+        if looks < REVIVAL_LOOKS then
+            C_Timer.After(REVIVAL_RETRY, function()
+                OnRevival(looks + 1)
+            end)
+        end
+        return
+    end
+    restoreAfterRevival = false
+    if not ns.Mode.IsActive() then -- with the mode on again, its own entry owns the gear
+        RestoreSlots(nil)
+    end
+end
+ns.RegisterEvent("PLAYER_UNGHOST", function()
+    OnRevival()
+end)
+-- A restore asked just before the death (its answer refused at the death, no PLAYER_EQUIPMENT_CHANGED) is owed as much
+-- as one asked while dead: the revival tries it again (D10; final review). Only a restore under way (asked and not
+-- answered, or waiting for a cast or a queue): gear owed for another reason (full bags) waits for the next exit or
+-- login, not for every death. Gear loads before Mode, so this runs before Mode's own PLAYER_DEAD handler.
+ns.RegisterEvent("PLAYER_DEAD", function()
+    local underWay = deferredSlots ~= nil or (queued and queued.kind == "restore")
+    for _, entry in pairs(ns.charDB.gearSwap or {}) do
+        underWay = underWay or entry.restoring == true
+    end
+    if underWay then
+        restoreAfterRevival = true
+    end
+end)
+ns.RegisterEvent("PLAYER_ALIVE", function()
+    OnRevival()
 end)
 
 -- Parses a link, an item ID or an item name typed by the player.

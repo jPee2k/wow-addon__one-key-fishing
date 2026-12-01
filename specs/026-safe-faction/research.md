@@ -1,7 +1,7 @@
 # Research: "Safe for me" and the factions
 
 The facts behind these decisions (the client export, the game's DB2 tables, the web) are in
-[docs/best-places-research.md](../../docs/best-places-research.md), section 4; the decisions of the author's quiz of
+[docs/research/best-places-research.md](../../docs/research/best-places-research.md), section 4; the decisions of the author's quiz of
 2026-11-24 are in the spec. This file records the technical choices.
 
 ## R1. Where a zone's faction comes from

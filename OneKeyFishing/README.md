@@ -69,9 +69,13 @@ One fishing round:
 - **Auctionator prices**: with the Auctionator addon installed, the catch value uses its prices and no second scan
   is needed.
 - **Next rank reminder**: when the next Fishing rank can be learned, where, and a map pin to the place.
-- **Safe in combat**: when attacked with "Leave fishing mode when attacked" on, the weapons come back at once
-  (unless you are casting: then with the rest of the gear after the fight) and fishing mode ends after the fight; in
-  a fight the fishing key pauses.
+- **Safe in combat**: when attacked with "Leave fishing mode when attacked" on, the weapons come back at once and
+  fishing mode ends after the fight; in a fight the fishing key pauses. If the attack comes while your line is out,
+  or the setting is off, press your toggle key once in the fight: it ends the cast and puts your weapons back in your
+  hands at once (the rest of your gear comes back after the fight). It works the same right after you left fishing
+  mode with the line still out.
+- **After a death**: dying ends fishing mode; your game settings and camera come back at once, and your weapons and
+  the rest of your gear as soon as you are alive again (the game does not let anyone change gear while dead).
 - **Minimap button** with a menu: every action is available without typing a command.
 
 ## Fishing gear
@@ -559,9 +563,14 @@ Typing commands is optional: everything is also available from the menus. `/onek
   does not let addons keep the key bound in combat, so it neither casts nor hooks a bobber that is still out. It
   works again when the fight ends.
 - **"Leaving fishing mode after combat."**: an attack (with "Leave fishing mode when attacked" on) or the toggle key
-  in a fight. The game lets an addon swap weapons only as the fight starts. If the attack comes while you are
-  casting, or you leave the mode during the fight, the weapons come back with the rest of the gear when the fight
-  ends; the pole stays in your hands until then.
+  in a fight. The weapons come back as the fight starts; the rest of the gear when it ends. In the fight your toggle
+  key puts the weapons back at once (if you had none in your hands before fishing mode, the pole stays until the
+  fight ends).
+- **"Press ... to take your weapons back."**: the attack came while your line was out, and the game does not let an
+  addon swap weapons or end your cast by itself. Press the named key (your toggle key) once: it ends the cast and
+  puts your weapons back in your hands.
+- **"Cannot enter fishing mode while dead."**: the game does not let anyone change gear while dead or as a ghost.
+  Fishing mode works again once you are alive; after a death in fishing mode your gear comes back by itself then.
 - **The key stops working after switching the keyboard language**: it is a punctuation key, which WoW names by
   the current language. Bind it in the second slot of the same binding while the other language is on, or use a
   letter, number, F-key or mouse button (see [Quick start](#quick-start)).

@@ -92,4 +92,4 @@ water at Lake Elune'ara (Moonglade) or any old zone with fish of your skill; abo
   dropped (it read the same as the extra fish; Top catches lists 6), the Ukrainian "extra fish" label was reworded
   ("additional" for "spare"); a lure whose use was cut short (leaving the mode, a fight, a death) was judged later and
   skipped for the session ("Cannot apply ..." as the mode started), fixed. Found, not of this feature: the weapons
-  are not restored after a death in fishing mode (`docs/ROADMAP.md`).
+  are not restored after a death in fishing mode (`docs/fishing-mode-combat-research.md`, spec 033).

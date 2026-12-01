@@ -40,6 +40,7 @@ ns.AddTranslation("ukUA", "Українська", function(L)
 
     -- Mode.lua
     L["Cannot enter fishing mode in combat."] = "Не можна ввімкнути режим риболовлі в бою."
+    L["Cannot enter fishing mode while dead."] = "Не можна ввімкнути режим риболовлі, поки персонаж мертвий."
     L["Fishing mode %s."] = "Режим риболовлі %s."
     L["ON"] = "УВІМКНЕНО"
     L["OFF"] = "ВИМКНЕНО"
@@ -49,6 +50,7 @@ ns.AddTranslation("ukUA", "Українська", function(L)
         "Режим риболовлі вимкнено. Спершу натисніть клавішу «Увімкнути / вимкнути режим риболовлі»."
     L["The fishing key is paused in combat."] = "У бою клавіша риболовлі не працює."
     L["Leaving fishing mode after combat."] = "Режим риболовлі вимкнеться після бою."
+    L["Press %s to take your weapons back."] = "Натисніть %s, щоб повернути зброю."
 
     -- Auction.lua
     L["Scanning %d/%d"] = "Сканування %d/%d"

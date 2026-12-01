@@ -10,7 +10,7 @@ description: "Task list for spec 028, the Luremaster talent"
 **Prerequisites**:
 - [plan.md](plan.md), [spec.md](spec.md), [research.md](research.md), [data-model.md](data-model.md)
 - [contracts/module-api.md](contracts/module-api.md), [quickstart.md](quickstart.md), [verification.md](verification.md)
-- The facts and decisions: [docs/luremaster-research.md](../../docs/luremaster-research.md) sections 4 and 6
+- The facts and decisions: [docs/research/luremaster-research.md](../../docs/research/luremaster-research.md) sections 4 and 6
 
 **Tests**: required (constitution Principle V). Each test is written first and seen failing before its code.
 
@@ -349,7 +349,7 @@ catch are 1.000.
   (older versions share their extras). `OneKeyFishing/README.md`: the switch, the icon, the statistics rows, the
   notice and its setting.
 - [X] T050 [P] `docs/ROADMAP.md` (the Luremaster item leaves "Planned"), `docs/release-plan.md` (A1 to A3 accepted, the
-  new checklist open), `docs/luremaster-research.md` (a closing line: built in spec 028).
+  new checklist open), `docs/research/luremaster-research.md` (a closing line: built in spec 028).
 - [X] T051 Run `npm run check` and `npm test`; compare with T001 (the new tests added, no `VERIFY` marker); hand over
   with the ukUA texts for review, the restart note, and the reminder to delete `Interface\AddOns\OKFSpike\`.
 

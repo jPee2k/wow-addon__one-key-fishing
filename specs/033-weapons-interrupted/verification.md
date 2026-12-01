@@ -1,0 +1,13 @@
+# Verification: The Weapons When Fishing Mode Is Interrupted
+
+Code built on an assumption only the game can confirm carries `-- VERIFY(<id>): <what>`; a marker leaves only after
+the author confirms the behaviour in game or accepts the assumption (the row then says "Accepted" and what happens if
+it is wrong). The spike of 2026-11-30 ([forever-api.md](../../docs/forever-api.md), "Weapons in a fight, a death, a
+revival") already confirmed the facts the design rests on (S1-S3, S6-S9).
+
+| ID | Where | Assumption | How to check | Status |
+|---|---|---|---|---|
+| V89 | `Fishing/Action.lua`, the macro text | Two identical one-handed weapons: `/equipslot 16 item:X` and `/equipslot 17 item:X` in one press fill both hands | `docs/checklists/weapons-interrupted.md`, a character that wears two one-handers | Accepted 2026-12-01 (the author's paladin cannot wear two): if wrong, the second hand stays empty until the fight's end, when the restore brings it |
+| V90 | `Fishing/Gear.lua`, the revival | A revival by the spirit healer, and a resurrection by another player accepted before the release, fire `PLAYER_UNGHOST` or `PLAYER_ALIVE` with `UnitIsDeadOrGhost` false | the checklist's death steps, each kind of revival | Confirmed in part 2026-12-01: the corpse revival (`PLAYER_UNGHOST`) and the spirit healer brought the gear back by themselves (steps 6, 7). Accepted for a resurrection by another player: if wrong, the gear comes back at the next entry, loading screen or login, as in 1.8.1 |
+| V92 | `Core/Data.lua`, `ns.IsPlayerDead` (review) | `UnitIsFeignDeath("player")` is true while a hunter feigns death, so the restore and the entry treat the hunter as alive (the game may read Feign Death as dead, and no revival event ends it) | the checklist's optional hunter step: Feign Death in fishing mode with "Leave fishing mode when attacked" on, then `/okf debug` (no `restore waits for: revival`, the gear back after the fight) | Accepted 2026-12-01 (no hunter to check): if wrong, a hunter who feigns death gets the gear back at the next entry, loading screen or login |
+| V91 | `Fishing/Action.lua`, `/stopcasting [channeling:<name>]` | The client's name of the Fishing spell matches the channel of every Fishing rank and every client language | the checklist with another rank or client language; also a macro `/stopcasting [channeling:7620]` during a channel (if the ID works, the ID replaces the name) | Confirmed in part 2026-12-01: `[channeling:Fishing]` ends the channel of spell 7620 in an English client, `[channeling:7620]` does nothing (the condition takes only a name, so the name stays). Accepted for the other ranks and client languages: if wrong, the press does not end the channel and the weapons come at the next press after it ends |

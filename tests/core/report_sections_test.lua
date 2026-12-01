@@ -180,3 +180,18 @@ test("the Casts section lists the judged casts, newest first", function()
     local section = assert(made():match("%-%- Casts %-%-\n(.-)\n\n"), "a Casts section")
     assert(section:find(("cast %d: cut, stop -25000 ms to the end"):format(ns.GetFishingCastID()), 1, true), section)
 end)
+
+test("the toggle key in a fight and what an owed restore waits for (spec 033)", function()
+    local text = made()
+    assert(text:find("toggle key in a fight: not bound", 1, true), "the mode off:\n" .. text)
+    assert(not text:find("restore waits for", 1, true), "nothing owed, no wait line:\n" .. text)
+    owe_gear()
+    player_dead = true
+    ns.Gear.Restore()
+    text = made()
+    assert(text:find("restore waits for: revival", 1, true), "the death's wait:\n" .. text)
+    player_dead = false
+    fire("PLAYER_UNGHOST")
+    text = made()
+    assert(not text:find("restore waits for", 1, true), "after the revival:\n" .. text)
+end)
