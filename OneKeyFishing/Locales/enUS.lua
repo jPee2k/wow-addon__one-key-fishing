@@ -511,3 +511,21 @@ L["Value of the extra pieces of the Luremaster talent."] = true
 -- The Luremaster notice and its setting (spec 028): Fishing/Luremaster.lua, Settings.lua
 L["Luremaster works only with a lure on the pole, and there is none in your bags."] = true
 L["Warn when Luremaster has no lure"] = true
+
+-- The notifications page, the toasts' place and the warning sound (spec 034): Settings.lua, Toast.lua
+L["Notifications"] = true
+L["Warnings"] = true
+L["Show a notice when nothing is caught"] = true
+L["Show a notice for a new trophy"] = true
+L["Fishing sounds: %s. Warning sound: %s."] = true
+L["Position"] = true
+L["Move notifications"] = true
+L["Drag to place the notifications."] = true
+L["A notice"] = true
+L["Good news"] = true
+L["A warning"] = true
+L["Done"] = true
+L["Reset"] = true
+L["Notifications cannot be moved in combat."] = true
+L["Play a sound with warnings"] = true
+L["Red warnings (skill cap, camp bonus, Luremaster) play the game's warning sound. Silent in a fight."] = true

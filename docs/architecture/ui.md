@@ -20,8 +20,16 @@ it shows "Paused in combat" instead of the next action, with no pulse, bar or ke
   checkbox "Use the public channel" sits under the first (greyed out while sharing is off, re-read on
   `SETTINGS_CHANGED`), with the channel's state line (`Share.ChannelLine()`) under it, and the text gains two
   sentences about the channel.
-- The main page's row "Warn when a camp bonus is ending" (`settings.campBonusWarning`, spec 020; a label, no hint)
-  switches the notices of `Fishing/Camp.lua` ([fishing-mode.md](fishing-mode.md)).
+- The "Notifications" subcategory (spec 034, `SettingsUI.OpenNotifications()`), between "Shared database" and
+  "Sound effects", top to bottom: "Position" with "Move notifications" (`ns.Toasts.StartPlacement(true)`); "Catches"
+  with "Show catch notifications" (`toasts`), "Show a notice when nothing is caught" (`missToasts`), "Show a notice for
+  a new trophy" (`trophyToasts`); "Warnings" with "Remind me about the next Fishing rank" (`skillCapWarning`), "Warn
+  when a camp bonus is ending" (`campBonusWarning`, the notices of `Fishing/Camp.lua`,
+  [fishing-mode.md](fishing-mode.md)) and "Warn when Luremaster has no lure" (`luremasterWarning`); "Sound effects"
+  with the line "Fishing sounds: %s. Warning sound: %s." (redrawn on show and on `SETTINGS_CHANGED` of
+  `fishingSounds` and `warningSound`) and a button that opens that page. The four warning and catch switches moved
+  here from the main page's Features with their keys; the main page keeps the indicator's rows and "Reset indicator
+  position".
 - Bags cannot be opened while the Settings panel is open, so items are added through Alt+Click in bags
   (ItemHooks), not from the panel.
 - The "Sound effects" subcategory (spec 013, `SettingsUI.OpenSounds()`, `/okf sound`), top to bottom: "Play fishing
@@ -29,8 +37,10 @@ it shows "Paused in combat" instead of the next action, with no pulse, bar or ke
   0-100 in steps of 10, greyed while the sounds are off; a value the player picks is stored and plays
   `Sound.Preview()`; a client without the template keeps the page without the slider), "Fishing sound in the
   background" and "Splash focus while fishing" (they write `settings.backgroundSound` / `splashFocus` and fire
-  `SETTINGS_CHANGED`, which Mode.lua applies at once while fishing; never greyed). Each has its explanation under
-  it; `SETTINGS_CHANGED("fishingSounds")` from the minimap menu updates the shown page.
+  `SETTINGS_CHANGED`, which Mode.lua applies at once while fishing; never greyed), then "Play a sound with warnings"
+  (spec 034: `Sound.IsWarningEnabled` / `Sound.SetWarningEnabled`, never greyed: it does not depend on the fishing
+  sounds). Each has its explanation under it; `SETTINGS_CHANGED` of `fishingSounds` (the minimap menu) and
+  `warningSound` updates the shown page.
 - The "Auction prices" subcategory (spec 019), top to bottom: "Use auction prices for catch value" (spec 031; moved
   here from the main page's features), nested under it "Take prices from Auctionator" (inactive and grey while the
   first is off or `Prices.AuctionatorStatus()` is not `"ready"`; a grey note then says by that status "Auctionator
@@ -157,8 +167,8 @@ adds none either). The statistics window has two rows, "Luremaster extra fish"
 after the camp rows and "Luremaster value" after "Gold per hour", shown once the total has a proc (`talentOnly`;
 a third row with the procs was dropped after the in-game check: it read the same as the extra fish); hidden, they
 leave no gap since spec 031, and Top catches lists 8 items, 6 with the camp and the Luremaster rows shown. The
-toast shows `LURE_WARNING` like `CAMP_BONUS_WARNING`; the Features page has the `luremasterWarning` checkbox after
-the camp one.
+toast shows `LURE_WARNING` like `CAMP_BONUS_WARNING` (red, with the warning sound); the "Notifications" page has the
+`luremasterWarning` checkbox after the camp one (spec 034).
 
 ## CatalogTab
 
@@ -254,7 +264,9 @@ The "Catch catalog" page (`specs/005-catch-catalog`, contracts/ui.md), drawn fro
   a red "not bound"; the minimap tooltip, the settings key line and the indicator use it), `ns.RangeLabel(min, max)`
   (a real skill range's label: "0-74", "75-224", "300+"; the catalog's Skill column, the Skill tooltip's miss range),
   `ns.SkillFilterLabel`, `ns.SkillMenuText`, `ns.ShowSkillTooltip` (the Skill button of both catch pages, spec 021),
-  `ns.UpdateScanButton(button)`
+  `ns.PlaceFrame(frame, saved, default)` and `ns.FramePosition(frame)` (a saved place `{ point, relativePoint, x, y }`
+  on `UIParent`, checked: only the nine anchor points and two numbers, else the default; the place a drag left; the
+  indicator and the toasts, spec 034), `ns.UpdateScanButton(button)`
   (the auction scan button of the statistics window and above the auction window; the settings page has none,
   since opening the settings closes the auction house window: shown by `Auction.IsOffered()`, enabled by
   `Auction.CanScan()`, the reason
@@ -274,14 +286,30 @@ The "Catch catalog" page (`specs/005-catch-catalog`, contracts/ui.md), drawn fro
   it redraws on `SETTINGS_CHANGED` of `hiddenKinds` and `bestPlaces` and polls `BestPlaces.GetVersion()`. The minimap
   menu opens it ("Best places") and the catalog ("Catalog") next to "Statistics" (`StatsFrame.OpenBest`,
   `OpenCatalog`); its "Statistics" opens the statistics tab (`OpenStats`).
-- Toast: short messages that rise and fade above the indicator (`ns.Toast`): catches and misses (`FISH_CAUGHT` /
-  `FISH_MISSED`; no "Nothing caught" for a cast cut short, `ns.Catch.IsCut`, spec 032), the next-rank notices (`SKILL_WARNING`), the map pin answers (`MAP_PIN_SET`) and the camp bonus notices
-  (`CAMP_BONUS_WARNING`, spec 020: always, in gold `1, 0.82, 0`), and a trophy new to the account (spec 023):
-  `ITEM_FIRST_CAUGHT` of a trophy (`Catalog.ItemKind`) is remembered for its cast, and the cast's `FISH_CAUGHT`
-  then leaves it out of the catch line and shows "New trophy: <link> (n/36)" always, in gold, n being the count after
-  that trophy (`Catalog.TrophyCount` already holds the cast's new ones).
-  `ns.Toast(text, r, g, b, always)`: `always` shows it with catch notifications off, for an answer to the player's
-  click and the rank reminders, which have their own setting.
+- Toast: short messages that rise and fade at a place of their own (`ns.Toast(text, kind)`, spec 034), in one of
+  three kinds: `default` yellow `1, 0.82, 0`, `gain` green `0.1, 1, 0.1`, `warning` red `1, 0.125, 0.125`. Catches
+  (`FISH_CAUGHT`, the catch line with `settings.toasts`) and misses (`FISH_MISSED` with `settings.missToasts`; no
+  "Nothing caught" for a cast cut short, `ns.Catch.IsCut`, spec 032), the next-rank notices (`SKILL_WARNING`: the cap
+  a warning, "can learn" a gain), the map pin answers (`MAP_PIN_SET`: set default, refused warning without a sound),
+  the camp bonus notices (`CAMP_BONUS_WARNING`, spec 020) and the Luremaster notice (`LURE_WARNING`, spec 028), both
+  warnings; a warning about an event also calls `ns.Sound.PlayWarning()`. A trophy new to the account (spec 023):
+  `ITEM_FIRST_CAUGHT` of a trophy (`Catalog.ItemKind`) is remembered for its cast, and with `settings.trophyToasts`
+  on the cast's `FISH_CAUGHT` leaves it out of the catch line and shows "New trophy: <link> (n/36)" as a gain, n being
+  the count after that trophy (`Catalog.TrophyCount` already holds the cast's new ones); with it off the trophy is in
+  the catch line. The handlers check the catch, miss and trophy switches; the source modules check the warnings'.
+- The toasts' place (`ns.Toasts`, spec 034): the container (strata DIALOG, over the addon's windows and the Settings
+  panel, both HIGH) hangs from `UIParent` by `db.toastPos` (`{ point,
+  relativePoint, x, y }`, anything else counts as none) or the default `TOP` at `TOP 0 -220`, applied at
+  `PLAYER_LOGIN` (`ApplyPosition`), clamped to the screen with the lines' rising room; it never takes the mouse and
+  never follows the indicator. `Toasts.StartPlacement(fromPage)` (the page's button, `/okf toasts`; refused in a fight
+  with a chat line) shows the sample `OneKeyFishingToastSample` (in `UISpecialFrames`, strata DIALOG, over an open
+  panel); only the page's button closes a shown Settings panel, with `SettingsPanel:Close(true)` (no game menu,
+  spike S1), and not while it has game settings not applied (`HasUnappliedSettings`: Close would show the game's
+  discard popup from addon code). The sample is a backdrop over the lines' area, a hint, a line in each
+  kind's colour, "Done" and "Reset"; dragging the sample moves the container and a drop saves `db.toastPos`.
+  "Reset" clears it (`ResetPosition`); "Done" ends the mode and opens the "Notifications" page again when the mode
+  started from it; Escape (the sample's `OnHide`) and `PLAYER_REGEN_DISABLED` end it opening nothing, a drag in
+  progress saved first.
 - The catalog tab's trophies (spec 023): the Trophies header reads "Trophies (n/36)" (`Catalog.TrophyCount`), and an
   item row of a trophy the account caught (`CatchDB.IsOwnItem`) shows the atlas `common-icon-checkmark` (12 px; the
   texture `ReadyCheck-Ready` on a client without it) on its icon's bottom right corner; header rows and other items hide it.

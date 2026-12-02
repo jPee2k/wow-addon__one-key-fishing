@@ -4,6 +4,33 @@ All notable changes to OneKeyFishing are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- A **Notifications** settings page (Options -> AddOns -> OneKeyFishing -> Notifications) with every notification shown
+  on screen: where they show, the catches, the warnings, and the state of the sounds with a button to their page.
+- Notifications have a place of their own: **Move notifications** on the page (or `/okf toasts`) shows a sample to
+  drag; **Reset** puts it back, **Done** keeps it. The place is kept for all your characters.
+- Own switches for "Nothing caught" and for a new trophy (with the trophy notice off, the trophy shows in the catch
+  line like any item). "Nothing caught" starts off: the game says "No fish are hooked." itself; turn it on to see a
+  line that ran out without a press.
+- **Play a sound with warnings** on the Sound effects page (off by default): a red notification about the skill cap,
+  a camp bonus or Luremaster plays the game's raid warning sound, also outside fishing mode, never in a fight.
+
+### Changed
+
+- The switches "Show catch notifications", "Remind me about the next Fishing rank", "Warn when a camp bonus is ending"
+  and "Warn when Luremaster has no lure" moved from the main settings page to the Notifications page; your choices
+  are kept.
+- Every notification uses one of three colours: yellow for the ordinary ones, green for good news (a new trophy, a
+  rank you can learn), red for warnings.
+- Notifications now show at the top of the screen instead of above the fishing indicator; move them where
+  you like.
+- The skill cap no longer shows the game's raid warning in the middle of the screen: a red notification like the
+  other warnings, the chat line and, if you turn it on, the warning sound say it.
+- `/okf debug` shows the notifications' place.
+
 ## [1.8.2] - 2026-12-01
 
 ### Fixed

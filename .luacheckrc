@@ -29,9 +29,9 @@ read_globals = {
 
     -- Frames and UI
     "CreateFrame", "UIParent", "DEFAULT_CHAT_FRAME", "ChatFontNormal", "GameTooltip", "Minimap",
-    "AddonCompartmentFrame", "AuctionHouseFrame", "RaidWarningFrame", "Settings", "Enum",
-    "StaticPopupDialogs", "StaticPopup_Show", "StaticPopup_Hide", "ReloadUI", "RaidNotice_AddMessage",
-    "ChatTypeInfo", "ChatFrameUtil",
+    "AddonCompartmentFrame", "AuctionHouseFrame", "Settings", "SettingsPanel", "Enum",
+    "StaticPopupDialogs", "StaticPopup_Show", "StaticPopup_Hide", "ReloadUI",
+    "ChatFrameUtil",
     "TooltipDataProcessor", "ItemLocation", "ItemRefTooltip",
     "PanelTemplates_SetTab", "PanelTemplates_SetNumTabs", "PanelTemplates_TabResize",
     "CreateScrollBoxListLinearView", "ScrollUtil", "CreateDataProvider", "CreateVector2D",
@@ -61,7 +61,7 @@ read_globals = {
     "GetNormalizedRealmName", "GetZoneText", "GetSubZoneText",
     "GetCameraZoom", "CameraZoomIn", "CameraZoomOut",
     "IsInGuild", "IsInGroup", "IsInRaid", "IsInInstance", "GetNumGroupMembers", "BNGetNumFriends",
-    "PlaySoundFile", "StopSound", "ERR_FISH_ESCAPED", "ERR_FISH_NOT_HOOKED", "MinimalSliderWithSteppersMixin",
+    "PlaySoundFile", "PlaySound", "StopSound", "ERR_FISH_ESCAPED", "ERR_FISH_NOT_HOOKED", "MinimalSliderWithSteppersMixin",
     "issecretvalue", "debugprofilestop", "Constants", "geterrorhandler", "debugstack",
     "GetCallstackHeight", "SetErrorCallstackHeight",
     "JoinTemporaryChannel", "LeaveChannelByName", "GetChannelName", "GetChannelList",

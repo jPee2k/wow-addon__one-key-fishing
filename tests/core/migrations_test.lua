@@ -139,3 +139,19 @@ test("spec 019: the Auctionator switch is on by default; a saved off and the auc
     eq(OneKeyFishingDB.settings.auctionPrices, false, "the auction price switch kept")
     eq(OneKeyFishingDB.schema, 1, "schema stays 1")
 end)
+
+-- specs/034-notification-settings (contract D1): the new switches and the toasts' place, filled by the defaults
+-- without a schema bump; "Nothing caught" starts off for everyone (the game shows "No fish are hooked." itself).
+test("spec 034: the defaults of the new fields, for a new player and after 1.8.2", function()
+    LoadWith(nil, nil)
+    eq(OneKeyFishingDB.settings.missToasts, false, "the miss notice starts off")
+    eq(OneKeyFishingDB.settings.trophyToasts, true, "the trophy notice")
+    eq(OneKeyFishingDB.settings.warningSound, false, "the warning sound starts off")
+    eq(OneKeyFishingDB.toastPos, nil, "the default place")
+    LoadWith({ schema = 1, settings = { toasts = true } }, { schema = 1 })
+    eq(OneKeyFishingDB.settings.missToasts, false, "off after 1.8.2 too")
+    eq(OneKeyFishingDB.settings.toasts, true, "the catch line kept")
+    eq(OneKeyFishingDB.schema, 1, "no schema bump")
+    LoadWith({ schema = 1, settings = { missToasts = true } }, { schema = 1 })
+    eq(OneKeyFishingDB.settings.missToasts, true, "the player's choice kept")
+end)

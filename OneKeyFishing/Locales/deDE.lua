@@ -608,4 +608,24 @@ ns.AddTranslation("deDE", "Deutsch", function(L)
     L["Luremaster works only with a lure on the pole, and there is none in your bags."] =
         "Meister der Köder wirkt nur mit einem Köder an der Angel, und in deinen Taschen ist keiner."
     L["Warn when Luremaster has no lure"] = "Warnen, wenn Meister der Köder keinen Köder hat"
+
+    -- The notifications page, the toasts' place and the warning sound (spec 034): Settings.lua, Toast.lua
+    L["Notifications"] = "Benachrichtigungen"
+    L["Warnings"] = "Warnungen"
+    L["Show a notice when nothing is caught"] = "Hinweis anzeigen, wenn nichts gefangen wurde"
+    L["Show a notice for a new trophy"] = "Hinweis bei einer neuen Trophäe anzeigen"
+    L["Fishing sounds: %s. Warning sound: %s."] = "Angelgeräusche: %s. Warnton: %s."
+    L["Position"] = "Position"
+    L["Move notifications"] = "Benachrichtigungen verschieben"
+    L["Drag to place the notifications."] = "Ziehen, um die Benachrichtigungen zu platzieren."
+    L["A notice"] = "Ein Hinweis"
+    L["Good news"] = "Gute Nachricht"
+    L["A warning"] = "Eine Warnung"
+    L["Done"] = "Fertig"
+    L["Reset"] = "Zurücksetzen"
+    L["Notifications cannot be moved in combat."] = "Benachrichtigungen können im Kampf nicht verschoben werden."
+    L["Play a sound with warnings"] = "Bei Warnungen einen Ton abspielen"
+    L["Red warnings (skill cap, camp bonus, Luremaster) play the game's warning sound. Silent in a fight."] =
+        "Ein roter Hinweis zum Fertigkeitsmaximum, zu einem Lagerbonus oder zu Meister der Köder spielt den " ..
+        "Warnton des Spiels. Im Kampf stumm."
 end)

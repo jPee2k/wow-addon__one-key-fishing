@@ -218,8 +218,9 @@ local function ChatLine(first, advice)
 end
 
 -- Notices (FR-018 - FR-020): "can learn" once per session per rank, quiet (chat and toast), as soon as skill and
--- level allow; at the cap the raid-warning message the first time (naming a missing level), and on later entries
--- into fishing mode (`modeEntry`) a chat line. A cap reached before the level still gets "can learn" at the level.
+-- level allow; at the cap the loud toast (red, with the warning sound when on; spec 034) and a chat line the first
+-- time (naming a missing level), and on later entries into fishing mode (`modeEntry`) a chat line. A cap reached
+-- before the level still gets "can learn" at the level.
 local function Check(modeEntry)
     -- Weapon and defense skill-ups fire the skill events in every fight; the advice reads names and a tooltip, and a
     -- notice is not wanted there. PLAYER_REGEN_ENABLED checks again after the fight.
@@ -260,11 +261,9 @@ local function Check(modeEntry)
         ns.Print(ChatLine(first, advice))
         if not done.cap then
             done.cap = true
-            -- the toast (UI/Toast.lua), shown even with catch notifications off
+            -- the red toast (UI/Toast.lua), with the warning sound when that is on; no raid warning (spec 034: the
+            -- game's RaidNotice_AddMessage is only a deprecation fallback in Forever, off unless a CVar loads it)
             ns.Fire("SKILL_WARNING", first, true)
-            if RaidNotice_AddMessage and RaidWarningFrame and ChatTypeInfo then
-                RaidNotice_AddMessage(RaidWarningFrame, first, ChatTypeInfo.RAID_WARNING)
-            end
         end
         done.now = done.now or levelOk -- the cap message already says it can be learned
     else

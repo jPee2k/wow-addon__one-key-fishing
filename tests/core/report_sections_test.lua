@@ -195,3 +195,19 @@ test("the toggle key in a fight and what an owed restore waits for (spec 033)", 
     text = made()
     assert(not text:find("restore waits for", 1, true), "after the revival:\n" .. text)
 end)
+
+test("the toasts' place and the notice switches (spec 034)", function()
+    local text = made()
+    assert(text:find("toasts place: default", 1, true), "the default place:\n" .. text)
+    for _, key in ipairs({ "toasts", "missToasts", "trophyToasts", "warningSound" }) do
+        assert(text:find("\n  " .. key .. " = ", 1, true), "the switch " .. key .. ":\n" .. text)
+    end
+    ns.db.toastPos = { "TOP", "TOP", 10, -200 }
+    text = made()
+    ns.db.toastPos = nil
+    assert(text:find("toasts place: TOP TOP 10 -200", 1, true), "the saved place:\n" .. text)
+    ns.db.toastPos = "x" -- a value of another shape is shown as it is (review round 1), not as "default"
+    text = made()
+    ns.db.toastPos = nil
+    assert(text:find("toasts place: x", 1, true), "the saved value:\n" .. text)
+end)

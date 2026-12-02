@@ -8,11 +8,11 @@ uses. The texts are the English keys of `Locales/enUS.lua`; the player sees them
 
 | Channel | How it shows | Code | How long | Switched by | Used for |
 |---|---|---|---|---|---|
-| Toast | a coloured line that rises and fades above the indicator; up to 4 lines, a new one pushes the others up | `ns.Toast(text, r, g, b, always)`, `UI/Toast.lua` | 3 s, the last second fading | "Show catch notifications" (`settings.toasts`), unless `always` | events of the moment while fishing: a catch, a miss, a warning the player should see now |
-| Raid warning | the game's large text in the middle of the screen, with its sound | `RaidNotice_AddMessage(RaidWarningFrame, ...)`, `Fishing/Skill.lua` | the game's | "Remind me about the next Fishing rank" (`settings.skillCapWarning`) | the one notice that must not be missed: the skill cap |
+| Toast | a line in one of three colours that rises and fades at the toasts' own place (the top of the screen, in the raid warning's band, by default, moved with "Move notifications" or `/okf toasts`); up to 4 lines, a new one pushes the others up | `ns.Toast(text, kind)`, `UI/Toast.lua` | 3 s, the last second fading | each notice's own switch on the "Notifications" page (spec 034) | every notice shown on the screen: a catch, a miss, a gain, a warning the player should see now |
 | Chat line | a line in the default chat frame, prefixed with the addon's name | `ns.Print(msg, ...)`, `Core/Core.lua` | stays in the chat log | none | the answer to a key press or a command, and a problem the player acts on later (bag space, a missing key, an auction scan) |
 | Popup | the game's dialog (`StaticPopup`) with buttons | `ns.ShowPopup(key, text, onAccept, acceptText, cancelText, onCancel, onHide)`, `Core/Core.lua` | until a button is pressed | none | a question (reset, replace, reload) or a one-time notice that needs to be read |
 | Sound | a sound file of the addon (`Media/Sounds/VolumeNN/`) | `Fishing/Sound.lua` (`PlaySoundFile`) | the sound's length; every sound stops in a fight | "Play fishing sounds" (`settings.fishingSounds`) and its volume; only in fishing mode | the cast, the hook's answer, a rare catch |
+| Warning sound | the game's warning sound (sound kit 8959, `GameData/SoundKits.lua`) at the game's sound effects volume | `Sound.PlayWarning()`, `Fishing/Sound.lua`, called by `UI/Toast.lua` | the game's | "Play a sound with warnings" (`settings.warningSound`, off by default, "Sound effects" page); never in a fight; once a second | a red notice of an event: the skill cap, a camp bonus, Luremaster without a lure (spec 034) |
 | Indicator | the small frame of the fishing key: an icon, a label, the key, the session's time | `UI/Indicator.lua` | always while shown | "Show the action indicator and cast timer" (`settings.indicator`), "Show session fishing time under the indicator" (`settings.sessionTimer`) | what the fishing key does next, and why it cannot |
 | Tooltip | lines in a tooltip on hover | `UI/ItemHooks.lua`, `ns.ShowItemTooltip`, row and button tooltips of `UI/` | while hovered | "Show catch chances in tooltips" (`settings.tooltipChances`) for the item lines | facts to look up: chances, places, a tag's meaning, why a button is disabled |
 | Copy window | a window with selectable text | `ns.ShowCopyWindow(title, text)`, `UI/CopyWindow.lua` | until closed | none | `/okf debug` (English, not localized) |
@@ -21,41 +21,49 @@ uses. The texts are the English keys of `Locales/enUS.lua`; the player sees them
 How they differ:
 
 - **Toast or chat.** A toast is for what happens at the water (it is gone in 3 seconds and cannot be scrolled
-  back); a chat line is for what the player may need later, or the answer to something they pressed. A warning about
+  back); a chat line is for what the player may need later, or the answer to something they pressed. A notice about
   the next rank goes to both.
-- **`always` toasts.** A toast passes `always` when it answers the player's own click (the map pin) or has a setting of
-  its own (the skill, camp bonus and Luremaster warnings, a new trophy); catch and miss lines follow "Show catch
-  notifications".
-- **Colours of a toast.** White: a fact (a catch, the map pin). Gold (`1, 0.82, 0`): a warning or a new trophy. Orange
-  (`1, 0.55, 0.1`): the skill cap. Red (`1, 0.4, 0.4`): nothing caught, the game refused the pin.
+- **Switches.** Every toast has a switch of its own on the "Notifications" page (spec 034): the catch line
+  (`toasts`), "Nothing caught" (`missToasts`), a new trophy (`trophyToasts`), the rank (`skillCapWarning`), the camp
+  bonus (`campBonusWarning`), Luremaster (`luremasterWarning`). The map pin's answers have none: they answer the
+  player's click. The source modules check the warning switches before they fire; `UI/Toast.lua` checks the others.
+- **Kinds and colours of a toast** (spec 034, one style): **default**, yellow (`1, 0.82, 0`): a fact (a catch, a miss,
+  the map pin). **gain**, green (`0.1, 1, 0.1`): a new trophy, a rank that can be learned. **warning**, red
+  (`1, 0.125, 0.125`): the skill cap, a camp bonus ending or ended, Luremaster without a lure, the refused pin. The red
+  notices of an event (not the refused pin) also ask for the warning sound.
+- **No raid warning.** The skill cap used the game's raid warning until 1.8.2; in Forever `RaidNotice_AddMessage` is
+  a deprecation fallback, loaded only with the CVar `loadDeprecationFallbacks` (on in the author's client, seen
+  2026-12-02 in `/okf debug`, so the warning did show there). Spec 034 removed it for one style of notice: the red toast, its sound and the chat line carry the cap.
 - **Layers.** A module of layers 1 and 2 never shows a frame: it fires a message (`SKILL_WARNING`,
   `CAMP_BONUS_WARNING`, `LURE_WARNING`, `MAP_PIN_SET`, `ITEM_FIRST_CAUGHT`) and `UI/Toast.lua` shows it. `ns.Print`
-  and `ns.ShowPopup` are layer 0 and may be called from any layer; the raid warning of `Fishing/Skill.lua` is the game's
-  own frame.
+  and `ns.ShowPopup` are layer 0 and may be called from any layer.
 - **Language.** Every text goes through `ns.L`, except the `/okf` command list and the debug report.
 
 ## Every notice
 
 ### Toasts (`UI/Toast.lua`)
 
-| Notice | Text | Colour | Source | Setting |
+| Notice | Text | Kind | Source | Setting |
 |---|---|---|---|---|
-| A catch | "Caught: %s" (the items, "x2" for a stack) | white | `FISH_CAUGHT` (`Catch/Catch.lua`) | catch notifications |
-| A miss | "Nothing caught" | red | `FISH_MISSED` | catch notifications |
-| A new trophy | "New trophy: %s (%d/%d)", in place of its "Caught" line | gold | `ITEM_FIRST_CAUGHT` (`CatchDB/CatchDB.lua`) with the cast's `FISH_CAUGHT` (spec 023) | always |
-| A rank can be learned | "You can learn %s Fishing now." | gold | `SKILL_WARNING(text, false)` (`Fishing/Skill.lua`); also a chat line | "Remind me about the next Fishing rank" (`skillCapWarning`) |
-| The skill cap | "Fishing skill capped (%d/%d): learn %s Fishing to go on." and, with a low level, "%s Fishing needs character level %d." | orange | `SKILL_WARNING(text, true)`; also a raid warning (once per rank) and a chat line | `skillCapWarning` |
-| A camp bonus ends soon | "The Fishing Rack bonus ends in 5 minutes." / "The Fishing Hut bonus ends in 5 minutes." | gold | `CAMP_BONUS_WARNING` (`Fishing/Camp.lua`, spec 020) | "Warn when a camp bonus is ending" (`campBonusWarning`) |
-| A camp bonus ended | "The Fishing Rack bonus has ended." / "The Fishing Hut bonus has ended." | gold | `CAMP_BONUS_WARNING` | `campBonusWarning` |
-| Luremaster has no lure | "Luremaster works only with a lure on the pole, and there is none in your bags." (the first cast of fishing mode once the rank and the pole's enchant are read) | gold | `LURE_WARNING` (`Fishing/Luremaster.lua`, spec 028) | "Warn when Luremaster has no lure" (`luremasterWarning`) |
-| The map pin is set | "Map pin: %s. Open the world map to see it." | white | `MAP_PIN_SET(placeName)` (`Core/MapPin.lua`) | always (answers a click) |
-| The map pin was refused | "The game did not accept the map pin." | red | `MAP_PIN_SET(nil)` | always |
+| A catch | "Caught: %s" (the items, "x2" for a stack) | default | `FISH_CAUGHT` (`Catch/Catch.lua`) | "Show catch notifications" (`toasts`) |
+| A miss | "Nothing caught" (not for a cast cut short, spec 032) | default | `FISH_MISSED` | "Show a notice when nothing is caught" (`missToasts`), off by default: the game shows "No fish are hooked." itself |
+| A new trophy | "New trophy: %s (%d/%d)", in place of its "Caught" line | gain | `ITEM_FIRST_CAUGHT` (`CatchDB/CatchDB.lua`) with the cast's `FISH_CAUGHT` (spec 023) | "Show a notice for a new trophy" (`trophyToasts`); off: the trophy is in the catch line |
+| A rank can be learned | "You can learn %s Fishing now." | gain | `SKILL_WARNING(text, false)` (`Fishing/Skill.lua`); also a chat line | "Remind me about the next Fishing rank" (`skillCapWarning`) |
+| The skill cap | "Fishing skill capped (%d/%d): learn %s Fishing to go on." and, with a low level, "%s Fishing needs character level %d." | warning, with the warning sound | `SKILL_WARNING(text, true)`, once per rank; also a chat line | `skillCapWarning` |
+| A camp bonus ends soon | "The Fishing Rack bonus ends in 5 minutes." / "The Fishing Hut bonus ends in 5 minutes." | warning, with the warning sound | `CAMP_BONUS_WARNING` (`Fishing/Camp.lua`, spec 020) | "Warn when a camp bonus is ending" (`campBonusWarning`) |
+| A camp bonus ended | "The Fishing Rack bonus has ended." / "The Fishing Hut bonus has ended." | warning, with the warning sound | `CAMP_BONUS_WARNING` | `campBonusWarning` |
+| Luremaster has no lure | "Luremaster works only with a lure on the pole, and there is none in your bags." (the first cast of fishing mode once the rank and the pole's enchant are read) | warning, with the warning sound | `LURE_WARNING` (`Fishing/Luremaster.lua`, spec 028) | "Warn when Luremaster has no lure" (`luremasterWarning`) |
+| The map pin is set | "Map pin: %s. Open the world map to see it." | default | `MAP_PIN_SET(placeName)` (`Core/MapPin.lua`) | always (answers a click) |
+| The map pin was refused | "The game did not accept the map pin." | warning, no sound | `MAP_PIN_SET(nil)` | always |
 
-### Raid warning
+### The toasts' place and the placement mode
 
-| Notice | Text | Source | Setting |
-|---|---|---|---|
-| The skill cap | the cap toast's text | `Fishing/Skill.lua`, once per rank | `skillCapWarning` |
+The toasts show at a place of their own (`db.toastPos`, account-wide; by default `TOP` at `UIParent`'s `TOP`
+`0, -220`), not above the indicator. "Move notifications" on the "Notifications" page, or `/okf toasts`, starts the
+placement mode: the page's button closes the Settings panel (without the game menu; it stays open while game settings
+wait to be applied, and the command leaves it open), a sample shows the area the lines use with a line in
+each colour, and dragging it moves the place; "Reset" puts back the default, "Done" ends the mode (and opens the page
+again when the mode started from it), Escape and a fight end it too. Outside the mode the toasts never take the mouse.
 
 ### Chat lines (`ns.Print`)
 
@@ -97,6 +105,7 @@ How they differ:
 | bell | the line is cast (`FISHING_CAST_START`) |
 | hook | the hook press is answered: a catch (`FISH_CAUGHT`) or the fish got away (`FISH_ESCAPED`) |
 | rare | a catch with an Uncommon or better item, or a trophy new to the account (`ITEM_FIRST_CAUGHT`), a moment after the hook; once per cast |
+| warning | the game's sound kit 8959 with a red notice of an event (the skill cap, a camp bonus, Luremaster), when "Play a sound with warnings" is on; in fishing mode or not, never in a fight, once a second (spec 034) |
 
 ### Indicator (`UI/Indicator.lua`)
 

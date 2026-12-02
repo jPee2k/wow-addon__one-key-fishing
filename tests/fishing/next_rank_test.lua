@@ -2,6 +2,14 @@
 -- from the client with their fallbacks, one sentence per learning source and the map link.
 -- The tests are the steps of one character's way from Apprentice to Artisan and run in order.
 
+-- A spy for the game's deprecated raid warning call (spec 034 FR-008): the cap no longer sends one, so the stubs have
+-- none; this one counts any call the addon would still make.
+raid_warnings = {}
+RaidWarningFrame, ChatTypeInfo = {}, { RAID_WARNING = { r = 1, g = 0.3, b = 0.1 } }
+function RaidNotice_AddMessage(_, text)
+    table.insert(raid_warnings, text)
+end
+
 fishing_skill = { 49, 75 }
 player_level = 12
 unknown_items[16083] = true -- the client has not loaded the book yet: no name for it
@@ -64,17 +72,18 @@ test("the quiet notice comes once per session", function()
     eq(count("You can learn Journeyman Fishing now."), 1, "still one")
 end)
 
-test("at the cap: the raid warning once, then a chat line on entering fishing mode", function()
+test("at the cap: the red toast once and no raid warning, then a chat line on entering fishing mode", function()
     fishing_skill = { 75, 75 }
     fire("SKILL_LINES_CHANGED")
     eq(Skill.GetNextRank().state, "cap", "state")
     eq(count("Fishing skill capped (75/75): learn Journeyman Fishing to go on."), 1, "cap notice")
-    eq(#raid_warnings, 1, "raid warning")
+    assert(find_frame("Fishing skill capped (75/75): learn Journeyman Fishing to go on."), "the toast")
+    eq(#raid_warnings, 0, "no raid warning (spec 034)")
     fire("SKILL_LINES_CHANGED")
     eq(count("Fishing skill capped (75/75)"), 1, "not repeated by skill events")
     ns.Fire("MODE_CHANGED", true)
     eq(count("Fishing skill capped (75/75)"), 2, "repeated as a chat line on entering fishing mode")
-    eq(#raid_warnings, 1, "no second raid warning")
+    eq(#raid_warnings, 0, "still no raid warning")
     ns.Fire("MODE_CHANGED", false)
     eq(count("Fishing skill capped (75/75)"), 2, "not on leaving fishing mode")
 end)
@@ -155,8 +164,9 @@ test("Artisan at 225: only the cap notice, with the level and a map link", funct
     eq(count("Fishing skill capped (225/225): learn Artisan Fishing to go on."), 1, "cap notice")
     assert(chat_contains("Artisan Fishing needs character level 35."), "the level needed")
     assert(chat_contains("|Hworldmap:1445:5860:6020|h"), "map link to Nat Pagle")
-    eq(#raid_warnings, 2, "the second cap's raid warning")
-    assert(raid_warnings[2]:find("needs character level 35", 1, true), "the raid warning names the level")
+    eq(#raid_warnings, 0, "no raid warning at the second cap (spec 034)")
+    assert(find_frame("Fishing skill capped (225/225): learn Artisan Fishing to go on. "
+        .. "Artisan Fishing needs character level 35."), "the toast names the level")
     eq(advice.pin.mapID, 1445, "pin map")
 end)
 
@@ -166,7 +176,7 @@ test("at the cap, reaching the level still brings the can-learn notice", functio
     player_level = 35
     advance(1)
     eq(count("You can learn Artisan Fishing now."), 1, "notice once the level is reached")
-    eq(#raid_warnings, 2, "no new raid warning")
+    eq(#raid_warnings, 0, "no raid warning")
     fire("SKILL_LINES_CHANGED")
     eq(count("You can learn Artisan Fishing now."), 1, "only once")
 end)

@@ -642,6 +642,19 @@ Facts read from the same export for the catch catalog (`specs/005-catch-catalog`
     has been blocked from an action only available to the Blizzard UI." Only secure code ends a cast (a key binding,
     `/stopcasting` in a secure button's macro text); fishing mode cannot end a channel by itself at a fight's start.
     (`C_Timer.After(1, SpellStopCasting)` is refused as a usage error: pass a Lua function.)
+- **The Settings panel, the warning sound, the raid warning** (2026-12-01, the spike of spec 034,
+  [notifications-settings-research.md](research/notifications-settings-research.md)):
+  - `SettingsPanel:Close(true)` from addon code (a `/run` line with the panel open on the addon's page) closes the panel
+    with no game menu, no discard popup, no "Interface action failed" and no error; a key binding changed afterwards
+    saves normally. Without `true` the close path (`TransitionBackOpeningPanel`, also the close button and Escape)
+    opens the game menu unless Edit Mode is active (`Blizzard_SettingsPanel.lua:256-302`).
+  - `PlaySound(8959)` (`SOUNDKIT.RAID_WARNING`) plays the raid warning sound, and nothing with the game's "Sound
+    Effects" unchecked: a sound kit follows the sound effects channel and volume.
+  - From the export: `RaidNotice_AddMessage` exists only in `Blizzard_DeprecatedRaidWarning`, which returns at once
+    unless the CVar `loadDeprecationFallbacks` is on; the frame's own `RaidWarningFrame:AddMessage` (and
+    `RaidWarningUtil.AddMessage`) plays no sound, the sound comes only with `CHAT_MSG_RAID_WARNING`. The addon shows no
+    raid warning since spec 034. `Settings.CreateDropdown` builds a MenuUtil menu (`WowStyle2DropdownTemplate`), and
+    an addon frame cannot be an Edit Mode system (a fixed `Enum.EditModeSystem`).
 
 ## Open questions
 

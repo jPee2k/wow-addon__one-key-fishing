@@ -51,8 +51,9 @@ One fishing round:
   it changed are restored.
 - **Indicator**: what the key will do next (`Cast`, `Hook!`, `Apply lure`, `Open`), a cast bar, the session timer
   and a warning when the bobber is in the water but not targeted.
-- **Catch notifications** for every catch and every miss; the first catch of a
-  [trophy](#catch-catalog) on your account gets its own notification, also with catch notifications off.
+- **Notifications** on screen for every catch and every miss, the first catch of a [trophy](#catch-catalog) on your
+  account, the next Fishing rank and the warnings, in three colours, at a place you choose; each has its own switch
+  (see [Notifications](#notifications)).
 - **Statistics**: casts, catches, misses, fishing time and the value of the catch, per session, per zone and in
   total.
 - **What can be caught here**: the items of the spot you stand at, with their chance, pieces per catch and price,
@@ -272,10 +273,10 @@ enchanting dust.
   - **Bonus catches only** keeps the list of **All catches** but shows just the bonus catches (those with the
     icon), with the same numbers. Where none was caught the tab says "No bonus catch has been recorded here yet."; in
     the catalog an item's page still shows all its zones.
-- **Notices**: in fishing mode a short message shows 5 minutes before a camp bonus ends and when it has ended, also
-  with catch notifications off (**Warn when a camp bonus is ending** in the settings). A buff lost in a fight is
-  noticed after the fight only when **Leave fishing mode when attacked** is off: with it on, fishing mode ends with
-  the fight and no notice comes.
+- **Notices**: in fishing mode a red notification shows 5 minutes before a camp bonus ends and when it has ended, also
+  with catch notifications off (**Warn when a camp bonus is ending** on the [Notifications](#notifications) page). A
+  buff lost in a fight is noticed after the fight only when **Leave fishing mode when attacked** is off: with it on,
+  fishing mode ends with the fight and no notice comes.
 - **Statistics**: **Casts with a camp bonus** and **Bonus catches** (casts with a camp bonus that brought an extra
   item: a Bloated fish or a second item in the loot; quest fish, which can come beside a fish without a bonus, do
   not count) show at the end of **Results** once you fished with a camp bonus.
@@ -303,8 +304,8 @@ a second fish in the loot, or the same fish twice in one stack (from a pool, a p
   catches** count only the camp's own extras (a Bloated fish, ore, a herb, cloth and the like).
 - **Statistics**: **Luremaster extra fish** and **Luremaster value** show once the talent brought an extra fish.
 - **Notice**: with the talent, at your first cast in fishing mode without a lure on the pole, in the bags ("Secret"
-  Bait counts) or worn (the Wide-Brimmed Fishing Hat), a short message says the talent needs a lure (**Warn when
-  Luremaster has no lure** in the settings).
+  Bait counts) or worn (the Wide-Brimmed Fishing Hat), a red notification says the talent needs a lure (**Warn when
+  Luremaster has no lure** on the [Notifications](#notifications) page).
 
 ## Shared catch database
 
@@ -388,11 +389,12 @@ faction, to a player you never meet in game, or into a forum post.
 | Expert | skill 125, character level 20 | the book "Expert Fishing - The Bass and You", sold by Old Man Heming in Booty Bay |
 | Artisan | skill 225, character level 35 | the quest "Nat Pagle, Angler Extreme" from Nat Pagle in Dustwallow Marsh |
 
-- When the next rank can be learned, a chat line and a notification say so once per session (also with catch
+- When the next rank can be learned, a chat line and a green notification say so once per session (also with catch
   notifications off: the reminders have their own setting). Until your character
   has the level, the addon waits and says it once the level is reached.
-- When your skill is at the cap (75, 150, 225), a large on-screen message says so the first time in a session;
-  every time you enter fishing mode afterwards, a chat line repeats it.
+- When your skill is at the cap (75, 150, 225), a red notification and a chat line say so the first time in a
+  session (with the warning sound when **Play a sound with warnings** is on); every time you enter fishing mode
+  afterwards, a chat line repeats it.
 - The names of the book, the quest, the places and the ranks are the ones your game client shows, in its language,
   whatever language the addon is in.
 - For the book and the quest, the chat line ends with a map link, and the statistics window and the minimap menu
@@ -461,6 +463,25 @@ addon cannot use is named as such ("This version of Auctionator is not supported
 page says so and the addon's own scan is used until you log in again. The counts follow your catches while the page
 is open.
 
+## Notifications
+
+**Options → AddOns → OneKeyFishing → Notifications**. Every notification is a short line that rises and fades.
+
+- **Colours**: yellow for the ordinary ones (a catch, nothing caught, the map pin), green for good news (a new trophy,
+  a Fishing rank you can learn), red for warnings (the skill cap, a camp bonus ending or ended, Luremaster without a
+  lure, a map pin the game refused).
+- **Position**: the notifications show at the top of the screen. **Move notifications** closes the
+  settings and shows a sample (`/okf toasts` shows it too): drag it where you want them, **Reset** puts it back at
+  the top, **Done** keeps the place and opens this page again. Escape or a fight ends it too; the place is kept
+  for all your characters. Outside this the notifications never catch a mouse click. Not in combat.
+- **Catches**: **Show catch notifications** (what you caught), **Show a notice when nothing is caught** (off at
+  first: the game says "No fish are hooked." itself; on, it also marks a line that ran out without a press), **Show a
+  notice for a new trophy** (off: the trophy is in the catch line like any item).
+- **Warnings**: **Remind me about the next Fishing rank** (see [The next Fishing rank](#the-next-fishing-rank)),
+  **Warn when a camp bonus is ending** (see [Camp bonus](#camp-bonus)), **Warn when Luremaster has no lure** (see
+  [Luremaster](#luremaster)).
+- **Sound effects**: whether the fishing sounds and the warning sound are on, and a button to their page.
+
 ## Sound effects
 
 **Options → AddOns → OneKeyFishing → Sound effects**, or `/okf sound`. Every option starts off.
@@ -478,6 +499,9 @@ is open.
 - **Splash focus while fishing**: while fishing mode is on, music, ambience and dialog are silent and sound effects
   are on and at least 90 %, so the bobber's splash stands out. The addon cannot know when a fish bites (the game
   tells addons nothing about it), so this is how it helps you hear the bite.
+- **Play a sound with warnings**: a red notification about the skill cap, a camp bonus or Luremaster plays the
+  game's raid warning sound, in fishing mode or not. It is the game's own sound, so it follows the game's sound effects
+  volume, not the slider above, and works with the fishing sounds off. Silent in a fight.
 
 In a fight the addon plays none of its sounds and lifts the splash focus at once; both come back after the fight if
 fishing mode is still on. Every game setting the page changes is put back when fishing mode ends (also after a
@@ -511,12 +535,8 @@ The same entry is in the Addon Compartment (the addons button next to the minima
   - Open clams and fished containers
   - Show the action indicator and cast timer
   - Lock the indicator position (drag the indicator to move it while unlocked)
-  - Show catch notifications
   - Show session fishing time under the indicator
   - Pause the fishing timer while AFK
-  - Remind me about the next Fishing rank
-  - Warn when a camp bonus is ending (see [Camp bonus](#camp-bonus))
-  - Warn when Luremaster has no lure (see [Luremaster](#luremaster))
   - Zoom the camera while fishing (set the distance with **−** and **+**)
   - Show the minimap button
   - Show catch chances in tooltips (the zones in item tooltips, the likely catches in the minimap tooltip)
@@ -532,6 +552,7 @@ The same entry is in the Addon Compartment (the addons button next to the minima
 - **Shared database**: a page of its own: **Use the shared catch database**, **Use the public channel** (greyed out
   while the first is off) with the channel's state, what is shared and the current state; see [Shared catch
   database](#shared-catch-database).
+- **Notifications**: a page of its own, see [Notifications](#notifications).
 - **Sound effects**: a page of its own, see [Sound effects](#sound-effects).
 - **Auction prices**: a page of its own: **Use auction prices for catch value**, **Take prices from
   Auctionator**, the price source in use and the counts of your catches; see [Auction prices](#auction-prices).
@@ -553,6 +574,7 @@ Typing commands is optional: everything is also available from the menus. `/onek
 | `/okf scan` | scan auction prices of the catch catalog's items (the auction house must be open; not while the prices come from Auctionator) |
 | `/okf share` | show the state of the shared catch database; `/okf share export` and `/okf share import` open the Import and export page |
 | `/okf sound` | open the Sound effects settings |
+| `/okf toasts` | move the notifications: drag the sample to its place, then **Done** (not in combat) |
 | `/okf debug` | show a report to copy into a bug report |
 
 ## Troubleshooting

@@ -117,6 +117,11 @@ The fishing sounds of the "Sound effects" page (spec 013), `ns.Sound`, loaded af
 - `Sound.SetEnabled` is the only writer of `settings.fishingSounds` (fires `SETTINGS_CHANGED`); `Sound.Preview()`
   plays the hook sound at the current volume for the settings slider, also outside fishing mode, not in a fight.
 - The game audio settings of the same page are rows of Mode.lua (above), not of this module.
+- The warning sound (spec 034): `Sound.PlayWarning()` plays the game's sound kit `GameData.SoundKits.warning` (8959,
+  `SOUNDKIT.RAID_WARNING`) through `PlaySound`, on the game's sound effects channel and volume (not the addon's
+  volume), when `settings.warningSound` is on and no fight is running (`Mode.InFight()`), in fishing mode or not, at
+  most once a second. `UI/Toast.lua` calls it with a red notice of an event (the skill cap, a camp bonus, Luremaster).
+  `Sound.SetWarningEnabled` is the only writer of `settings.warningSound` (fires `SETTINGS_CHANGED("warningSound")`).
 
 ## Fishing/Gear.lua
 
@@ -221,11 +226,12 @@ item class and the equipment slots (`Gear.lua`, `Action.lua`), the bobber (`Core
   `C_QuestLog.GetTitleForQuestID`; the book and quest are requested at login), NPC names from a creature tooltip
   (kept once the client gave it), then `ns.GameData.NpcNames`, then English.
 - Notices: "can learn" once per session per rank (chat and toast, waits for the character level), the cap with a
-  raid warning the first time per session and a chat line on later fishing mode entries; the chat line carries a
-  `worldmap:` link when a pin is possible (`Core/MapPin.lua`). Chat and the raid warning are here; the toast goes
-  through `SKILL_WARNING`, shown by `UI/Toast.lua`. It checks on skill events, a level-up, after login, on
-  entering fishing mode and at the end of a fight (`PLAYER_REGEN_ENABLED`). In a fight (`InCombatLockdown()`) the
-  check does nothing: weapon skill-ups fire the skill events there, and a notice owed then comes after the fight.
+  loud toast the first time per session (red, with the warning sound when that is on; no raid warning since spec
+  034) and a chat line on later fishing mode entries; the chat line carries a `worldmap:` link when a pin is possible
+  (`Core/MapPin.lua`). The chat lines are here; the toast goes through `SKILL_WARNING`, shown by `UI/Toast.lua`. It
+  checks on skill events, a level-up, after login, on entering fishing mode and at the end of a fight
+  (`PLAYER_REGEN_ENABLED`). In a fight (`InCombatLockdown()`) the check does nothing: weapon skill-ups fire the skill
+  events there, and a notice owed then comes after the fight.
 - A name the game gives as a secret value (a creature tooltip line in an instance fight, seen 2026-11-08) counts
   as missing: the fallback name is used and nothing is cached.
 - `Skill.DescribeNextRank` is the line of the statistics window and the minimap tooltip.
