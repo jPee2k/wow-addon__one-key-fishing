@@ -9,7 +9,7 @@ local function shown()
 end
 
 test("a cut cast shows no Nothing caught notice", function()
-    ns.db.settings.toasts = true
+    ns.db.settings.missToasts = true -- off by default since spec 034
     cut_cast()
     eq(shown(), false, "no notice")
 end)

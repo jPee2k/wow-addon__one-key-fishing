@@ -68,6 +68,29 @@ local function FitButton(button)
     end
 end
 
+-- A frame's saved place: { point, relativePoint, x, y } on UIParent (db.indicatorPos, db.toastPos). Only the nine
+-- anchor points SetPoint takes and two numbers count: another value would raise an error after ClearAllPoints and
+-- leave the frame without a place (spec 034 review).
+local ANCHOR_POINTS = { TOPLEFT = true, TOP = true, TOPRIGHT = true, LEFT = true, CENTER = true, RIGHT = true,
+    BOTTOMLEFT = true, BOTTOM = true, BOTTOMRIGHT = true }
+
+-- Places the frame at the saved place, or at the default when none (or one of another shape) is saved.
+function ns.PlaceFrame(frame, saved, default)
+    local valid = type(saved) == "table" and ANCHOR_POINTS[saved[1]] == true and ANCHOR_POINTS[saved[2]] == true
+        and type(saved[3]) == "number" and type(saved[4]) == "number"
+    local position = valid and saved or default
+    frame:ClearAllPoints()
+    frame:SetPoint(position[1], UIParent, position[2], position[3], position[4])
+end
+
+-- The place a dragged frame was dropped at, for saving: after StopMovingOrSizing the game anchors it to UIParent.
+function ns.FramePosition(frame)
+    local point, _, relativePoint, x, y = frame:GetPoint()
+    if point then
+        return { point, relativePoint, x, y }
+    end
+end
+
 -- A standard UI panel button; shared by the settings and statistics windows. `width` is the minimum width; the
 -- button grows to its text whenever the text changes.
 function ns.CreateButton(parent, text, width, onClick)

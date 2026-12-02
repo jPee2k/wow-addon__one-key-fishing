@@ -59,6 +59,7 @@ GameData\ItemKinds.lua
 GameData\FishingPoles.lua
 GameData\EquipSlots.lua
 GameData\Icons.lua
+GameData\SoundKits.lua
 GameData\Continents.lua
 GameData\ZoneLevels.lua
 GameData\ZoneFactions.lua

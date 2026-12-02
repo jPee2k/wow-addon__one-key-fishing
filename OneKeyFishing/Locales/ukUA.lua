@@ -588,4 +588,24 @@ ns.AddTranslation("ukUA", "Українська", function(L)
     L["Luremaster works only with a lure on the pole, and there is none in your bags."] =
         "Майстер приманок діє лише з приманкою на вудці, а у ваших сумках її немає."
     L["Warn when Luremaster has no lure"] = "Попереджати, коли для Майстра приманок немає приманки"
+
+    -- The notifications page, the toasts' place and the warning sound (spec 034): Settings.lua, Toast.lua
+    L["Notifications"] = "Сповіщення"
+    L["Warnings"] = "Попередження"
+    L["Show a notice when nothing is caught"] = "Показувати сповіщення, коли нічого не впіймано"
+    L["Show a notice for a new trophy"] = "Показувати сповіщення про новий трофей"
+    L["Fishing sounds: %s. Warning sound: %s."] = "Звуки риболовлі: %s. Звук попередження: %s."
+    L["Position"] = "Розташування"
+    L["Move notifications"] = "Перемістити сповіщення"
+    L["Drag to place the notifications."] = "Перетягніть, щоб розмістити сповіщення."
+    L["A notice"] = "Звичайне сповіщення"
+    L["Good news"] = "Добра новина"
+    L["A warning"] = "Попередження"
+    L["Done"] = "Готово"
+    L["Reset"] = "Скинути"
+    L["Notifications cannot be moved in combat."] = "Сповіщення не можна перемістити в бою."
+    L["Play a sound with warnings"] = "Відтворювати звук із попередженнями"
+    L["Red warnings (skill cap, camp bonus, Luremaster) play the game's warning sound. Silent in a fight."] =
+        "Червоне сповіщення про межу навички, табірний бонус чи Майстра приманок відтворює звук попередження гри. " ..
+        "У бою без звуку."
 end)

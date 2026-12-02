@@ -26,5 +26,7 @@ ns.COMMANDS = {
     { name = "sound", description = "open the sound effects settings",
         run = function() ns.SettingsUI.OpenSounds() end },
     { name = "stats", description = "show the fishing statistics", run = function() ns.StatsFrame.Toggle() end },
+    { name = "toasts", description = "move the notifications (drag the sample, then Done)",
+        run = function() ns.Toasts.StartPlacement(false) end },
     { name = "toggle", description = "enter or leave fishing mode", run = function() ns.Mode.Toggle() end },
 }

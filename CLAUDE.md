@@ -36,7 +36,7 @@ such as `Core/Core.lua` or `Locales/enUS.lua` are inside `OneKeyFishing/`, which
   `/dump`) is at most 255 characters, the chat line's limit (a longer one is cut and fails): count it with a tool
   before giving it, and split a longer one into several. Code built on an assumption only the game can
   confirm carries `-- VERIFY(<id>): <what>`, explained in the feature's `verification.md` (features 001 to 006,
-  008, 009, 013, 016, 018, 019, 020, 022, 024, 026, 027, 028, 029, 030, 031, 032 and 033 have one); a marker is removed only after the author confirms the behaviour in game, or when the
+  008, 009, 013, 016, 018, 019, 020, 022, 024, 026, 027, 028, 029, 030, 031, 032, 033 and 034 have one); a marker is removed only after the author confirms the behaviour in game, or when the
   author accepts the assumption without a check (its `verification.md` row then says "Accepted" and what happens
   if it is wrong).
 
@@ -103,7 +103,7 @@ folder only for a new area, with its document in `docs/architecture/` and its fo
 |---|---|---|
 | `Core/Localization.lua` (first) | `ns.L`, the translation registry, language resolution | [core.md](docs/architecture/core.md) |
 | `Locales/*.lua` | `enUS.lua` (the keys), then one complete translation per language, before `Core/Core.lua` | [core.md](docs/architecture/core.md) |
-| `GameData/*.lua` (`FishingSpells`, `FishingRanks`, `NpcNames`, `Bobber`, `Lures`, `LureEnchants`, `Luremaster`, `CampBonuses`, `FishedQuestItems`, `FishedContainers`, `AuctionUnanswered`, `ItemKinds`, `FishingPoles`, `EquipSlots`, `Icons`, `Continents`, `ZoneLevels`, `ZoneFactions`) | the game data model `ns.GameData`, one file per entity, data only, before `Core/Core.lua` | [game-data.md](docs/architecture/game-data.md) |
+| `GameData/*.lua` (`FishingSpells`, `FishingRanks`, `NpcNames`, `Bobber`, `Lures`, `LureEnchants`, `Luremaster`, `CampBonuses`, `FishedQuestItems`, `FishedContainers`, `AuctionUnanswered`, `ItemKinds`, `FishingPoles`, `EquipSlots`, `Icons`, `SoundKits`, `Continents`, `ZoneLevels`, `ZoneFactions`) | the game data model `ns.GameData`, one file per entity, data only, before `Core/Core.lua` | [game-data.md](docs/architecture/game-data.md) |
 | `Core/Core.lua` | events, the message bus `ns.On` / `ns.Fire`, each handler run through `ns.Safe` (the error log, also the actions the game blocked: `ns.RecordEntry`, `ns.NoteMenu`), chat output and popups, saved variables and migrations, the slash dispatcher | [core.md](docs/architecture/core.md) |
 | `Core/Data.lua` | shared helpers (the Fishing spell and bobber checks, bag iterator, names and the own name, text folding, base32, SHA-256, rolling counts) | [core.md](docs/architecture/core.md) |
 | `Core/MapPin.lua` | the game's map pin with its tracking (the minimap's arrow; the map stays closed), and chat map links: every pin of the addon (the next rank, the catalog) | [core.md](docs/architecture/core.md) |
@@ -116,14 +116,14 @@ folder only for a new area, with its document in `docs/architecture/` and its fo
 | `Fishing/Camp.lua` | the camp bonuses (the fishing buffs of a Fishing Rack or a Fishing Hut): the aura state kept through a fight, the bonus mask of each cast, the notices before and at a bonus's end | [fishing-mode.md](docs/architecture/fishing-mode.md) |
 | `Fishing/Luremaster.lua` | the Luremaster talent (spec 028): its rank, the lure on the pole by enchant ID, each cast's state, the sort of a catch's slots into the base, the camp's and the talent's extras, the notice without a lure | [fishing-mode.md](docs/architecture/fishing-mode.md) |
 | `Catch/Stats.lua` | statistics | [catch-and-stats.md](docs/architecture/catch-and-stats.md) |
-| `Fishing/Sound.lua` | the fishing sounds (bell, hook, rare loot) of the "Sound effects" page, their volume (files under `Media/Sounds/`), silent in fights; the page's game audio settings are rows of `Fishing/Mode.lua` | [fishing-mode.md](docs/architecture/fishing-mode.md) |
+| `Fishing/Sound.lua` | the fishing sounds (bell, hook, rare loot) of the "Sound effects" page, their volume (files under `Media/Sounds/`), silent in fights; the warning sound of a red notice (spec 034: the game's sound kit, its own switch); the page's game audio settings are rows of `Fishing/Mode.lua` | [fishing-mode.md](docs/architecture/fishing-mode.md) |
 | `CatchDB/SeedData.lua`, `CatchDB/CatchDB.lua`, `CatchDB/Checks.lua`, `CatchDB/Index.lua`, `CatchDB/Views.lua`, `CatchDB/Events.lua` | the catch database (one module, `ns.CatchDB`): the seed; places, the own record and its chain; checks of others' records; the indexes; sums and queries; the game's events | [catch-db.md](docs/architecture/catch-db.md) |
 | `Exchange/Comm.lua`, `Exchange/CommReceive.lua`, `Exchange/Channel.lua`, `Exchange/Share.lua`, `Exchange/ShareNode.lua`, `Exchange/ShareProtocol.lua`, `Exchange/ShareGame.lua`, `Exchange/ShareTransfer.lua` | the catch exchange: transport (`ns.Comm`: sending, receiving); the hidden public channel (`Channel.AVAILABLE`, the kill switch; on since spec 016); one module `ns.Share` in five files: the store and codec, the protocol node, the messages and merges, the game node and state (with the session rules), the import and export (spec 027) | [exchange.md](docs/architecture/exchange.md) |
 | `Catalog/Catalog.lua` | the catch catalog: the index across every map in frame steps, item names and search, places, spots (their pin through `Core/MapPin.lua`) and their subzone groups (`GroupSpots`), tooltip lines, the item kinds and the kind choice, the list's order | [catalog.md](docs/architecture/catalog.md) |
 | `Catalog/BestPlaces.lua` | the best places (`ns.BestPlaces`, specs 024 and 026): gold per hour, the top 10 zones in frame steps, a zone's subzones and spots, zone levels and factions from `GameData`, continents from the map data, the character's Safe for me (level and faction) and continent | [catalog.md](docs/architecture/catalog.md) |
-| `UI/Widgets.lua`, `UI/CopyWindow.lua`, `UI/Indicator.lua`, `UI/Toast.lua`, `UI/CatchHere.lua`, `UI/PlaceList.lua`, `UI/CatalogTab.lua`, `UI/BestPlacesTab.lua`, `UI/StatsFrame.lua`, `UI/AuctionButton.lua`, `UI/ShareNotice.lua` | the frame helpers (also the radio and checkbox menus, the skill range label and the scan button state), copy window, indicator, toast, the three-level place list with pins (both place tabs), the statistics window's tabs (what can be caught here, the catalog, the best places) and the window, the auction scan button, the one-time notice about the exchange | [ui.md](docs/architecture/ui.md) |
+| `UI/Widgets.lua`, `UI/CopyWindow.lua`, `UI/Indicator.lua`, `UI/Toast.lua`, `UI/CatchHere.lua`, `UI/PlaceList.lua`, `UI/CatalogTab.lua`, `UI/BestPlacesTab.lua`, `UI/StatsFrame.lua`, `UI/AuctionButton.lua`, `UI/ShareNotice.lua` | the frame helpers (also the radio and checkbox menus, the skill range label and the scan button state), copy window, indicator, toast (three kinds of notice, its own place and the placement mode, `ns.Toasts`, spec 034), the three-level place list with pins (both place tabs), the statistics window's tabs (what can be caught here, the catalog, the best places) and the window, the auction scan button, the one-time notice about the exchange | [ui.md](docs/architecture/ui.md) |
 | `Core/Debug.lua` | the `/okf debug` report | [core.md](docs/architecture/core.md) |
-| `UI/Settings.lua`, `UI/TransferPage.lua`, `UI/ItemHooks.lua`, `UI/Minimap.lua` | settings pages (`SettingsUI.AddPage` for pages of other files), the "Import and export" page (spec 027), item hooks and tooltips, the minimap button | [ui.md](docs/architecture/ui.md) |
+| `UI/Settings.lua`, `UI/TransferPage.lua`, `UI/ItemHooks.lua`, `UI/Minimap.lua` | settings pages (`SettingsUI.AddPage` for pages of other files; "Notifications", spec 034), the "Import and export" page (spec 027), item hooks and tooltips, the minimap button | [ui.md](docs/architecture/ui.md) |
 | `Core/Commands.lua` (last) | `ns.COMMANDS`: every slash command, sorted, English descriptions | [core.md](docs/architecture/core.md) |
 
 Cross-module rules:
@@ -140,8 +140,9 @@ Cross-module rules:
 - Sharing is switched by `Share.SetEnabled`, never by a direct write of `settings.shareDB` (it fires
   `SHARED_DATA_CHANGED`, which drops cached views). The public channel likewise by `Channel.SetEnabled`, never by a
   write of `settings.shareChannel` (it joins or leaves at once). The fishing sounds by `Sound.SetEnabled`, never by a
-  write of `settings.fishingSounds` (it stops the sounds and fires `SETTINGS_CHANGED`). The kind choice of the catch
-  lists by `Catalog.SetKindShown`, never by a write of `settings.hiddenKinds` (it fires `SETTINGS_CHANGED`). The order
+  write of `settings.fishingSounds` (it stops the sounds and fires `SETTINGS_CHANGED`). The warning sound by
+  `Sound.SetWarningEnabled`, never by a write of `settings.warningSound` (it fires `SETTINGS_CHANGED`, spec 034).
+  The kind choice of the catch lists by `Catalog.SetKindShown`, never by a write of `settings.hiddenKinds` (it fires `SETTINGS_CHANGED`). The order
   of the catalog's list by `Catalog.SetSort`, never by a write of `settings.catalogSort` (it fires `SETTINGS_CHANGED`).
   The best places' Safe for me and continent by `BestPlaces.SetSafe` / `SetContinent`, never by a write of the
   character's `bestPlaces` (they fire `SETTINGS_CHANGED("bestPlaces")`).
@@ -224,6 +225,10 @@ go there.
   its GUID is a secret value: check `ns.IsSecret` before reading it (`IsBobberTargeted` then answers unknown).
 - The Fishing skill comes from `GetProfessions()` and `GetProfessionInfo` (skillLine 356).
 - Key bindings on punctuation keys break when the Windows keyboard language is switched.
+- `RaidNotice_AddMessage` exists only as a deprecation fallback (`Blizzard_DeprecatedRaidWarning`, loaded with the
+  CVar `loadDeprecationFallbacks`, on in the author's client): the addon shows no raid warning (spec 034).
+  `PlaySound(8959)` (the raid warning sound) plays on the game's sound effects channel; `SettingsPanel:Close(true)` from addon code closes the Settings
+  panel without the game menu (spike of 2026-12-01).
 - `YES`, `NO` and `CANCEL` are in the client's language, not the addon's: popups use `L["Yes"]` / `L["No"]`.
 - Lua 5.1 in the game raises an error for `tostring()` with no value (a function that returns nothing); the
   tests do not catch it, so wrap such calls as `tostring((f()))`.

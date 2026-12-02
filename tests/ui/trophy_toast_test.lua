@@ -1,5 +1,6 @@
 -- UI/Toast.lua and the trophy notice (specs/023-item-kinds US3, FR-008, FR-009): the account's first catch of a
--- trophy gives a gold notice with the count after it, also with catch notifications off, in place of its catch line;
+-- trophy gives a notice with the count after it, also with catch notifications off (it follows its own switch,
+-- trophyToasts, spec 034), in place of its catch line;
 -- a trophy caught again gives the ordinary catch line. The tests share one login and run in order.
 
 local FISH, T1, T2, T3 = 6291, 6292, 6294, 13917
@@ -48,8 +49,7 @@ end)
 test("a first trophy: the gold notice with the count, also with catch notifications off; no catch line", function()
     ns.db.settings.toasts = false
     cast({ { T1, 1 } })
-    assert(shown(trophyLine(T1, 1)), "the trophy notice")
-    eq(toasts[trophyLine(T1, 1)][4], true, "shown with catch notifications off")
+    assert(shown(trophyLine(T1, 1)), "the trophy notice, shown with catch notifications off")
     eq(shown(caughtLine(link(T1))), false, "no catch line for it")
     ns.db.settings.toasts = true
 end)

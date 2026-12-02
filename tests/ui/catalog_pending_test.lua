@@ -76,7 +76,7 @@ local function shown(text, within)
 end
 
 test("the pin answers with catch notifications off; catches stay quiet", function()
-    ns.db.settings.toasts = false
+    ns.db.settings.toasts, ns.db.settings.missToasts = false, false -- the miss has its own switch (spec 034)
     ns.MapPin.Set({ mapID = 1415, x = 0.45, y = 0.72 }, "Here")
     local pinText = (L["Map pin: %s. Open the world map to see it."]):format("Here")
     assert(shown(pinText), "the pin's name")
@@ -86,5 +86,5 @@ test("the pin answers with catch notifications off; catches stay quiet", functio
     assert(shown(L["The game did not accept the map pin."]), "the refusal")
     waypoint_result = nil
     ns.Fire("FISH_MISSED", 1)
-    assert(not shown(L["Nothing caught"], toasts), "a miss still follows the setting")
+    assert(not shown(L["Nothing caught"], toasts), "a miss still follows its setting")
 end)

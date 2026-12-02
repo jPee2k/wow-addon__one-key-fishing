@@ -544,4 +544,23 @@ ns.AddTranslation("zhTW", "繁體中文", function(L)
     -- The Luremaster notice and its setting (spec 028): Fishing/Luremaster.lua, Settings.lua
     L["Luremaster works only with a lure on the pole, and there is none in your bags."] = "誘餌大師只在魚竿上有魚餌時生效，而你的背包裡沒有魚餌。"
     L["Warn when Luremaster has no lure"] = "誘餌大師沒有魚餌時提醒"
+
+    -- The notifications page, the toasts' place and the warning sound (spec 034): Settings.lua, Toast.lua
+    L["Notifications"] = "通知"
+    L["Warnings"] = "警告"
+    L["Show a notice when nothing is caught"] = "什麼都沒釣到時顯示通知"
+    L["Show a notice for a new trophy"] = "釣到新獎盃魚時顯示通知"
+    L["Fishing sounds: %s. Warning sound: %s."] = "釣魚音效：%s。警告音：%s。"
+    L["Position"] = "位置"
+    L["Move notifications"] = "移動通知"
+    L["Drag to place the notifications."] = "拖曳以放置通知。"
+    L["A notice"] = "一般通知"
+    L["Good news"] = "好消息"
+    L["A warning"] = "警告通知"
+    L["Done"] = "完成"
+    L["Reset"] = "重置"
+    L["Notifications cannot be moved in combat."] = "戰鬥中無法移動通知。"
+    L["Play a sound with warnings"] = "警告時播放音效"
+    L["Red warnings (skill cap, camp bonus, Luremaster) play the game's warning sound. Silent in a fight."] =
+        "關於技能上限、營地加成或誘餌大師的紅色通知會播放遊戲的警告音。戰鬥中靜音。"
 end)

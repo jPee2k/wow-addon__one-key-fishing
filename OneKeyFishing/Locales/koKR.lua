@@ -560,4 +560,23 @@ ns.AddTranslation("koKR", "한국어", function(L)
     L["Luremaster works only with a lure on the pole, and there is none in your bags."] =
         "미끼의 대가는 낚싯대에 미끼가 있어야 작동하는데, 가방에 미끼가 없습니다."
     L["Warn when Luremaster has no lure"] = "미끼의 대가에 쓸 미끼가 없으면 알림"
+
+    -- The notifications page, the toasts' place and the warning sound (spec 034): Settings.lua, Toast.lua
+    L["Notifications"] = "알림"
+    L["Warnings"] = "경고"
+    L["Show a notice when nothing is caught"] = "아무것도 낚지 못했을 때 알림 표시"
+    L["Show a notice for a new trophy"] = "새 트로피 알림 표시"
+    L["Fishing sounds: %s. Warning sound: %s."] = "낚시 효과음: %s. 경고음: %s."
+    L["Position"] = "위치"
+    L["Move notifications"] = "알림 이동"
+    L["Drag to place the notifications."] = "끌어서 알림 위치를 정하세요."
+    L["A notice"] = "일반 알림"
+    L["Good news"] = "좋은 소식"
+    L["A warning"] = "경고 알림"
+    L["Done"] = "완료"
+    L["Reset"] = "초기화"
+    L["Notifications cannot be moved in combat."] = "전투 중에는 알림을 옮길 수 없습니다."
+    L["Play a sound with warnings"] = "경고와 함께 소리 재생"
+    L["Red warnings (skill cap, camp bonus, Luremaster) play the game's warning sound. Silent in a fight."] =
+        "숙련도 최대, 야영 보너스, 미끼의 대가에 대한 빨간 알림은 게임의 경고음을 재생합니다. 전투 중에는 소리가 나지 않습니다."
 end)

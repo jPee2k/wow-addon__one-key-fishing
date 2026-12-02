@@ -54,6 +54,14 @@
 --   item_classes[itemID] = { classID, subClassID }  C_Item.GetItemInfoInstant returns the seven values with these
 --                                       class numbers (specs/014-catch-filters)
 --   settings_pages[name] = frame        the canvas pages registered as settings subcategories (read only)
+--   settings_order                      the names of the settings category and subcategories, in registration order
+--   settings_closed                     SettingsPanel:Close calls, the argument of each (read; SettingsPanel is
+--                                       hidden until a test shows it; SettingsPanel.unapplied = true: it has game
+--                                       settings not applied, HasUnappliedSettings; specs/034-notification-settings)
+--   sound_kits                          PlaySound calls, the sound kit of each (read; spec 034)
+--   Frame:GetPoint(i), frame.mouse      GetPoint gives the i-th recorded SetPoint (the first without i) as point,
+--                                       relativeTo, relativePoint, x, y; EnableMouse is stored in frame.mouse
+--                                       (IsMouseEnabled: false until set)
 --   popup_frames_busy = true            StaticPopup_Show shows nothing and returns nil (every dialog frame taken)
 -- Fishing mode in a fight (specs/009-pin-combat-fixes):
 --   equip_calls                         C_Item.EquipItemByName calls, { item, slot } (read)
@@ -687,6 +695,23 @@ function Frame:ClearAllPoints()
     self.points = {}
 end
 
+-- The recorded anchor as the game's GetPoint gives it: point, relativeTo, relativePoint, x, y (spec 034).
+function Frame:GetPoint(index)
+    local args = (self.points or {})[index or 1]
+    if args then
+        return args[1], args[2], args[3], args[4], args[5]
+    end
+end
+
+-- Whether the frame takes the mouse: the last EnableMouse (false until set; spec 034).
+function Frame:EnableMouse(on)
+    self.mouse = on and true or false
+end
+
+function Frame:IsMouseEnabled()
+    return self.mouse == true
+end
+
 -- A font string's color: the last SetTextColor.
 function Frame:SetTextColor(r, g, b, a)
     self.textColor = { r, g, b, a }
@@ -1141,6 +1166,8 @@ end
 
 settings_pages = {} -- name -> the frame registered with the Settings panel
 settings_opened = {} -- category IDs passed to Settings.OpenToCategory
+settings_order = {} -- the registered category names, in order (spec 034)
+settings_closed = {} -- SettingsPanel:Close calls: the argument of each (spec 034)
 local categoryCount = 0
 local function NewCategory()
     categoryCount = categoryCount + 1
@@ -1150,10 +1177,12 @@ end
 Settings = {
     RegisterCanvasLayoutCategory = function(frame, name)
         settings_pages[name] = frame
+        table.insert(settings_order, name)
         return NewCategory()
     end,
     RegisterCanvasLayoutSubcategory = function(_, frame, name)
         settings_pages[name] = frame
+        table.insert(settings_order, name)
         local category = NewCategory()
         frame.categoryID = category:GetID()
         return category
@@ -1163,6 +1192,20 @@ Settings = {
         table.insert(settings_opened, id)
     end,
 }
+
+-- The game's Settings panel (Blizzard_SettingsPanel.lua): Close(true) commits and hides it without opening the game
+-- menu (the spike of spec 034, S1). Hidden until a test shows it.
+SettingsPanel = CreateFrame("Frame", "SettingsPanel")
+SettingsPanel.shown = false
+function SettingsPanel:Close(skipTransition)
+    table.insert(settings_closed, skipTransition)
+    self:Hide()
+end
+
+-- Game settings changed but not applied (a test sets SettingsPanel.unapplied): Close would show the discard popup.
+function SettingsPanel:HasUnappliedSettings()
+    return self.unapplied == true
+end
 
 ---------------------------------------------------------------------------
 -- Game state and API
@@ -1369,14 +1412,6 @@ function UnitFactionGroup(unit)
     end
 end
 
--- Raid-warning style messages (RaidNotice_AddMessage), oldest first.
-raid_warnings = {}
-RaidWarningFrame = CreateFrame("Frame", "RaidWarningFrame")
-ChatTypeInfo = { RAID_WARNING = { r = 1, g = 0.3, b = 0.1 } }
-function RaidNotice_AddMessage(_, text)
-    table.insert(raid_warnings, text)
-end
-
 C_Item = {
     GetItemCount = function(itemID)
         return bag_items[itemID] or 0
@@ -1563,6 +1598,13 @@ function PlaySoundFile(path, channel)
     end
     nextSoundHandle = nextSoundHandle + 1
     return true, nextSoundHandle
+end
+
+-- The game's sound kits (PlaySound, spec 034: the warning sound), the kit of each call.
+sound_kits = {}
+function PlaySound(kit)
+    table.insert(sound_kits, kit)
+    return true
 end
 
 function StopSound(handle, fadeout)
