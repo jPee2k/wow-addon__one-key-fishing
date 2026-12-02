@@ -611,4 +611,24 @@ ns.AddTranslation("frFR", "Français", function(L)
     L["Luremaster works only with a lure on the pole, and there is none in your bags."] =
         "Maître des appâts ne marche qu'avec un appât sur la canne, et vous n'en avez aucun dans vos sacs."
     L["Warn when Luremaster has no lure"] = "Prévenir quand Maître des appâts n'a pas d'appât"
+
+    -- The notifications page, the toasts' place and the warning sound (spec 034): Settings.lua, Toast.lua
+    L["Notifications"] = "Notifications"
+    L["Warnings"] = "Avertissements"
+    L["Show a notice when nothing is caught"] = "Afficher un avis quand rien n'est pêché"
+    L["Show a notice for a new trophy"] = "Afficher un avis pour un nouveau trophée"
+    L["Fishing sounds: %s. Warning sound: %s."] = "Sons de pêche : %s. Son d'avertissement : %s."
+    L["Position"] = "Position"
+    L["Move notifications"] = "Déplacer les notifications"
+    L["Drag to place the notifications."] = "Faites glisser pour placer les notifications."
+    L["A notice"] = "Un avis"
+    L["Good news"] = "Bonne nouvelle"
+    L["A warning"] = "Un avertissement"
+    L["Done"] = "Terminé"
+    L["Reset"] = "Réinitialiser"
+    L["Notifications cannot be moved in combat."] = "Les notifications ne peuvent pas être déplacées en combat."
+    L["Play a sound with warnings"] = "Jouer un son avec les avertissements"
+    L["Red warnings (skill cap, camp bonus, Luremaster) play the game's warning sound. Silent in a fight."] =
+        "Un avis rouge sur le maximum de compétence, un bonus de camp ou Maître des appâts joue le son " ..
+        "d'avertissement du jeu. Silencieux en combat."
 end)

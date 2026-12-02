@@ -130,12 +130,14 @@ test("the setting is on by default", function()
     eq(ns.db.settings.luremasterWarning, true, "on")
 end)
 
-test("the toast shows it, also with catch notifications off", function()
-    ns.db.settings.showToasts = false
-    local shown
+test("the toast shows it as a warning, also with catch notifications off", function()
+    ns.db.settings.toasts = false
+    local shown, kind
     local toast = ns.Toast
-    ns.Toast = function(text) shown = text end
+    ns.Toast = function(text, k) shown, kind = text, k end
     ns.Fire("LURE_WARNING", TEXT)
     ns.Toast = toast
+    ns.db.settings.toasts = true
     eq(shown, TEXT, "shown")
+    eq(kind, "warning", "red (spec 034)")
 end)

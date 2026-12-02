@@ -24,7 +24,6 @@ local function Label(kind)
 end
 
 local frame = CreateFrame("Frame", "OneKeyFishingIndicator", UIParent, "BackdropTemplate")
-Indicator.frame = frame
 frame:SetSize(SIZE, SIZE)
 frame:SetFrameStrata("MEDIUM")
 frame:SetClampedToScreen(true)
@@ -191,9 +190,7 @@ end
 -- Position and locking
 ---------------------------------------------------------------------------
 local function ApplyPosition()
-    local position = ns.db.indicatorPos or DEFAULT_POSITION
-    frame:ClearAllPoints()
-    frame:SetPoint(position[1], UIParent, position[2], position[3], position[4])
+    ns.PlaceFrame(frame, ns.db.indicatorPos, DEFAULT_POSITION) -- UI/Widgets.lua: a bad saved value gives the default
 end
 
 local function ApplyLock()
@@ -208,8 +205,7 @@ end
 frame:SetScript("OnDragStart", frame.StartMoving)
 frame:SetScript("OnDragStop", function(self)
     self:StopMovingOrSizing()
-    local point, _, relativePoint, x, y = self:GetPoint()
-    ns.db.indicatorPos = { point, relativePoint, x, y }
+    ns.db.indicatorPos = ns.FramePosition(self) or ns.db.indicatorPos
 end)
 frame:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")

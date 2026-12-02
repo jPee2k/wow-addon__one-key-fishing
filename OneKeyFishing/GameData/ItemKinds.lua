@@ -224,6 +224,9 @@ GameData.ItemKinds = {
         [8171] = "reagents", -- Rugged Hide (7 / 6)
         [8838] = "reagents", -- Sungrass (7 / 9)
         [16202] = "reagents", -- Lesser Eternal Essence (7 / 12)
+        -- Reagents of the seed of epoch 18 (2026-12-02; names and classes read in game with /okf debug)
+        [8846] = "reagents", -- Gromsblood (7 / 9)
+        [11174] = "reagents", -- Lesser Nether Essence (7 / 12)
         -- Other
         [6457] = "other", -- Rusted Engineering Parts (15 / 0)
         [9754] = "other", -- Nomad Cloak (4 / 1)
@@ -341,6 +344,16 @@ GameData.ItemKinds = {
         [10078] = "other", -- Lord's Crest (4 / 6)
         -- Other of the seed of epoch 17 (2026-12-01; the class from the game's Item table, wago.tools build 71139)
         [6576] = "other", -- Defender Girdle (4 / 3)
+        -- Other of the seed of epoch 18 (2026-12-02; names and classes read in game with /okf debug)
+        [2983] = "other", -- Seer's Boots (4 / 1)
+        [3196] = "other", -- Edged Bastard Sword (2 / 8)
+        [7367] = "other", -- Elder's Mantle (4 / 1)
+        [7369] = "other", -- Elder's Robe (4 / 1)
+        [8177] = "other", -- Practice Sword (2 / 8)
+        [9753] = "other", -- Nomad Buckler (4 / 6)
+        [9775] = "other", -- Bandit Cinch (4 / 2)
+        [15215] = "other", -- Furious Falchion (2 / 7)
+        [15222] = "other", -- Barbed Club (2 / 4)
 
     },
     -- For an item not in byItem: "<classID>:<subClassID>" first, then "<classID>"; anything else is "other".

@@ -601,4 +601,24 @@ ns.AddTranslation("esMX", "Español (AL)", function(L)
     L["Luremaster works only with a lure on the pole, and there is none in your bags."] =
         "Maestro del cebo solo funciona con un cebo en la caña, y no tienes ninguno en las bolsas."
     L["Warn when Luremaster has no lure"] = "Avisar cuando Maestro del cebo no tenga cebo"
+
+    -- The notifications page, the toasts' place and the warning sound (spec 034): Settings.lua, Toast.lua
+    L["Notifications"] = "Notificaciones"
+    L["Warnings"] = "Advertencias"
+    L["Show a notice when nothing is caught"] = "Mostrar un aviso cuando no pesques nada"
+    L["Show a notice for a new trophy"] = "Mostrar un aviso de trofeo nuevo"
+    L["Fishing sounds: %s. Warning sound: %s."] = "Sonidos de pesca: %s. Sonido de advertencia: %s."
+    L["Position"] = "Posición"
+    L["Move notifications"] = "Mover notificaciones"
+    L["Drag to place the notifications."] = "Arrastra para colocar las notificaciones."
+    L["A notice"] = "Un aviso"
+    L["Good news"] = "Buenas noticias"
+    L["A warning"] = "Una advertencia"
+    L["Done"] = "Listo"
+    L["Reset"] = "Restablecer"
+    L["Notifications cannot be moved in combat."] = "Las notificaciones no se pueden mover en combate."
+    L["Play a sound with warnings"] = "Reproducir un sonido con las advertencias"
+    L["Red warnings (skill cap, camp bonus, Luremaster) play the game's warning sound. Silent in a fight."] =
+        "Un aviso rojo sobre el máximo de habilidad, una bonificación de campamento o Maestro del cebo reproduce " ..
+        "el sonido de advertencia del juego. Sin sonido en combate."
 end)

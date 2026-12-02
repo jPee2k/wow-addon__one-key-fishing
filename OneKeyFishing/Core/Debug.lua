@@ -280,6 +280,14 @@ local function BuildReport()
             end
             add("%s = %s", name, tostring(value))
         end
+        -- The toasts' place (spec 034; the switches are the settings above): "default" when none is saved, else what
+        -- is saved, as it is (UI/Toast.lua uses the default for a value of another shape).
+        local place = ns.db.toastPos
+        if type(place) == "table" then
+            place = ("%s %s %s %s"):format(tostring(place[1]), tostring(place[2]), tostring(place[3]),
+                tostring(place[4]))
+        end
+        add("toasts place: %s", place == nil and "default" or tostring(place))
     end)
 
     -- Sections added by other files (Debug.AddSection), before the errors, which stay last.

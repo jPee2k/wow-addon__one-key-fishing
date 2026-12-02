@@ -597,4 +597,24 @@ ns.AddTranslation("ptBR", "Português", function(L)
     L["Luremaster works only with a lure on the pole, and there is none in your bags."] =
         "Mestre das Iscas só funciona com uma isca na vara, e não há nenhuma nas suas bolsas."
     L["Warn when Luremaster has no lure"] = "Avisar quando o Mestre das Iscas estiver sem isca"
+
+    -- The notifications page, the toasts' place and the warning sound (spec 034): Settings.lua, Toast.lua
+    L["Notifications"] = "Notificações"
+    L["Warnings"] = "Alertas"
+    L["Show a notice when nothing is caught"] = "Mostrar um aviso quando nada for pescado"
+    L["Show a notice for a new trophy"] = "Mostrar um aviso de troféu novo"
+    L["Fishing sounds: %s. Warning sound: %s."] = "Sons de pesca: %s. Som de alerta: %s."
+    L["Position"] = "Posição"
+    L["Move notifications"] = "Mover notificações"
+    L["Drag to place the notifications."] = "Arraste para posicionar as notificações."
+    L["A notice"] = "Um aviso"
+    L["Good news"] = "Boas notícias"
+    L["A warning"] = "Um alerta"
+    L["Done"] = "Concluir"
+    L["Reset"] = "Redefinir"
+    L["Notifications cannot be moved in combat."] = "As notificações não podem ser movidas em combate."
+    L["Play a sound with warnings"] = "Tocar um som com os alertas"
+    L["Red warnings (skill cap, camp bonus, Luremaster) play the game's warning sound. Silent in a fight."] =
+        "Um aviso vermelho sobre o limite de perícia, um bônus de acampamento ou o Mestre das Iscas toca o som de " ..
+        "alerta do jogo. Sem som em combate."
 end)

@@ -3,6 +3,7 @@
 --   OneKeyFishing  - keys, feature toggles, actions
 --   Fishing gear   - chosen pole and the list of extra fishing items
 --   Shared database - the exchange of catch data with other players (Share.lua) and its state
+--   Notifications  - the notices on the screen: their place, the catches, the warnings, the sounds' state (spec 034)
 --   Sound effects  - the fishing sounds, their volume, game sound in the background, the splash focus (spec 013)
 --   Auction prices - the price source of the catch value (spec 019)
 --   Import and export - UI/TransferPage.lua, through SettingsUI.AddPage (spec 027); later pages the same way
@@ -27,12 +28,8 @@ local function Toggles()
         { key = "openContainers", label = L["Open clams and fished containers"] },
         { key = "indicator", label = L["Show the action indicator and cast timer"] },
         { key = "lockIndicator", label = L["Lock the indicator position"] },
-        { key = "toasts", label = L["Show catch notifications"] },
         { key = "sessionTimer", label = L["Show session fishing time under the indicator"] },
         { key = "pauseOnAFK", label = L["Pause the fishing timer while AFK"] },
-        { key = "skillCapWarning", label = L["Remind me about the next Fishing rank"] },
-        { key = "campBonusWarning", label = L["Warn when a camp bonus is ending"] },
-        { key = "luremasterWarning", label = L["Warn when Luremaster has no lure"] }, -- spec 028
         { key = "camera", label = L["Zoom the camera while fishing"] },
         { key = "minimapButton", label = L["Show the minimap button"] },
         { key = "tooltipChances", label = L["Show catch chances in tooltips"] },
@@ -41,7 +38,7 @@ end
 
 local COLUMN_OFFSET = 300
 
-local mainCategory, shareCategory, soundCategory
+local mainCategory, shareCategory, notificationsCategory, soundCategory
 
 ---------------------------------------------------------------------------
 -- Widgets
@@ -505,6 +502,91 @@ local function CreateSharePage()
 end
 
 ---------------------------------------------------------------------------
+-- Notifications page (specs/034-notification-settings)
+---------------------------------------------------------------------------
+-- The switches of the notices on the screen (moved from the main page with their keys, spec 034 D8), in groups.
+local function NotificationGroups()
+    return {
+        { header = L["Catches"], rows = {
+            { key = "toasts", label = L["Show catch notifications"] },
+            { key = "missToasts", label = L["Show a notice when nothing is caught"] },
+            { key = "trophyToasts", label = L["Show a notice for a new trophy"] },
+        } },
+        { header = L["Warnings"], rows = {
+            { key = "skillCapWarning", label = L["Remind me about the next Fishing rank"] },
+            { key = "campBonusWarning", label = L["Warn when a camp bonus is ending"] },
+            { key = "luremasterWarning", label = L["Warn when Luremaster has no lure"] }, -- spec 028
+        } },
+    }
+end
+
+-- Top to bottom (FR-001): the toasts' place, the groups of switches, then the sounds' state with a button to their
+-- page.
+local function CreateNotificationsPage()
+    local page = CreateFrame("Frame")
+
+    local title = CreateText(page, "GameFontNormalLarge", L["Notifications"])
+    title:SetPoint("TOPLEFT", PADDING, -PADDING)
+
+    -- The placement mode closes the panel and shows a sample to drag (UI/Toast.lua, spec 034 D5).
+    local positionHeader = CreateText(page, "GameFontNormal", L["Position"])
+    positionHeader:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -18)
+    local moveButton = CreateButton(page, L["Move notifications"], 200, function()
+        ns.Toasts.StartPlacement(true)
+    end)
+    moveButton:SetPoint("TOPLEFT", positionHeader, "BOTTOMLEFT", 0, -6)
+
+    -- Each row hangs from the bottom of the previous row's label (30 px right of its box, 7 px under its top), so a
+    -- label that wraps in a longer translation pushes the rows under it down (review round 2).
+    local below = moveButton
+    for _, group in ipairs(NotificationGroups()) do
+        local header = CreateText(page, "GameFontNormal", group.header)
+        if below == moveButton then
+            header:SetPoint("TOPLEFT", below, "BOTTOMLEFT", 0, -14)
+        else
+            header:SetPoint("TOPLEFT", below.label, "BOTTOMLEFT", -28, -19)
+        end
+        for index, row in ipairs(group.rows) do
+            local box = CreateSettingCheckbox(page, row.key, row.label)
+            if index == 1 then
+                box:SetPoint("TOPLEFT", header, "BOTTOMLEFT", -2, -4)
+            else
+                box:SetPoint("TOPLEFT", below.label, "BOTTOMLEFT", -30, -9)
+            end
+            box.label:SetWidth(520)
+            below = box
+        end
+    end
+
+    -- The sounds stay on their page (D9): their state and a button that opens it.
+    local soundsHeader = CreateText(page, "GameFontNormal", L["Sound effects"])
+    soundsHeader:SetPoint("TOPLEFT", below.label, "BOTTOMLEFT", -28, -19)
+    local soundsLine = CreateText(page, "GameFontHighlight")
+    soundsLine:SetPoint("TOPLEFT", soundsHeader, "BOTTOMLEFT", 0, -6)
+    soundsLine:SetWidth(540)
+    local soundsButton = CreateButton(page, L["Sound effects"], 160, function() SettingsUI.OpenSounds() end)
+    soundsButton:SetPoint("TOPLEFT", soundsLine, "BOTTOMLEFT", 0, -8)
+
+    local function SyncSounds()
+        if not page:IsVisible() then -- the OnShow redraw catches up
+            return
+        end
+        local function State(on)
+            return on and L["On"] or L["Off"]
+        end
+        soundsLine:SetText(L["Fishing sounds: %s. Warning sound: %s."]:format(State(ns.Sound.IsEnabled()),
+            State(ns.Sound.IsWarningEnabled())))
+    end
+    ns.On("SETTINGS_CHANGED", function(key)
+        if key == "fishingSounds" or key == "warningSound" then
+            SyncSounds()
+        end
+    end)
+    page:SetScript("OnShow", SyncSounds)
+    return page
+end
+
+---------------------------------------------------------------------------
 -- Sound effects page (specs/013-fishing-sounds)
 ---------------------------------------------------------------------------
 -- An explanation under a checkbox, in the small font of the other pages: under its label, which may wrap to a second
@@ -581,11 +663,22 @@ local function CreateSoundPage()
         L["Lifted in a fight; everything comes back when fishing mode ends."],
     })
 
-    -- The sounds switch can change from the minimap menu; the two game settings change only here (their checkboxes
-    -- read the setting on show).
+    -- The warning sound (spec 034): the game's sound with a red notice, its own switch (Sound.SetWarningEnabled),
+    -- independent of the fishing sounds and their volume, so never greyed.
+    local warningBox = CreateCheckbox(page, L["Play a sound with warnings"],
+        function() return ns.Sound.IsWarningEnabled() end,
+        function(value) ns.Sound.SetWarningEnabled(value) end)
+    warningBox:SetPoint("TOPLEFT", focusNote, "BOTTOMLEFT", -30, -16)
+    warningBox.label:SetWidth(520)
+    CreateNote(page, warningBox,
+        L["Red warnings (skill cap, camp bonus, Luremaster) play the game's warning sound. Silent in a fight."])
+
+    -- The sounds switch can change from the minimap menu, the warning sound's from elsewhere too; the two game
+    -- settings change only here (their checkboxes read the setting on show).
     local function Sync()
         local on = ns.Sound.IsEnabled()
         soundsBox:SetChecked(on)
+        warningBox:SetChecked(ns.Sound.IsWarningEnabled())
         volumeLabel:SetFontObject(on and "GameFontHighlight" or "GameFontDisable")
         if slider then
             slider:SetEnabled(on)
@@ -596,12 +689,11 @@ local function CreateSoundPage()
         end
     end
     ns.On("SETTINGS_CHANGED", function(key)
-        if key == "fishingSounds" then
+        if key == "fishingSounds" or key == "warningSound" then
             Sync()
         end
     end)
     page:SetScript("OnShow", Sync)
-    page.below = focusNote
     return page
 end
 
@@ -754,6 +846,11 @@ function SettingsUI.OpenSounds()
     OpenCategory(soundCategory)
 end
 
+-- The "Notifications" page (spec 034: "Done" of the toasts' placement mode started from it).
+function SettingsUI.OpenNotifications()
+    OpenCategory(notificationsCategory)
+end
+
 -- Pages added by other files (specs/027-import-export, contracts/extension-points.md): registered after the addon's
 -- own pages at the PLAYER_LOGIN registration, queued until then. Returns a function that opens the page.
 local addedPages = {} -- { frame, title, category }
@@ -790,15 +887,18 @@ ns.RegisterEvent("PLAYER_LOGIN", function()
     -- shown, so that Show would change nothing and send no OnShow, which fills the pages: they start hidden.
     local mainPage, gearPage, sharePage, soundPage = CreateMainPage(), CreateGearPage(), CreateSharePage(),
         CreateSoundPage()
-    local auctionPage = CreateAuctionPage()
+    local notificationsPage, auctionPage = CreateNotificationsPage(), CreateAuctionPage()
     mainPage:Hide()
     gearPage:Hide()
     sharePage:Hide()
+    notificationsPage:Hide()
     soundPage:Hide()
     auctionPage:Hide()
     mainCategory = Settings.RegisterCanvasLayoutCategory(mainPage, "OneKeyFishing")
     Settings.RegisterCanvasLayoutSubcategory(mainCategory, gearPage, L["Fishing gear"])
     shareCategory = Settings.RegisterCanvasLayoutSubcategory(mainCategory, sharePage, L["Shared database"])
+    notificationsCategory = Settings.RegisterCanvasLayoutSubcategory(mainCategory, notificationsPage,
+        L["Notifications"])
     soundCategory = Settings.RegisterCanvasLayoutSubcategory(mainCategory, soundPage, L["Sound effects"])
     Settings.RegisterCanvasLayoutSubcategory(mainCategory, auctionPage, L["Auction prices"])
     registered = true

@@ -36,6 +36,35 @@ function Sound.SetEnabled(value)
     ns.Fire("SETTINGS_CHANGED", "fishingSounds")
 end
 
+-- The warning sound (spec 034): the game's sound with a red notice of an event, behind a switch of its own.
+function Sound.IsWarningEnabled()
+    return ns.db.settings.warningSound == true
+end
+
+-- The only writer of settings.warningSound (CLAUDE.md, cross-module rules).
+function Sound.SetWarningEnabled(value)
+    ns.db.settings.warningSound = value == true
+    ns.Fire("SETTINGS_CHANGED", "warningSound")
+end
+
+local WARNING_GAP = 1 -- seconds: notices at the same moment (both camp bonuses ending) share one sound
+local lastWarning -- GetTime() of the last warning sound
+
+-- The game's warning sound for a red notice of an event (UI/Toast.lua calls it): its own switch, not the fishing
+-- sounds' switch, volume or fishing mode; silent in a fight (Mode.lua tracks it from PLAYER_REGEN_DISABLED, in and
+-- out of fishing mode); once a second. A sound kit follows the game's sound effects volume (spike S2 of spec 034).
+function Sound.PlayWarning()
+    if not Sound.IsWarningEnabled() or ns.Mode.InFight() or type(PlaySound) ~= "function" then
+        return
+    end
+    local now = GetTime()
+    if lastWarning and now - lastWarning < WARNING_GAP then
+        return
+    end
+    lastWarning = now
+    PlaySound(ns.GameData.SoundKits.warning)
+end
+
 local function Clamp(percent)
     percent = tonumber(percent)
     if not percent or percent ~= percent then

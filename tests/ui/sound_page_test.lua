@@ -120,3 +120,22 @@ test("the background and focus switches write their setting and fire SETTINGS_CH
         eq(ns.db.settings[key], false, key .. " off")
     end
 end)
+
+-- specs/034-notification-settings (contract P5): the warning sound's switch at the bottom of the page.
+test("the warning sound's switch reads and writes through Sound", function()
+    ns.Sound.SetWarningEnabled(false)
+    page:Hide()
+    page:Show()
+    local box = assert(checkbox_of(L["Play a sound with warnings"]), "the checkbox")
+    eq(box:GetChecked(), false, "off by default")
+    local changed
+    ns.On("SETTINGS_CHANGED", function(key) changed = key end)
+    box:SetChecked(true)
+    box.scripts.OnClick(box)
+    eq(ns.Sound.IsWarningEnabled(), true, "on")
+    eq(changed, "warningSound", "fired")
+    ns.Sound.SetWarningEnabled(false)
+    eq(box:GetChecked(), false, "follows a change from elsewhere")
+    local note = L["Red warnings (skill cap, camp bonus, Luremaster) play the game's warning sound. Silent in a fight."]
+    assert(find_frame(note, page), "its note")
+end)

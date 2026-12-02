@@ -91,6 +91,17 @@ are open `VERIFY` rows (V91, the Fishing channel's name).
   weapons' restore instead of deferring it; `Gear.WeaponsDeferred()` is false and the old line is printed, though the
   press works. Direction: base the hint on a Fishing channel and `Gear.WeaponsToReturn()`.
 
+- **A real toast during the placement mode overlaps the sample** (low, spec 034 review). The sample's three lines sit
+  where the live lines start (0, 18 and 36 px above the container's bottom), under the sample's backdrop at a higher
+  strata: a catch or a warning that comes while the player places the notifications shows dimmed and over a sample
+  line until it fades. Nothing is lost or wrong. Direction: hold the live lines while `Toasts.IsPlacing()`, or show
+  them above the sample.
+- **A long toast at a screen edge runs off the screen** (low, spec 034 review). The toasts' container is 400 px wide
+  and clamped to the screen with 10 px to spare; a line (a catch with several item links) has no width and is centred
+  on it, so a wider line dragged to a screen edge is cut by the edge. The same happened above a dragged indicator
+  before 1.8.3. Direction: give the lines the container's width with word wrap (and a line spacing for two lines), or
+  clamp to the widest line shown.
+
 ## History
 
 Every review of the shared catch database was closed with tests the same or the next day; the details are in the

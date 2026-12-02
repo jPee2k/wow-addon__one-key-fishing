@@ -336,7 +336,11 @@ local DB_DEFAULTS = {
         openContainers = true,
         indicator = true,
         lockIndicator = false,
-        toasts = true,
+        toasts = true, -- the catch line (UI/Toast.lua); the notices on the screen have their own switches (spec 034)
+        -- "Nothing caught" (spec 034), off by default: the game shows "No fish are hooked." itself (checklist of
+        -- 2026-12-02); the toast still marks a line that ran out, which the game leaves silent.
+        missToasts = false,
+        trophyToasts = true, -- the notice of a trophy new to the account (spec 034)
         sessionTimer = true,
         pauseOnAFK = true,
         skillCapWarning = true,
@@ -357,6 +361,8 @@ local DB_DEFAULTS = {
         -- The "Sound effects" page (spec 013): every option starts off.
         fishingSounds = false, -- "Play fishing sounds" (Fishing/Sound.lua); written only by Sound.SetEnabled
         soundVolume = 100, -- the addon's sounds, 0-100 in steps of 10 (Sound.Volume clamps and rounds it)
+        -- The game's warning sound with a red notice (spec 034); written only by Sound.SetWarningEnabled
+        warningSound = false,
         backgroundSound = false, -- game sound in the background while fishing (a live CVar row of Fishing/Mode.lua)
         splashFocus = false, -- music, ambience, dialog off, effects up while fishing (Mode.lua rows, lifted in fights)
         -- The item kinds hidden in "What can be caught here" and the catalog (spec 014): kind name -> true; written
@@ -376,6 +382,7 @@ local DB_DEFAULTS = {
     scanGuard = { version = "", items = {} },
     minimapAngle = 220,
     indicatorPos = nil, -- { point, relativePoint, x, y }
+    toastPos = nil, -- { point, relativePoint, x, y } of the notices (UI/Toast.lua, spec 034); nil: the default place
     fishedItems = {}, -- itemID -> true for everything ever looted from fishing
     errors = {}, -- the error log, ordered by last occurrence (ns.Safe above; data-model in specs/006-error-log)
     statsTab = "stats", -- the last open tab of the statistics window: "stats" | "here" | "catalog" | "best"
