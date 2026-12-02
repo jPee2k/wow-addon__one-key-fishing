@@ -4,7 +4,7 @@ All notable changes to OneKeyFishing are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.8.3] - 2026-12-02
 
 ### Added
 
@@ -30,6 +30,7 @@ All notable changes to OneKeyFishing are listed here. The format follows
 - The skill cap no longer shows the game's raid warning in the middle of the screen: a red notification like the
   other warnings, the chat line and, if you turn it on, the warning sound say it.
 - `/okf debug` shows the notifications' place.
+- The bundled catch database now knows 1448 fishing places (37 new) and 14 more items, from the catches players shared.
 
 ## [1.8.2] - 2026-12-01
 
