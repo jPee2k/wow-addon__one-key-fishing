@@ -180,6 +180,19 @@ local function BuildReport()
         end
     end)
 
+    -- The receipt of the statistics (specs/035-catch-receipt): the snapshot of the old catches and the catches
+    -- that still wait for a fresh auction price.
+    -- Receipt.lua is a file an update added: the game loads it only after a restart.
+    Section(lines, "Catch value", function()
+        if not ns.Stats.DescribeReceipt then
+            add("Catch/Receipt.lua is not loaded: restart the game")
+            return
+        end
+        for _, line in ipairs(ns.Stats.DescribeReceipt()) do
+            add("%s", line)
+        end
+    end)
+
     -- The auction scan (specs/018-auction-scan): its state, the last scan, the list and the remembered items.
     Section(lines, "Auction scan", function()
         for _, line in ipairs(ns.Auction.Describe()) do

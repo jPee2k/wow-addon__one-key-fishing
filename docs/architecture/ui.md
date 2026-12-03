@@ -84,6 +84,12 @@ it shows "Paused in combat" instead of the next action, with no pulse, bar or ke
   `PRICES_CHANGED`, `SETTINGS_CHANGED`, a skill change, a level-up, item info of a caught item or game names
   arriving for the "Next rank" line, and otherwise only redraws the time rows, so nothing moves outside fishing
   mode.
+- The money (spec 035): the rows Value, Gold per hour and Luremaster value read `Stats.GetValue` /
+  `GetTalentValue`, the value recorded when the catches were made; a Top catches line shows
+  `Stats.GetItemValue(total, itemID)`, without the "few lots" mark. A row's `tip` may be a function that returns the
+  tooltip's lines: the Value row's gives the price rule, "Each catch keeps the price of the moment it was caught."
+  and, while `Stats.OpenPieces()` is above 0, "Waiting for a fresh auction price (up to 7 days): N" (one tooltip for
+  the row's three columns, so the line counts every open piece of the character).
 - The line about the values: with `Prices.UsesAuctionator()` it reads "Values: higher of vendor and Auctionator
   price." and, when some of the own catches have no Auctionator price (`missing` of `Prices.CountSources()`: without
   grey junk), their number with the advice to run its scan (the next-rank line then keeps two lines); otherwise the scan's line as before. The

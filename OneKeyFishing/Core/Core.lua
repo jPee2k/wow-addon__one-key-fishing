@@ -401,6 +401,11 @@ local CHAR_DB_DEFAULTS = {
     },
     -- The best places' choices of this character (Catalog/BestPlaces.lua, spec 024): Safe for me, the continent.
     bestPlaces = { safe = true, continent = "all" },
+    -- The receipt of the statistics (Catch/Receipt.lua, spec 035). snapshot: nil (never looked at), "pending" (the
+    -- buckets carry the pieces caught before the receipt), "none" (nothing old to value) or the time() the old
+    -- catches were valued. open: the catches whose value may still change once (groups). missing: the item IDs whose
+    -- old pieces wait for their data (they read at today's prices and are valued when it comes).
+    receipt = { open = {}, missing = {} },
     -- pin: { mapID, x, y } of the map pin as the addon last set it (Core/MapPin.lua, UI/CatalogTab.lua), nil until it
     -- sets one; tells it apart from a pin the player set. The game's navigation setting (showInGameNavigation) is
     -- never touched.

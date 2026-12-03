@@ -2,6 +2,10 @@
 -- Time is counted in segments: a segment runs while fishing mode is on (and the player is not AFK, if
 -- that option is on) and is added to the buckets when it ends, on zone change and on logout.
 -- A session lasts until the next login (not /reload) or until it is reset.
+-- The money (spec 035): a catch keeps the value it had when it was caught. This file reads it (GetValue,
+-- GetTalentValue, GetItemValue, OpenPieces); the module's second file, Catch/Receipt.lua, records it. Receipt.lua is
+-- a file added by an update, and the game loads a new file only after a restart: until then this file works without
+-- it (the values read at today's prices, as they did before the receipt).
 local _, ns = ...
 local L = ns.L
 
@@ -13,19 +17,26 @@ local segmentStart -- GetTime() when the running time segment began
 local castStart -- GetTime() when the current cast began
 local castChannelStart -- channel start time (ms) of the current cast, which identifies it across a /reload
 
+local OPEN_SECONDS = 7 * 86400 -- a catch without a fresh auction price waits this long for one (Receipt.lua)
+
 -- bonusCasts, bonusCatches (spec 020): casts with a camp bonus, and those of them that caught a known bonus item
 -- (Fishing/Camp.lua); a bucket saved before them reads them as 0 (Add). talentProcs, talentItems (spec 028): catches
 -- with a Luremaster extra and the extra pieces per item (items keeps every piece); missing in an older bucket.
 -- cut (spec 032): the casts the player cut short (Catch.IsCut); misses holds only the game's misses since then (a
 -- bucket of 1.8.0 keeps its old count); missing in an older bucket, read as 0.
+-- worth, worthItems, talentWorth (spec 035): the recorded value of the catches, per item, and of the Luremaster
+-- extras, in copper; written only by Catch/Receipt.lua; missing in an older bucket, read as 0.
 local function NewBucket()
     return { casts = 0, catches = 0, misses = 0, cut = 0, modeTime = 0, castTime = 0, items = {}, bonusCasts = 0,
-        bonusCatches = 0, talentProcs = 0, talentItems = {} }
+        bonusCatches = 0, talentProcs = 0, talentItems = {}, worth = 0, worthItems = {}, talentWorth = 0 }
 end
 
 local function NewSession()
     local session = NewBucket()
-    session.started = time()
+    -- Its start is also the session's key in the receipt's open catches (Receipt.lua): a session made in the second
+    -- of the one before it (a reset right after a catch) starts a second later, so the two stay apart.
+    local previous = ns.charDB and ns.charDB.session
+    session.started = math.max(time(), (previous and tonumber(previous.started) or 0) + 1)
     session.skillStart = ns.Skill.Get()
     return session
 end
@@ -76,6 +87,19 @@ end
 local function Changed()
     version = version + 1
 end
+
+-- What Catch/Receipt.lua shares with this file (no file of another folder reads it): the three live buckets, the
+-- key of the zone bucket a catch is counted in, the version bump, how long a catch stays open; Receipt.lua adds
+-- Record.
+Stats.private = {
+    ForEachLiveBucket = ForEachLiveBucket,
+    Changed = Changed,
+    OPEN_SECONDS = OPEN_SECONDS,
+    ZoneKey = function()
+        CurrentZoneBucket()
+        return zoneKey
+    end,
+}
 
 -- A field a saved bucket does not have yet counts from 0.
 local function Add(field, amount)
@@ -166,21 +190,67 @@ function Stats.GetZones()
     return ns.charDB.stats.zones
 end
 
-function Stats.GetValue(bucket)
+---------------------------------------------------------------------------
+-- The value of the catches (spec 035): what Receipt.lua recorded when they were made
+---------------------------------------------------------------------------
+-- The pieces of a bucket the receipt does not hold, by item, or nil: the copies Receipt.lua set apart while its
+-- snapshot of the older catches is pending (or an item waits for its data); every piece while Receipt.lua is not
+-- loaded (an update without a game restart) and has never looked at the character. With Receipt.lua loaded a nil
+-- state reads no piece: it records every catch, so reading them too would count them twice.
+local function Unpriced(bucket, copies, counts)
+    if bucket[copies] then
+        return bucket[copies]
+    end
+    if ns.charDB.receipt.snapshot == nil and not Stats.private.Record then
+        return bucket[counts]
+    end
+    return nil
+end
+
+local function AtTodaysPrices(pieces)
     local value = 0
-    for itemID, count in pairs(bucket.items) do
+    for itemID, count in pairs(pieces or {}) do
         value = value + count * ns.Prices.Get(itemID)
     end
     return value
 end
 
--- The value of a bucket's Luremaster extras (spec 028), as GetValue values its items.
+-- The recorded value of a bucket's catches, in copper; the pieces the receipt does not hold at today's prices. A
+-- bucket without the fields (older data, a table of a test) reads 0 for them.
+function Stats.GetValue(bucket)
+    return (bucket.worth or 0) + AtTodaysPrices(Unpriced(bucket, "unpriced", "items"))
+end
+
+-- The value of a bucket's Luremaster extras (spec 028), as GetValue; it is also inside GetValue.
 function Stats.GetTalentValue(bucket)
-    local value = 0
-    for itemID, count in pairs(bucket.talentItems or {}) do
-        value = value + count * ns.Prices.Get(itemID)
+    return (bucket.talentWorth or 0) + AtTodaysPrices(Unpriced(bucket, "unpricedTalent", "talentItems"))
+end
+
+-- The value of one item in a bucket; the items of a bucket add up to GetValue.
+function Stats.GetItemValue(bucket, itemID)
+    local value = bucket.worthItems and bucket.worthItems[itemID] or 0
+    local old = Unpriced(bucket, "unpriced", "items")
+    if old and old[itemID] then
+        value = value + old[itemID] * ns.Prices.Get(itemID)
     end
     return value
+end
+
+-- The pieces that wait for a fresh auction price right now (the Value row's tooltip): the open catches of
+-- Receipt.lua, without those no price can reach: none while auction prices are off, not a group past its
+-- OPEN_SECONDS (it is closed at the next check), not a catch of an item the client did not know (its vendor price
+-- is missing: it waits for the item's data first).
+function Stats.OpenPieces()
+    if not ns.db.settings.auctionPrices then
+        return 0
+    end
+    local pieces, now = 0, time()
+    for _, group in ipairs(ns.charDB.receipt.open) do
+        if not group.u and now - group.t <= OPEN_SECONDS then
+            pieces = pieces + group.n
+        end
+    end
+    return pieces
 end
 
 function Stats.ResetSession()
@@ -194,6 +264,10 @@ function Stats.ResetAll()
     FlushTime()
     ns.charDB.stats = { total = NewBucket(), zones = {} }
     ns.charDB.session = NewSession()
+    -- The receipt: no open catch is left, and nothing old is left to value (Receipt.lua's snapshot state "none").
+    -- Without Receipt.lua the state stays nil, "not looked at": the catches made until it loads still read at
+    -- today's prices and are valued by its snapshot then.
+    ns.charDB.receipt = { open = {}, missing = {}, snapshot = Stats.private.Record and "none" or nil }
     UpdateTimer()
     Changed()
 end
@@ -264,6 +338,19 @@ ns.On("FISH_CAUGHT", function(items, castID)
         end
     end
     Changed()
+    -- The value of each item at this moment goes into the receipt, the talent's extra pieces among them (spec 035),
+    -- after the counts and one item at a time, so an error there costs no count and no other item's value. Without
+    -- Receipt.lua (an update without a game restart) nothing is recorded: its snapshot values these pieces with the
+    -- older ones at the first login that loads it.
+    local Record = Stats.private.Record
+    if Record then
+        local sorted = ns.Luremaster.Sort(items, castID)
+        for i, item in ipairs(items) do
+            if item.itemID then
+                ns.Safe("Receipt", Record, item.itemID, item.quantity, sorted.talent[i] or 0)
+            end
+        end
+    end
 end)
 
 -- A cast cut short (spec 032) is no miss: it counts in cut. Both are casts with a camp bonus when they had one.

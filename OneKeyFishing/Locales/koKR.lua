@@ -153,6 +153,10 @@ ns.AddTranslation("koKR", "한국어", function(L)
         "낚시 시간 1시간당 어획입니다. 던질 때마다, 그리고 새로고침할 때 갱신됩니다."
     L["Items caught, at the higher of vendor and auction price; with few lots listed, the vendor price."] =
         "낚은 아이템의 가치입니다. 상점 판매가와 경매장 가격 중 높은 값으로 계산하며, 매물이 적으면 상점 판매가를 씁니다."
+    L["Each catch keeps the price of the moment it was caught."] =
+        "낚은 순간의 가격이 그대로 유지됩니다."
+    L["Waiting for a fresh auction price (up to 7 days): %d"] =
+        "새 경매장 가격을 기다리는 중 (최대 7일): %d"
     L["Value per hour of fishing time. Updated with every cast and with Refresh."] =
         "낚시 시간 1시간당 가치입니다. 던질 때마다, 그리고 새로고침할 때 갱신됩니다."
 

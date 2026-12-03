@@ -357,7 +357,13 @@ Facts read from the same export for the catch catalog (`specs/005-catch-catalog`
     once at the end of a scan (also during the addon's own scan). It keeps its prices per game mode
     (`Auctionator.State.CurrentRealm` is `PvP`). Its tooltip lines ("Vendor", "Auction") show on the addon's own
     row tooltips (`GameTooltip:SetItemByID`), so the addon leaves out its own price line for an item Auctionator
-    prices (V59, 2026-11-18). A character with Auctionator disabled has neither API function.
+    prices (V59, 2026-11-18). A character with Auctionator disabled has neither API function. After its full
+    scan `GetAuctionAgeByItemID` reads 0 for every item it priced, and a price 2 days old was replaced by the scan's
+    (2026-12-03, spec 035, V97).
+  - The first login with the receipt (spec 035) on a character with 4314 catches (93 items priced by Auctionator): the data
+    of every caught item was in the client, or came, within the 30 s the snapshot waits, and Auctionator's prices
+    were ready 2 s after the first loading screen; the same on a character with 70 catches (2026-12-02, spec 035,
+    V98).
 - Inside the Wailing Caverns instance (2026-11-06): `C_Map.GetBestMapForUnit("player")` is nil, no position,
   `C_RestrictedActions.GetAddOnRestrictionState(Enum.AddOnRestrictionType.Map)` is 2 and the `Map` restriction is
   active (the others are not); `C_Map.CanSetUserWaypointOnMap(nil)` raises a usage error (V1, V14, V30).

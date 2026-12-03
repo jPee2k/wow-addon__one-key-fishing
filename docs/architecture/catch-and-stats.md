@@ -47,7 +47,23 @@ How casts become catch messages, how they are counted, and how items are valued.
 - `Stats.PlaceName(mapID)` is the "Zone - Subzone" name both statistics tabs show.
 - A cast that runs across a `/reload` is recognised by its channel start time (`charDB.countedCast`) and not
   counted twice.
-- The item value is computed at read time through Prices.lua.
+- The value of the catch is recorded when it is made, not computed at read time (spec 035). This file reads it:
+  `Stats.GetValue(bucket)`, `Stats.GetTalentValue(bucket)`, `Stats.GetItemValue(bucket, itemID)` (the recorded sums,
+  plus the pieces the receipt does not hold at today's prices: the snapshot's copies while it is pending or an item
+  waits for its data, every piece while `Receipt.lua` is not loaded and `charDB.receipt.snapshot` is nil (with
+  `Receipt.lua` loaded a nil state reads none: every catch is recorded, so reading it too would count it twice); a
+  bucket without the fields reads 0), and `Stats.OpenPieces()` (the pieces
+  that wait for a fresh auction price right now: none while auction prices are off, not a group past its 7 days, not
+  a catch of an item the client did not know, `u`). The module's second file, `Catch/Receipt.lua` (below), records it.
+  `Stats.private` (`ForEachLiveBucket`, `ZoneKey`, `Changed`, `OPEN_SECONDS`, and `Record` from `Receipt.lua`) is
+  what the two files share; the `FISH_CAUGHT` handler hands each item of a catch to `Record` with its pieces and its
+  Luremaster pieces (`Luremaster.Sort`), after every item is counted and each through `ns.Safe`, so an error
+  while one is valued costs no count and no other item's value. A new session starts at least a second after the
+  one before it (its `started` is the session's key in the open catches).
+- **Without `Receipt.lua`** (an update adds the file, and the game loads a new file only after a restart; a player
+  who only reloads has every other file new): `Record` is guarded, so the counts are kept and nothing is recorded;
+  the snapshot state stays nil, so the values read at today's prices as before the update; the report's "Catch
+  value" section asks for a game restart. The first login that loads `Receipt.lua` values every piece by its snapshot.
 - Spec 032: each bucket also has `cut` (the casts cut short, `Catch.IsCut`), missing in an older bucket and read as
   0; from then on `misses` counts only the casts the game ended without loot (a bucket of 1.8.0 keeps its old count,
   cut casts included). `casts` still counts every cast at its start, so Casts = Catches + Nothing caught + Cut short
@@ -61,8 +77,64 @@ How casts become catch messages, how they are counted, and how items are valued.
   since spec 028). The window's rows are in [ui.md](ui.md).
 - The Luremaster talent (spec 028): each bucket also has `talentProcs` (catches with a talent slot or a merge,
   whatever the cast's state: the loot shows them; not shown, it decides when the window shows the talent's rows) and `talentItems` (item ID -> extra pieces), missing in an older
-  bucket; `items` keeps every piece. `Stats.GetTalentValue(bucket)` values `talentItems` as `GetValue` values the
-  items.
+  bucket; `items` keeps every piece. `Stats.GetTalentValue(bucket)` reads the recorded value of those extra pieces
+  (`talentWorth`, spec 035), as `GetValue` reads `worth`.
+
+## Catch/Receipt.lua
+
+The second file of `ns.Stats` (spec 035, [specs/035-catch-receipt](../../specs/035-catch-receipt/)): the money. A
+catch keeps the value it had when it was caught, like a receipt, so Value, Gold per hour and Luremaster value no
+longer move with the auction house.
+
+- **Recording** (`Stats.private.Record(itemID, pieces, talentPieces)`): pieces times `Prices.Get` goes into
+  `worth` and `worthItems[itemID]` of the session, the zone and the total, the talent's pieces times the price into
+  `talentWorth` (also inside `worth`). Whole copper; the items of a bucket add up to its `worth`.
+- **Reading** is `Stats.lua`'s (above). Nobody computes the own catch's value as a count times `Prices.Get`.
+- **Open catches**: a catch of a known item is closed at once (never changed again) when auction prices are off,
+  the item cannot be sold at auction (`Prices.CanAuction`) or is junk (`Prices.IsJunk`), or `Prices.IsFresh(itemID)` holds. Else it is
+  also kept in a group of `charDB.receipt.open`: `{ i, z, d, s, n, v, tn, tv, t, a, p, u }` (item, zone key, day,
+  the session's `started`; pieces and value; the talent's pieces and value; the time of the last catch;
+  Auctionator's age of the price and that price then; `u` while the item's data is missing). One group per item,
+  zone, day and session. The session is part of the key: a re-pricing changes the session's sums only for the
+  catches of the running session.
+- **The check** (2 s after the session's first `PLAYER_ENTERING_WORLD`, and from then on, never before: an item
+  data event while the addons load or an early price notice comes before Auctionator's prices are ready and the
+  session is made; on `PRICES_CHANGED`, on `SETTINGS_CHANGED` of
+  `auctionPrices` / `auctionatorPrices`, and on an unknown item's `GET_ITEM_INFO_RECEIVED` /
+  `ITEM_DATA_LOAD_RESULT` of an open group's item): a group older than 7 days is removed as it was recorded; one
+  whose item's data the client has not loaded (early in a session) waits, its data asked for once per session:
+  without the data the vendor price reads 0, and a fresh auction price below the vendor price would be written down
+  for good. Whether the data is there is asked with `C_Item.IsItemDataCachedByID`, which sends no request
+  (`C_Item.GetItemInfo` asks the server for every item that is not cached; a client without that call falls back to
+  it, and one without `C_Item.RequestLoadItemDataByID` asks for nothing). The steps of the login's run and the
+  receipt's timers run through `ns.Safe`, each on its own; one with `Prices.IsNewer(i, t, a, p)` is re-priced once at `Prices.Get`
+  (the difference into the total, the zone bucket `z`, and the session when `session.started == s`) and removed. A price on few lots or a search with nothing on sale is
+  no such price, so the group waits on. The version moves once per check that changed something. No auction request
+  is ever sent, and nothing of the player's auctions is read.
+- **An unknown item** (`C_Item.GetItemInfo` nil at the catch; V96, accepted without a check in game): recorded at what is known, open with `u`,
+  its data asked for (again at each login); a later catch of the item joins the group. A later catch that finds the
+  item known while such a group waits (the data's event was missed) runs the check first, which values the waiting
+  group as the event would have, before the catch joins or is closed; before the login's run, that run does it. It waits for the data also
+  past its 7 days (it was recorded without the vendor price, and after a long absence the data comes seconds after
+  the login): from the session's first check past them the data gets 30 s (`DATA_WAIT`, the snapshot's wait), then
+  the group is closed as it is, so one whose data never comes does not stay for good. When the data comes the whole group is re-valued (the vendor price is known now) and closed
+  when its 7 days are over, when nothing fresher can come, or when the price of now is already one newer than the
+  catch (`IsNewer`); else it waits on, with the `a` and `p` of its catch.
+- **The snapshot** of the catches made before the receipt (`charDB.receipt.snapshot`: nil, `"pending"`, `"none"` or
+  the time it was done): at the first `PLAYER_LOGIN` each bucket with items gets `unpriced` and `unpricedTalent`,
+  copies of its counts (`"pending"`; a character without items is `"none"`). While pending the read functions add
+  those pieces at today's prices, as before the update, and catches made meanwhile are recorded normally, so nothing
+  is valued twice. 2 s after the first loading screen the unknown items' data is asked for, 20 per frame step; when
+  every item is known, or after 30 s (V98: seen in game, every item known well within it), each bucket's old pieces of the known items are valued by
+  `Prices.Get` and leave the two tables, and the state becomes the time. An item still unknown is never written down
+  without its vendor price: its old pieces stay apart (they read at today's prices, as before the update), its ID
+  goes into `charDB.receipt.missing`, and they are valued when its data comes (its event, or a later login where the
+  client has it; the data is asked for again at each login, 20 per frame step); an emptied table is removed. A
+  logout before the run ends keeps `"pending"`; the next login continues.
+- `Stats.DescribeReceipt()`: the "Catch value" section of `/okf debug` (the snapshot's state, the items whose old
+  pieces wait for their data, the open groups as they are stored, the unknown items among them). `Stats.ResetAll()` (in
+  `Stats.lua`) empties the receipt (`{ open = {}, missing = {}, snapshot = "none" }`; without `Receipt.lua` the
+  state stays nil, so the catches made until it loads are still valued by its snapshot).
 
 ## Catch/Prices.lua
 
@@ -75,7 +147,8 @@ is in use, else the addon's own scanned price; an item Auctionator has no price 
   `Prices.FEW_PIECES` (5) and `Prices.FEW_LOTS` (3); the scan's paging rule reads them too.
 - **Auctionator** (optional; `## OptionalDeps: Auctionator` in the TOC loads it first): only its public
   `Auctionator.API.v1`, every call in `pcall` with the caller name `"OneKeyFishing"`, nothing of its data kept (its
-  database object can be replaced in a session). `Prices.AuctionatorStatus()` (spec 031): `"failed"` (a call failed
+  database object can be replaced in a session), but the age and the price of an item at an open catch of the
+  receipt, until that catch is closed (spec 035, `Prices.Age`). `Prices.AuctionatorStatus()` (spec 031): `"failed"` (a call failed
   this session), `"missing"` (no global table `Auctionator`), `"unsupported"` (the table is there, but `API.v1` is
   not, or lacks `GetAuctionPriceByItemID` or `RegisterForDBUpdate`), else `"ready"`, read at each call, never at
   load; the settings page names the reason by it, and `/okf debug` shows it first on its Auctionator line.
@@ -104,6 +177,22 @@ is in use, else the addon's own scanned price; an item Auctionator has no price 
   counts share it. `Prices.CountSources()`: the character's own catches (`Stats.GetTotal().items`) that can be sold,
   counted by the source of their auction price: `auctionator`, `own` (also on few lots), `vendor` (no auction
   price, a vendor price), `none`; the settings page, the statistics line and the debug report show them.
+- **The age of a price** (spec 035, for `Catch/Receipt.lua`): a reliable auction price is one `Prices.Get` would
+  use (Auctionator's, or an own one not on few lots). `Prices.IsFresh(itemID)`: a fresh one exists: the own price of at most 24 hours, by its time;
+  Auctionator's of age 0 or 1 (it counts whole days and files a price under the day its code loaded, so a price of
+  minutes ago reads age 1 after midnight), and always when its API has no working `GetAuctionAgeByItemID`. `Prices.IsNewer(itemID, since, ageThen, priceThen)`: one that came after `since` exists: the
+  own price by its time; Auctionator's, which has no time, by its price (it changes only with a search or scan, so a
+  price other than `priceThen` is newer) or by its age, which is in whole days and only grows without a new price, so
+  an age below `ageThen + floor(days since)` is a newer price too; without a working age function the same price
+  is no newer one (V97: the age reads 0 for every item after an Auctionator scan, seen 2026-12-03; the age of 1
+  past midnight is accepted; an open catch whose price was not
+  Auctionator's, `ageThen` nil, takes its price when that is, in whole days, no more than one day older than the catch: what
+  `IsFresh` would call fresh). Both are false
+  without an auction price and with auction prices off. `Prices.Age(itemID)`: Auctionator's age and price when its
+  price is the one in use for the item; no age and the price 0 when Auctionator is in use without a price for the
+  item (any price it gets later is then a newer one); nothing when its prices are not in use. The age call is in
+  `pcall`. The age function is not one of the two the addon needs: a failing call is logged once, the function then
+  counts as missing for the session, and Auctionator's prices stay in use.
 - `Prices.Describe()`: the debug report's "Auction prices" section (the source, both switches, the two functions
   present or missing, a failure, the four counts, the oldest age among the catches Auctionator prices).
 

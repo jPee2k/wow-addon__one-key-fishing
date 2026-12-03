@@ -162,6 +162,10 @@ ns.AddTranslation("ptBR", "Português", function(L)
         "Capturas por hora de pesca. Atualizado a cada lançamento e com Atualizar."
     L["Items caught, at the higher of vendor and auction price; with few lots listed, the vendor price."] =
         "Itens pescados, pelo maior entre o preço do vendedor e o de leilão; com poucos lotes, o preço do vendedor."
+    L["Each catch keeps the price of the moment it was caught."] =
+        "Cada captura mantém o preço do momento em que foi pescada."
+    L["Waiting for a fresh auction price (up to 7 days): %d"] =
+        "Aguardando um preço de leilão recente (até 7 dias): %d"
     L["Value per hour of fishing time. Updated with every cast and with Refresh."] =
         "Valor por hora de pesca. Atualizado a cada lançamento e com Atualizar."
 

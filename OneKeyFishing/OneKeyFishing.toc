@@ -81,6 +81,7 @@ Fishing\Skill.lua
 Fishing\Camp.lua
 Fishing\Luremaster.lua
 Catch\Stats.lua
+Catch\Receipt.lua
 # Sounds: the fishing sounds (Fishing/Sound.lua reads the messages of Catch.lua and Action.lua)
 Fishing\Sound.lua
 # Catch database

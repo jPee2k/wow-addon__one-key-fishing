@@ -4,6 +4,24 @@ All notable changes to OneKeyFishing are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- **The value of your catch no longer moves with the auction house.** Each catch now keeps the value it had when it
+  was caught, like a receipt: two fish caught while one sold for 2 gold stay 4 gold, whatever the price is tomorrow.
+  **Value**, **Gold per hour**, **Luremaster value** and the sums in **Top catches** of the statistics window read
+  that recorded value. The catalog, the best places and "What can be caught here" still show today's prices.
+- A catch made while the item's auction price was older than a day (or missing, or resting on few lots) takes the
+  first fresh price once: scan the auction house (or let Auctionator scan) within 7 days and the catch is valued at
+  that price, then fixed. The tooltip of the **Value** row says how many pieces still wait. A price learned on
+  another character counts too, at the fisher's next login.
+- The catches made before this update are valued once, at the prices of the day of the update, and stay there.
+- Restart the game after this update: it adds a file, and a `/reload` does not load it. Until the restart the
+  values read at today's prices, as before, and nothing is lost.
+- `/okf debug` has a **Catch value** section (the one-time valuing of the older catches, the catches that still wait
+  for a price).
+
 ## [1.8.3] - 2026-12-02
 
 ### Added

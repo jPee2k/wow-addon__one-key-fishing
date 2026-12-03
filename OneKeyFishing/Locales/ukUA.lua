@@ -160,6 +160,10 @@ ns.AddTranslation("ukUA", "Українська", function(L)
         "Улов за годину риболовлі. Оновлюється з кожним закиданням і кнопкою «Оновити»."
     L["Items caught, at the higher of vendor and auction price; with few lots listed, the vendor price."] =
         "Улов за більшою з ціни торговця та ціни аукціону; якщо лотів мало — за ціною торговця."
+    L["Each catch keeps the price of the moment it was caught."] =
+        "Кожен улов зберігає ціну на момент вилову."
+    L["Waiting for a fresh auction price (up to 7 days): %d"] =
+        "Очікують свіжої ціни аукціону (до 7 днів): %d"
     L["Value per hour of fishing time. Updated with every cast and with Refresh."] =
         "Вартість за годину риболовлі. Оновлюється з кожним закиданням і кнопкою «Оновити»."
 
