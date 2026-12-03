@@ -182,6 +182,20 @@ function BestPlaces.Hostile(zone)
     return IsHostile(zone.faction, BestPlaces.PlayerFaction())
 end
 
+-- "Alliance" or "Horde": the faction whose town the area is (GameData.TownFactions, spec 037); nil for any other area.
+-- That file came with an update and loads only after a game restart: until then no area is a town.
+function BestPlaces.TownFaction(area)
+    local towns = ns.GameData.TownFactions
+    return area and towns and towns[area] or nil
+end
+
+-- The faction of the area's town when that town is hostile to the character, else nil (also with the character's
+-- faction not known: nothing is hidden or marked then, spec 037 FR-026).
+function BestPlaces.HostileTown(area)
+    local town = BestPlaces.TownFaction(area)
+    return IsHostile(town, BestPlaces.PlayerFaction()) and town or nil
+end
+
 local CONTINENT_TYPE = Enum and Enum.UIMapType and Enum.UIMapType.Continent or 2
 
 -- Whether a map is a continent or above (old records kept a cave's catches on the continent, spec 011): such a map
@@ -506,27 +520,51 @@ local function SumSpots(spots)
         littleData = catches < ns.CatchDB.LITTLE_DATA or unreliable, unreliable = unreliable }
 end
 
--- The zone's elements for the list: subzone groups and spot rows (Catalog.GroupSpots), best first.
+-- The zone's elements for the list: subzone groups and spot rows (Catalog.GroupSpots), best first; and a note key.
+-- The town rule of Safe for me (spec 037 research R13), beside the zone rule of spec 026: a spot in a town of the other
+-- faction carries `town` (that faction), and so does its subzone's group; with Safe for me on such spots are left out
+-- before grouping, so a group's numbers and pin follow the shown spots. When every spot was left out, the list is
+-- empty and the note is "hostileTowns". The zone's own numbers (Zones) are not touched.
 function BestPlaces.Spots(mapID, filter)
     local ranking = Ranking(filter)
     local cells = ns.CatchDB.QueryCells(mapID, ranking.filter)
-    local cacheKey = mapID .. "|" .. ranking.key
+    local safe, faction = BestPlaces.GetSafe(), BestPlaces.PlayerFaction()
+    local cacheKey = mapID .. "|" .. (safe and "safe" or "all") .. ":" .. (faction or "-") .. "|" .. ranking.key
     local cached = spotCache[cacheKey]
     if cached and cached.cells == cells and cached.generation == generation then
-        return cached.list
+        return cached.list, cached.note
     end
-    local rows = {}
+    local rows, dropped = {}, 0
     for _, view in ipairs(cells) do
         local row = Numbers(view, ranking.bonus)
         row.cell, row.point, row.area, row.order = view.cell, view.point, view.area, view.cell
-        row.name = ns.Catalog.SpotName(row)
-        row.pin = row.point and ns.MapPin.Target({ mapID }, row.point.x, row.point.y)
-        table.insert(rows, row)
+        row.town = BestPlaces.HostileTown(row.area)
+        if safe and row.town then
+            dropped = dropped + 1
+        else
+            row.name = ns.Catalog.SpotName(row)
+            row.pin = row.point and ns.MapPin.Target({ mapID }, row.point.x, row.point.y)
+            table.insert(rows, row)
+        end
     end
     table.sort(rows, Before)
     local list = ns.Catalog.GroupSpots(rows, SumSpots, Before)
-    spotCache[cacheKey] = { cells = cells, generation = generation, list = list }
-    return list
+    for _, element in ipairs(list) do
+        if element.spots then
+            -- A subzone lies in one town; "No subzone" (areas the client cannot name) may mix: marked only when every
+            -- spot is.
+            local town = element.spots[1].town
+            for _, spot in ipairs(element.spots) do
+                if spot.town ~= town then
+                    town = nil
+                end
+            end
+            element.town = town
+        end
+    end
+    local note = (#rows == 0 and dropped > 0) and "hostileTowns" or nil
+    spotCache[cacheKey] = { cells = cells, generation = generation, list = list, note = note }
+    return list, note
 end
 
 -- "12g 30s": the gold per hour as the game writes money.

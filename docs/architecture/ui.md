@@ -30,8 +30,15 @@ it shows "Paused in combat" instead of the next action, with no pulse, bar or ke
   `fishingSounds` and `warningSound`) and a button that opens that page. The four warning and catch switches moved
   here from the main page's Features with their keys; the main page keeps the indicator's rows and "Reset indicator
   position".
-- Bags cannot be opened while the Settings panel is open, so items are added through Alt+Click in bags
-  (ItemHooks), not from the panel.
+- Bags cannot be opened while the Settings panel is open (a center panel: `CanOpenPanels`,
+  `ContainerFrame_AllowedToOpenBags`), so the "Fishing gear" page (spec 037 research R8) lists what the player has:
+  top to bottom the pole, "Extra fishing gear" (a scroll list of `ns.CreateList` with `opts`, 24-pixel rows of icon,
+  name, bonus, slot and "Remove"; a row of `Gear.Conflicts()` greyed, its slot column "Slot taken by %s"), "Your
+  items" with "Add all" (a second list of `Gear.Candidates()`: "+N" or "Lure hat", the slot and "Add"; "Add" on a pole
+  chooses it), then "Add an item" with the two advice lines, the name box and the status line. It redraws while
+  visible on `GEAR_LIST_CHANGED`, `BAG_UPDATE_DELAYED`, `PLAYER_EQUIPMENT_CHANGED` and `GET_ITEM_INFO_RECEIVED`. A
+  row's chat link click gives the item's link (`ns.LinkItemClick`); its button keeps its own click. Alt+Click in the
+  bags (ItemHooks) still works with the panel closed, or with a bag addon open over it.
 - The "Sound effects" subcategory (spec 013, `SettingsUI.OpenSounds()`, `/okf sound`), top to bottom: "Play fishing
   sounds" (`Sound.IsEnabled` / `Sound.SetEnabled`), the volume (Blizzard's `MinimalSliderWithSteppersTemplate`,
   0-100 in steps of 10, greyed while the sounds are off; a value the player picks is stored and plays
@@ -255,10 +262,16 @@ The "Catch catalog" page (`specs/005-catch-catalog`, contracts/ui.md), drawn fro
   players, whatever `settings.tooltipChances`), `ns.TooltipHasBonus(tooltip, itemID)` (`ShowItemTooltip` keeps
   `{ owner, itemID }` after `SetOwner` and before `SetItemByID`, which runs the game's item hook, on every call: nil
   without a bonus; a `GameTooltip:HookScript("OnHide")` clears it; true when something is kept, the tooltip is
-  `GameTooltip` and its owner and item match, so ItemHooks adds no doubled explanation line), `ns.CreateList(parent, top, initialize)`
+  `GameTooltip` and its owner and item match, so ItemHooks adds no doubled explanation line), `ns.CreateList(parent, top, initialize, opts)`
   (spec 020, moved from `UI/CatalogTab.lua`: the list of both catch pages, a `WowScrollBoxList` with a
   `MinimalScrollBar` from `top` to the window's bottom, or without the templates a fixed pool of rows with "and N
-  more"; `list.Show(elements, retain)`), `ns.OpenMenu(owner, generator, name)` (spec 029: the addon's own menu frame
+  more"; `list.Show(elements, retain)`; `opts` `{ height, line, x, width }` for a list of its own height, rows and
+  place, the gear page's two lists, spec 037), `ns.LinkItemClick(itemID, button)` (spec 037 research R15: a left click
+  with the game's CHATLINK modifier hands the item's link to `ChatFrameUtil.InsertLink`, which puts it into the chat
+  box or the auction search, `VERIFY(V103)`; true for such a click, link or not, so the row skips its own action; not
+  `HandleModifiedItemClick`, which falls through to the dressing room and runs the Alt+Click hook; used by "What can
+  be caught here", the catalog's list, the statistics' top catches and both gear lists; the toasts stay
+  click-through), `ns.OpenMenu(owner, generator, name)` (spec 029: the addon's own menu frame
   `OneKeyFishingMenu`, never the game's: `generator(owner, root)` with `root:CreateButton`, `CreateRadio`,
   `CreateCheckbox` as the game's root, each function getting the entry's data, and an element's `SetEnabled` with a
   boolean (a disabled entry's highlight dimmed, as the game's); a checkbox keeps it open and redraws, anything else
@@ -283,12 +296,17 @@ The "Catch catalog" page (`specs/005-catch-catalog`, contracts/ui.md), drawn fro
 - PlaceList (`UI/PlaceList.lua`, spec 024): the three-level list of the catalog's item page and of the best places:
   zone rows open into subzone groups and spots, groups into spots (`Catalog.GroupSpots`), an indent per level, a
   "+"/"-" mark on zones and groups, the pin button (the atlas or a text button) on groups and spots; the caller gives
-  the columns with their headers (`PlaceList.Headers`), each row's cells and the tooltip. Expanded zones and groups
+  the columns with their headers (`PlaceList.Headers`), each row's cells (the name's colour too, the first column's
+  key .. `"Color"`, spec 037) and the tooltip. `spotsOf(zone)` may return a note's text as a second value: a zone
+  with no element shows it as one line (kind `"note"`: no toggle, pin, tag or numbers). Expanded zones and groups
   live in memory (`Toggle(key)`, `Fold()`).
 - Best places tab (`UI/BestPlacesTab.lua`, the window's fourth page `best`, spec 024): row A Skill, Source, Safe for
   me; row B Water or Camp bonus, Kinds, Continent; the columns Place, Skill, Level (red above the character's level),
   Gold per hour ("*" when much of the catch has no price, "Little data"), Catches; the tooltip of a row lists the
-  items that bring the gold, the players and the unpriced share. Skill, Source, Water and Camp bonus live in memory;
+  items that bring the gold, the players and the unpriced share. A place in a town of the other faction (`town`, spec
+  037) has its name in red and the tooltip line "A town of the Alliance" or "A town of the Horde"; a zone whose every
+  spot Safe for me hid shows "Every spot here is in a town of the other faction." (the note of `BestPlaces.Spots`,
+  its text read at draw time). Skill, Source, Water and Camp bonus live in memory;
   it redraws on `SETTINGS_CHANGED` of `hiddenKinds` and `bestPlaces` and polls `BestPlaces.GetVersion()`. The minimap
   menu opens it ("Best places") and the catalog ("Catalog") next to "Statistics" (`StatsFrame.OpenBest`,
   `OpenCatalog`); its "Statistics" opens the statistics tab (`OpenStats`).
@@ -334,7 +352,8 @@ The "Catch catalog" page (`specs/005-catch-catalog`, contracts/ui.md), drawn fro
   cleared after `SetOwner`, and every coloured line carries its colour as a code in its text as well as in the
   arguments (`ns.ColoredText`, `ns.AddColoredLine`): the game once reset the line colours (every line white) while
   text codes survived (spec 012).
-- ItemHooks: Alt+Click on items through `HandleModifiedItemClick`, plus a tooltip line; the item post call adds
+- ItemHooks: Alt+Click on items through `HandleModifiedItemClick` (`Gear.ToggleItem`: an item the player does not
+  have is not added, spec 037), plus a tooltip line (the add hint only for a held pole, lure hat or item with a bonus); the item post call adds
   "Caught in:" and `Catalog.TooltipLines(itemID)` for `GameTooltip` and `ItemRefTooltip` before the gear line, with
   `settings.tooltipChances` (V38). A tagged place's chance is in the bonus form, and for a tagged item (the second
   value of `TooltipLines`) one more line, the tag's explanation (`Catalog.BonusTip(bonus.key, bonus.several)`),

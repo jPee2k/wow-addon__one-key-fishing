@@ -1,4 +1,5 @@
--- Bags: lures to apply and fished containers (clams) to open.
+-- Bags: lures to apply (from the bags, or the worn lure hat: specs/037-simple-batch R4) and fished containers (clams)
+-- to open.
 local _, ns = ...
 local L = ns.L
 
@@ -83,23 +84,49 @@ local function CheckLastLure()
 end
 
 -- One pending timer that tells the indicator when the next lure comes off cooldown.
-local lureTimerPending = false
+-- One timer, for the soonest cooldown asked: the worn hat's (up to 10 minutes) is asked before the bag lures', and a
+-- shorter one replaces it (the replaced timer fires nothing; the next resolve asks for the longer one again).
+local lureTimerDue
 local function NotifyWhenReady(seconds)
-    if lureTimerPending then
+    local due = GetTime() + seconds + 0.1
+    if lureTimerDue and lureTimerDue <= due then
         return
     end
-    lureTimerPending = true
+    lureTimerDue = due
     C_Timer.After(seconds + 0.1, function()
-        lureTimerPending = false
-        ns.Fire("LURE_READY")
+        if lureTimerDue == due then
+            lureTimerDue = nil
+            ns.Fire("LURE_READY")
+        end
     end)
 end
 
 -- True when the character's Fishing skill reaches the lure's requirement, or the skill is not known yet (nothing is
--- held back on an unknown skill). Skill.lua loads later: read at runtime only.
+-- held back on an unknown skill). An item that is not a lure of GameData.Lures (a lure hat) has no skill rule.
+-- Skill.lua loads later: read at runtime only.
 local function SkillAllows(itemID, rank)
+    local lure = ns.GameData.Lures[itemID]
     -- Assumed (V44, accepted): the game compares the base skill (GetProfessionInfo rank), not with bonuses
-    return rank == nil or ns.GameData.Lures[itemID].skill <= rank
+    return rank == nil or lure == nil or lure.skill <= rank
+end
+
+-- The worn lure hat that can put its lure on the pole now (specs/037-simple-batch R4): slot, itemID, or nil. Only a
+-- worn hat is used (its use needs it worn, and the key never equips one); a hat in the bags is never offered. A hat on
+-- cooldown tells the indicator when it is ready (LURE_READY); a hat whose use put no lure on the pole is skipped like a
+-- bag lure (the failed-lure line) until fishing mode is turned on again.
+function Bags.FindWornLureHat()
+    CheckLastLure()
+    local slot = ns.GameData.EquipSlots.head
+    local itemID = GetInventoryItemID("player", slot)
+    if not ns.IsLureHat(itemID) or skippedLures[itemID] then
+        return nil
+    end
+    local cooldown = LureCooldown(itemID)
+    if cooldown > 0 then
+        NotifyWhenReady(cooldown)
+        return nil
+    end
+    return slot, itemID
 end
 
 -- The best lure that can be applied now. Lures above the Fishing skill and lures on cooldown are passed over; when
@@ -137,6 +164,13 @@ function Bags.DescribeLures()
                 ns.GameData.Lures[itemID].skill, tostring(not C_Item.IsUsableItem or C_Item.IsUsableItem(itemID)),
                 LureCooldown(itemID), tostring(skippedLures[itemID] ~= nil)))
         end
+    end
+    local hatID = GetInventoryItemID("player", ns.GameData.EquipSlots.head)
+    if ns.IsLureHat(hatID) then
+        local cooldown = LureCooldown(hatID)
+        local state = (skippedLures[hatID] and "skipped") or (cooldown > 0 and ("cooldown %.0f s"):format(cooldown))
+            or "ready"
+        table.insert(lines, ("worn lure hat %d: %s"):format(hatID, state))
     end
     if lastLure then
         table.insert(lines, ("pending attempt: %d, %.0f s ago"):format(lastLure.itemID, GetTime() - lastLure.time))

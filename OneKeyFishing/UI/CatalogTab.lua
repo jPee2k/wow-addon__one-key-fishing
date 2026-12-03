@@ -113,7 +113,10 @@ local function InitItemRow(row, element)
             end
         end)
         row:SetScript("OnLeave", function() GameTooltip:Hide() end)
-        row:SetScript("OnClick", function(self)
+        row:SetScript("OnClick", function(self, button)
+            if ns.LinkItemClick(not self.kindHeader and self.itemID or nil, button) then
+                return -- a chat link click (spec 037)
+            end
             if not self.kindHeader then
                 CatalogTab.Show(self.itemID)
             end

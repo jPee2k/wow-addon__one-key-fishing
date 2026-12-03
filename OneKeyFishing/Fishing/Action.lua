@@ -62,11 +62,17 @@ local weaponsText -- the weapons button's macro text as last set (nil: nothing t
 local weaponsStop -- the spell name its /stopcasting line names, for the report
 local weaponsMain, weaponsOff -- the item IDs its /equipslot lines name, for the report
 
--- What the next press should do, by priority: apply a lure, open a fished container, cast.
--- Returns kind ("lure" | "open" | "cast") and its arguments.
+-- What the next press should do, by priority: put the worn lure hat's lure on the pole, apply a lure from the bags,
+-- open a fished container, cast (specs/037-simple-batch R5: the hat first, it costs nothing).
+-- Returns kind ("hat" | "lure" | "open" | "cast") and its arguments: "hat", slot, itemID; "lure", itemID;
+-- "open", bag, slot.
 function Action.Resolve()
     local settings = ns.db.settings
     if settings.lure and ns.Bags.NeedsLure() then
+        local slot, hatID = ns.Bags.FindWornLureHat()
+        if slot then
+            return "hat", slot, hatID
+        end
         local lureID = ns.Bags.FindLure()
         if lureID then
             return "lure", lureID
@@ -87,7 +93,15 @@ button:SetScript("PreClick", function(self)
         return
     end
     local kind, arg1, arg2 = Action.Resolve()
-    if kind == "lure" then
+    if kind == "hat" then
+        -- The hat is used from its slot, never by "item:<ID>": the game's item command finds a bag copy first.
+        -- VERIFY(V101): type "item" with a slot number uses the item worn there (SecureCmdItemParse, UseInventoryItem)
+        self:SetAttribute("type", "item")
+        self:SetAttribute("item", tostring(arg1))
+        -- Assumed (V102, accepted): the hat's use (spell 1265220) takes the pole from target-slot, as a lure's does
+        self:SetAttribute("target-slot", ns.GameData.EquipSlots.mainHand)
+        ns.Bags.NoteLureAttempt(arg2)
+    elseif kind == "lure" then
         self:SetAttribute("type", "item")
         self:SetAttribute("item", "item:" .. arg1)
         self:SetAttribute("target-slot", ns.GameData.EquipSlots.mainHand)

@@ -438,6 +438,8 @@ local function Create()
             end
         end)
         line:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        -- A chat link click gives the item's link (spec 037); the line has no other click.
+        line:SetScript("OnMouseUp", function(self, button) ns.LinkItemClick(self.itemID, button) end)
         f.itemLines[i] = line
     end
 

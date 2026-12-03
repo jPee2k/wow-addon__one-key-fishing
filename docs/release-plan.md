@@ -38,9 +38,8 @@ goes into [tech-debt.md](tech-debt.md) and a 1.2.x patch.
   that the seed holds 26 places.
 - [checklists/catch-catalog.md](checklists/catch-catalog.md): the list (V35-V37), another client language (V34, V40),
   smooth after an hour of fishing (V39), the ways in (FR-024, FR-025).
-- [checklists/fishing-mode.md](checklists/fishing-mode.md): "Find fishing items" (needs a fishing item that is not a
-  pole), a lure on cooldown, a lure above the skill (V44), a clam, an unknown or locked container, a clam with full
-  bags; the toast at a capped rank and the popup on a fresh account.
+- [checklists/fishing-mode.md](checklists/fishing-mode.md): a lure on cooldown, a lure above the skill (V44), a clam,
+  an unknown or locked container, a clam with full bags; the toast at a capped rank and the popup on a fresh account.
 - [checklists/interface-language.md](checklists/interface-language.md): the rank notices at skill 225 and level 35
   (Nat Pagle); Korean and Chinese on a client in another language (deferred until a player reports it).
 - [checklists/item-kinds.md](checklists/item-kinds.md): a new trophy (steps 5-7: the gold notice, the rare sound, the

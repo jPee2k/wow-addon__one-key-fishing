@@ -161,14 +161,14 @@ test("Camper's Lure needs Fishing 50", function()
     eq(Bags.FindLure(), CAMPERS, "offered at 50")
 end)
 
-test("the lures' orders are 1 to 7 without a gap", function()
+test("the lures' orders are 1 to 8 without a gap", function()
     local orders, count = {}, 0
     for _, lure in pairs(ns.GameData.Lures) do
         count = count + 1
         orders[lure.order] = true
     end
-    eq(count, 7, "seven lures")
-    for order = 1, 7 do
+    eq(count, 8, "eight lures")
+    for order = 1, 8 do
         assert(orders[order], "order " .. order)
     end
     eq(ns.GameData.Lures[CAMPERS].order, 4, "Camper's Lure fourth")
@@ -185,4 +185,21 @@ test("with Camper's Lure on the pole the key offers no lure until it runs out", 
     weapon_enchant = false
     eq(Bags.NeedsLure(), true, "it ran out")
     ns.IsFishingPoleEquipped = equipped
+end)
+
+-- "Secret" Bait (specs/037-simple-batch research R3, scenario 2.7): +25 like the Shiny Bauble, no skill, after it.
+local SECRET_BAIT = 268880
+
+test("\"Secret\" Bait alone is offered, with no skill needed", function()
+    Reset()
+    fishing_rank = 1
+    bags({ [SECRET_BAIT] = 5 })
+    eq(Bags.FindLure(), SECRET_BAIT, "the bait")
+    fishing_rank = 300
+end)
+
+test("with a Shiny Bauble too, the Bauble goes first", function()
+    Reset()
+    bags({ [SECRET_BAIT] = 5, [BAUBLE] = 1 })
+    eq(Bags.FindLure(), BAUBLE, "the Bauble")
 end)

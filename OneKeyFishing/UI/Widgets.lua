@@ -120,6 +120,23 @@ function ns.ItemDisplay(itemID)
     return link or name or ("item:" .. itemID), icon or C_Item.GetItemIconByID(itemID)
 end
 
+-- A row's click with the game's chat link modifier (Shift by default, the CHATLINK binding): the item's link goes to
+-- the game, which puts it into the chat box or the auction house's search (specs/037-simple-batch research R15).
+-- Returns true when the click was such a click, the link given or not (no link yet, a header row): the row then does
+-- not do its own action. Not HandleModifiedItemClick: it would fall through to the dressing room and the profession
+-- window, and it runs the addon's own Alt+Click hook (UI/ItemHooks.lua).
+function ns.LinkItemClick(itemID, button)
+    if button ~= "LeftButton" or not (IsModifiedClick and IsModifiedClick("CHATLINK")) then
+        return false
+    end
+    local link = itemID and select(2, C_Item.GetItemInfo(itemID))
+    if link and ChatFrameUtil and ChatFrameUtil.InsertLink then
+        -- VERIFY(V103): ChatFrameUtil.InsertLink from addon code leaves nothing tainted for a later fight
+        ChatFrameUtil.InsertLink(link)
+    end
+    return true
+end
+
 -- The colour of the addon's own lines in item tooltips ("Caught in:", the camp bonus tag; UI/ItemHooks.lua).
 ns.TOOLTIP_COLOR = { 0.2, 0.8, 1 }
 
@@ -252,34 +269,45 @@ local LIST_WINDOW_HEIGHT = 736 -- the height the fallback rows are counted for: 
 local LIST_MAX_ROWS = 26 -- rows of the fixed list when the scroll templates are missing
 
 -- initialize(row, element) draws an element on a row (made by the list, built on first use); list.Show(elements,
--- retain) shows them, retain keeping the scroll position.
-function ns.CreateList(parent, top, initialize)
+-- retain) shows them, retain keeping the scroll position. opts (optional; specs/037-simple-batch research R8, the
+-- gear page's two lists): { height, line, x, width }: a list of that height (its bottom at top - height, not at the
+-- window's bottom), rows of `line` pixels, from `x`, `width` wide with the scroll bar. Without opts the statistics
+-- window's layout.
+function ns.CreateList(parent, top, initialize, opts)
+    opts = opts or {}
     local list = { initialize = initialize }
+    local x, line = opts.x or LIST_X, opts.line or LIST_LINE
+    local rowWidth = opts.width and (opts.width - 24) or LIST_ROW_WIDTH
     -- The scroll list, the scroll bar and the search box render inside the statistics window (V37, seen in game)
     local ok = pcall(function()
         local box = CreateFrame("Frame", nil, parent, "WowScrollBoxList")
-        box:SetPoint("TOPLEFT", LIST_X, top)
-        box:SetPoint("BOTTOMRIGHT", -LIST_X - 18, LIST_BOTTOM)
+        box:SetPoint("TOPLEFT", x, top)
+        if opts.height then
+            box:SetSize(rowWidth, opts.height)
+        else
+            box:SetPoint("BOTTOMRIGHT", -x - 18, LIST_BOTTOM)
+        end
         local bar = CreateFrame("EventFrame", nil, parent, "MinimalScrollBar")
         bar:SetPoint("TOPLEFT", box, "TOPRIGHT", 6, 0)
         bar:SetPoint("BOTTOMLEFT", box, "BOTTOMRIGHT", 6, 0)
         local view = CreateScrollBoxListLinearView()
-        view:SetElementExtent(LIST_LINE)
+        view:SetElementExtent(line)
         view:SetElementInitializer("Button", initialize)
         ScrollUtil.InitScrollBoxListWithScrollBar(box, bar, view)
         list.box = box
     end)
     if not ok then
         list.box, list.rows = nil, {}
-        local rows = math.min(LIST_MAX_ROWS, math.floor((LIST_WINDOW_HEIGHT + top - LIST_BOTTOM) / LIST_LINE) - 1)
+        local rows = opts.height and math.floor(opts.height / line) - 1
+            or math.min(LIST_MAX_ROWS, math.floor((LIST_WINDOW_HEIGHT + top - LIST_BOTTOM) / line) - 1)
         for i = 1, rows do
             local row = CreateFrame("Button", nil, parent)
-            row:SetSize(LIST_ROW_WIDTH, LIST_LINE)
-            row:SetPoint("TOPLEFT", LIST_X, top - (i - 1) * LIST_LINE)
+            row:SetSize(rowWidth, line)
+            row:SetPoint("TOPLEFT", x, top - (i - 1) * line)
             list.rows[i] = row
         end
         list.more = ns.CreateText(parent, "GameFontDisableSmall")
-        list.more:SetPoint("TOPLEFT", LIST_X, top - rows * LIST_LINE - 2)
+        list.more:SetPoint("TOPLEFT", x, top - rows * line - 2)
     end
     -- Shows the elements; retain keeps the scroll position (new data, FR-028).
     function list.Show(elements, retain)

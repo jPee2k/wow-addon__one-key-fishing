@@ -38,54 +38,194 @@ local function visible(frame)
     return frame == page
 end
 
-local function shownRemoveButtons()
-    local count = 0
-    for _, frame in ipairs(frames) do
-        if frame.text == L["Remove"] and visible(frame) then
-            count = count + 1
-        end
+-- The items of the page (specs/037-simple-batch research R8): a pole, the Lucky Fishing Hat, the Wide-Brimmed
+-- Fishing Hat (a lure hat) and Nat Pagle's boots, with their slots and bonuses; bag 0 holds `bags`.
+local POLE_A, LUCKY_HAT, LURE_HAT, BOOTS = 6365, 19972, 259846, 19969
+local POLE = ns.GameData.FishingPoleClass
+INVTYPE_HEAD, INVTYPE_FEET, INVTYPE_2HWEAPON = "Head", "Feet", "Two-Hand"
+local equipLocs = { [POLE_A] = "INVTYPE_2HWEAPON", [LUCKY_HAT] = "INVTYPE_HEAD", [LURE_HAT] = "INVTYPE_HEAD",
+    [BOOTS] = "INVTYPE_FEET" }
+local getInstant = C_Item.GetItemInfoInstant
+C_Item.GetItemInfoInstant = function(item)
+    local itemID, itemType, subType, equipLoc, icon, classID, subclassID = getInstant(item)
+    if itemID and itemID >= 30000 and itemID < 30100 then
+        equipLoc = "INVTYPE_FEET" -- the many boots of the long list
     end
-    return count
+    return itemID, itemType, subType, equipLocs[itemID] or equipLoc, icon, classID, subclassID
+end
+item_classes[POLE_A] = { POLE.classID, POLE.subclassID }
+for _, itemID in ipairs({ POLE_A, LUCKY_HAT, BOOTS }) do
+    item_stats[itemID] = { ITEM_MOD_FISHING_SHORT = 5 }
+end
+item_stats[LURE_HAT] = { ITEM_MOD_STAMINA_SHORT = 7 }
+
+local bags = {}
+local function Carry(list)
+    bags, bag_items = list, {}
+    for _, itemID in ipairs(list) do
+        bag_items[itemID] = (bag_items[itemID] or 0) + 1
+    end
+end
+C_Container.GetContainerNumSlots = function(bag)
+    return bag == 0 and #bags or 0
+end
+C_Container.GetContainerItemInfo = function(bag, slot)
+    return bag == 0 and bags[slot] and { itemID = bags[slot], stackCount = 1 } or nil
 end
 
--- The rows: the page's children with a tooltip on hover.
-local function rows()
-    local list = {}
-    for _, frame in ipairs(frames) do
-        if frame.parent == page and frame.scripts.OnEnter then
-            table.insert(list, frame)
+-- The rows the two lists show now, made as the game makes the rows in sight.
+local function gearRows()
+    return list_rows(page.gearList)
+end
+local function ownRows()
+    return list_rows(page.ownList)
+end
+local function rowOf(rows, itemID)
+    for _, row in ipairs(rows) do
+        if row.itemID == itemID then
+            return row
         end
     end
-    return list
 end
-
 test("an empty gear list shows no row and says so, on the first view", function()
     eq(#ns.charDB.gear.items, 0, "no extra gear")
-    eq(shownRemoveButtons(), 0, "Remove buttons shown")
+    eq(#gearRows(), 0, "rows")
     assert(visible(find_frame(L["No items yet."], page)), "the empty text is shown")
+    eq(#ownRows(), 0, "nothing carried")
+    assert(visible(find_frame(L["No fishing gear in your bags."], page)), "the empty text of Your items")
 end)
 
-test("hovering anywhere in the list shows no error", function()
-    for _, row in ipairs(rows()) do
-        row.scripts.OnEnter(row)
-    end
-    eq(#tooltipItems, 0, "no item tooltip without an item")
+test("the advice names Your items, and the page has no Find fishing items button (R16)", function()
+    local advice = L["Add an item from Your items above, or Alt+Click it in your bags when this window is closed."]
+        .. "\n" .. L["Alt+Click it again to remove it. You can also type an item's name."]
+    assert(visible(find_frame(advice, page)), "the two advice lines")
+    eq(find_frame("Find fishing items", page), nil, "no search button")
 end)
 
-test("added items get one row each, without switching pages", function()
+test("added items get one row each with a tooltip, without switching pages", function()
     table.insert(ns.charDB.gear.items, 10001)
     table.insert(ns.charDB.gear.items, 10002)
     ns.Fire("GEAR_LIST_CHANGED")
-    eq(shownRemoveButtons(), 2, "Remove buttons shown")
-    for _, row in ipairs(rows()) do
+    local rows = gearRows()
+    eq(#rows, 2, "rows")
+    assert(not visible(find_frame(L["No items yet."], page)), "the empty text is hidden")
+    for _, row in ipairs(rows) do
         row.scripts.OnEnter(row)
     end
-    eq(#tooltipItems, 2, "a tooltip for each row with an item")
+    eq(#tooltipItems, 2, "a tooltip for each row")
 end)
 
-test("a removed item leaves the list", function()
-    ns.Gear.RemoveItem(10001)
-    eq(shownRemoveButtons(), 1, "Remove buttons shown")
+test("a row's Remove takes its item off the list", function()
+    local row = rowOf(gearRows(), 10001)
+    row.button.scripts.OnClick(row.button, "LeftButton")
+    eq(#gearRows(), 1, "rows")
+    eq(ns.charDB.gear.items[1], 10002, "the other stays")
+    ns.Gear.RemoveItem(10002)
+end)
+
+test("Your items shows the carried poles and fishing gear with their bonus and slot (scenario 1.1)", function()
+    Carry({ LUCKY_HAT, LURE_HAT, POLE_A, BOOTS })
+    fire("BAG_UPDATE_DELAYED")
+    local rows = ownRows()
+    eq(#rows, 4, "a row per item")
+    eq(rows[1].itemID, POLE_A, "the pole first")
+    local lucky, hat, boots = rowOf(rows, LUCKY_HAT), rowOf(rows, LURE_HAT), rowOf(rows, BOOTS)
+    eq(lucky.bonus:GetText(), "+5", "the bonus")
+    eq(lucky.slot:GetText(), "Head", "the slot")
+    eq(hat.bonus:GetText(), L["Lure hat"], "the lure hat")
+    eq(boots.slot:GetText(), "Feet", "the boots' slot")
+    eq(lucky.button:GetText(), L["Add"], "the row's button")
+    assert(not visible(find_frame(L["No fishing gear in your bags."], page)), "the empty text is hidden")
+end)
+
+test("Add on an item lists it, and on a pole makes it the chosen pole (scenario 1.2)", function()
+    local row = rowOf(ownRows(), LUCKY_HAT)
+    row.button.scripts.OnClick(row.button, "LeftButton")
+    eq(ns.charDB.gear.items[1], LUCKY_HAT, "listed")
+    eq(rowOf(ownRows(), LUCKY_HAT), nil, "it leaves Your items")
+    assert(rowOf(gearRows(), LUCKY_HAT), "and shows in the gear list")
+    row = rowOf(ownRows(), POLE_A)
+    row.button.scripts.OnClick(row.button, "LeftButton")
+    eq(ns.charDB.gear.pole, POLE_A, "the chosen pole")
+    eq(rowOf(ownRows(), POLE_A), nil, "the chosen pole leaves Your items")
+end)
+
+test("Add all lists the rest but the poles and says how many (scenario 1.4)", function()
+    click(L["Add all"], page)
+    eq(table.concat(ns.charDB.gear.items, ","), table.concat({ LUCKY_HAT, LURE_HAT, BOOTS }, ","), "the list")
+    assert(find_frame("|cff55ff55" .. L["Added %d item(s)."]:format(2) .. "|r", page), "the status line")
+    click(L["Add all"], page)
+    assert(find_frame("|cffff5555" .. L["No new items with a fishing bonus found."] .. "|r", page), "nothing more")
+end)
+
+test("a second head item is greyed with the item that takes its slot (scenario 1.8)", function()
+    local hat = rowOf(gearRows(), LURE_HAT)
+    local name = C_Item.GetItemInfo(LUCKY_HAT)
+    eq(hat.slot:GetText(), L["Slot taken by %s"]:format(name), "the slot column")
+    eq(hat.name.textColor[1], 0.5, "greyed")
+    eq(hat.icon.desaturated, true, "the icon greyed")
+    local lucky = rowOf(gearRows(), LUCKY_HAT)
+    eq(lucky.slot:GetText(), "Head", "the first hat keeps its slot")
+    eq(lucky.name.textColor[1], 1, "not greyed")
+    lucky.button.scripts.OnClick(lucky.button, "LeftButton")
+    hat = rowOf(gearRows(), LURE_HAT)
+    eq(hat.slot:GetText(), "Head", "free again")
+    eq(hat.icon.desaturated, false, "the icon in colour")
+end)
+
+test("the bags and the worn items redraw Your items while the page is shown (R8)", function()
+    ns.charDB.gear.items, ns.charDB.gear.pole = {}, nil
+    ns.Fire("GEAR_LIST_CHANGED")
+    Carry({})
+    fire("BAG_UPDATE_DELAYED")
+    eq(#ownRows(), 0, "nothing carried")
+    inventory, worn_items = { [8] = BOOTS }, { [BOOTS] = true }
+    fire("PLAYER_EQUIPMENT_CHANGED", 8, false)
+    eq(ownRows()[1] and ownRows()[1].itemID, BOOTS, "the worn boots")
+    inventory, worn_items = {}, {}
+    -- An item the client does not know yet joins once its data comes.
+    local late = 30099
+    unknown_items[late] = true
+    item_stats[late] = { ITEM_MOD_FISHING_SHORT = 3 }
+    Carry({ late })
+    fire("BAG_UPDATE_DELAYED")
+    eq(#ownRows(), 0, "not known yet")
+    item_loaded(late, true)
+    fire("GET_ITEM_INFO_RECEIVED", late, true)
+    eq(ownRows()[1] and ownRows()[1].itemID, late, "listed once known")
+    Carry({})
+    fire("BAG_UPDATE_DELAYED")
+end)
+
+test("Add all is off while Your items holds only poles: it adds no pole (review)", function()
+    ns.charDB.gear.items, ns.charDB.gear.pole = {}, nil
+    ns.Fire("GEAR_LIST_CHANGED")
+    local button = assert(find_frame(L["Add all"], page), "the button")
+    Carry({ POLE_A })
+    fire("BAG_UPDATE_DELAYED")
+    eq(#ownRows(), 1, "the pole is listed")
+    eq(button:IsEnabled(), false, "nothing to add")
+    Carry({ POLE_A, BOOTS })
+    fire("BAG_UPDATE_DELAYED")
+    eq(button:IsEnabled(), true, "the boots can be added")
+    Carry({})
+    fire("BAG_UPDATE_DELAYED")
+end)
+
+test("20 listed items are all reachable and each Remove removes its own (scenario 1.5)", function()
+    ns.charDB.gear.items = {}
+    for itemID = 30001, 30020 do
+        table.insert(ns.charDB.gear.items, itemID)
+    end
+    ns.Fire("GEAR_LIST_CHANGED")
+    local rows = gearRows()
+    eq(#rows, 20, "a row per item")
+    for _, row in ipairs(rows) do
+        local itemID = row.itemID
+        row.button.scripts.OnClick(row.button, "LeftButton")
+        assert(not ns.Gear.IsFishingGear(itemID), "removed " .. itemID)
+    end
+    eq(#ns.charDB.gear.items, 0, "all removed")
 end)
 
 test("the page is not rebuilt while it is off screen", function()
@@ -100,6 +240,7 @@ test("the page is not rebuilt while it is off screen", function()
     page.parent = canvas
     canvas:Hide()
     fire("BAG_UPDATE_DELAYED")
+    fire("PLAYER_EQUIPMENT_CHANGED", 16, false)
     eq(searches, 0, "no pole search while the panel is closed")
     page.parent = nil
     ns.Gear.FindBestPole = find

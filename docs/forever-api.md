@@ -121,6 +121,28 @@ Facts read from the same export for the catch catalog (`specs/005-catch-catalog`
   `MinimalScrollBar`, `CreateDataProvider` and `SearchBoxTemplate` load in Forever (`Blizzard_SharedXML.toc`, no
   game-type limit); Forever's friends list uses the scroll list.
 
+Facts read from the client export and the game data (wago.tools product `wowf`, build 1.60.1.71139) for the simple
+batch (`specs/037-simple-batch`, research R1, R4, R8, R11, R15):
+
+- `C_Item.GetItemStats(itemLink)` returns a table of stat tokens. Every fishing bonus of the game data is one item
+  stat, 117, which the client names `ITEM_MOD_FISHING_SHORT` in every language; whether the call gives it for an
+  `item:<ID>` string is V99 (open). The constant bonus line of an item's tooltip is built from the global string
+  `TOOLTIP_ITEM_STAT_SKILL_FISHING_INCREASE` ("Equip: Increased Fishing +%1$d." in English; frFR writes no "+", the
+  Asian clients put the number at the end), V100. A spell-name search found "Use:" lines (the Wide-Brimmed Fishing
+  Hat's "increasing Fishing by 25"), and in Korean and Chinese its needle was one glyph.
+- The Settings panel is a center panel: `ContainerFrame_AllowedToOpenBags` asks `CanOpenPanels()`, so the game's
+  bags do not open while it is shown; a bag addon's own frame may.
+- `HandleModifiedItemClick(link)` first tries the chat link (`IsModifiedClick("CHATLINK")`, `ChatFrameUtil.InsertLink`),
+  then the dressing room and the profession window; `ChatFrameUtil.InsertLink(text)` puts the link into an open chat
+  box, else the auction house's search box (the Buy tab), and returns whether something took it. The addon calls
+  `InsertLink` itself (`ns.LinkItemClick`), V103 asks whether that taints.
+- A secure button's `type = "item"` with `item` set to a number uses the item worn in that slot
+  (`SecureCmdItemParse` to `UseInventoryItem`); `item:<ID>` finds a bag copy first. V101 checks it with a trinket.
+- The Wide-Brimmed Fishing Hat 259846 (head): its use is spell 1265220, effect 54 (enchant item temporary) with
+  enchant 263 (+25 for 10 minutes, the Shiny Bauble's), an item target restricted to fishing poles, a 5 s cast and a
+  10-minute cooldown; it has no constant fishing stat (stamina and spirit only). Its targeting of the pole from
+  `target-slot` is accepted without a check (V102).
+
 ## Verified in game
 
 - Closing a window in combat (2026-11-18): `HideUIPanel` returns at once for addon code in combat

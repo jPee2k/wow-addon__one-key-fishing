@@ -101,6 +101,8 @@ local function IdleState()
     local kind, arg1, arg2 = ns.Action.Resolve()
     if kind == "lure" then
         return kind, C_Item.GetItemIconByID(arg1)
+    elseif kind == "hat" then -- shown as a lure: the worn hat's icon (spec 037)
+        return "lure", C_Item.GetItemIconByID(arg2)
     elseif kind == "open" then
         local info = C_Container.GetContainerItemInfo(arg1, arg2)
         return kind, info and info.iconFileID

@@ -30,7 +30,7 @@ One fishing round:
 | Action key | `Cast` | Fishing is cast, the bobber lands |
 | (wait for the splash) | `Hook!` | |
 | Action key | `Hook!` | The bobber is hooked, the fish is looted |
-| Action key | `Apply lure` | The pole had no lure: a lure from your bags is applied |
+| Action key | `Apply lure` | The pole had no lure: your worn Wide-Brimmed Fishing Hat, or a lure from your bags, puts one on |
 | Action key | `Open` | A clam you caught is opened |
 | Action key | `Cast` | The next cast |
 
@@ -43,8 +43,9 @@ One fishing round:
 ## What the addon does
 
 - **One key** for everything: cast, hook, loot. The same key applies a lure (the best one that is not on
-  cooldown and that your Fishing skill is high enough for, Camper's Lure from a Fishing Rack included) and opens
-  fished clams when needed.
+  cooldown and that your Fishing skill is high enough for, Camper's Lure from a Fishing Rack and "Secret" Bait
+  included) and opens fished clams when needed. A **Wide-Brimmed Fishing Hat** you wear comes first: the key uses the
+  hat to put its lure on your pole, and takes a lure from your bags only while the hat is on cooldown.
 - **Fishing mode**: one toggle that sets everything up (auto loot, the interact icon over the bobber, gear,
   camera) and puts it all back afterwards, also after a `/reload`, a disconnect or a crash.
 - **Gear swap**: the best pole in your bags (or the one you chose) plus your fishing items. On exit only the slots
@@ -86,12 +87,19 @@ by item level).
 
 To choose your own items:
 
-- **Alt+Click** an item in your bags or on the character panel to add it to your fishing gear. Alt+Click it again
-  to remove it. A fishing pole becomes your chosen pole; any other item (hat, boots, gloves, ring...) is added to
-  the list of extra items.
-- Or open **Options → AddOns → OneKeyFishing → Fishing gear**: **Use the best pole automatically** clears the
-  chosen pole; type an item name or paste a link and press **Add**; **Find fishing items** adds every item with a
-  Fishing bonus that you wear or carry.
+- Open **Options → AddOns → OneKeyFishing → Fishing gear**. **Your items** lists the fishing poles and the items
+  with a Fishing bonus you carry or wear (with their bonus and slot), and a Wide-Brimmed Fishing Hat (**Lure hat**).
+  **Add** puts one into your fishing gear (a pole becomes your chosen pole); **Add all** adds every item but the
+  poles. **Extra fishing gear** above it scrolls, so any number of items fits; **Remove** takes one out. **Use the
+  best pole automatically** clears the chosen pole. You can also type an item name or paste a link and press **Add**.
+- Or **Alt+Click** an item in your bags or on the character panel (with the settings closed, or in a bag addon's
+  window) to add it to your fishing gear; Alt+Click it again to remove it. Only items you have can be added: an
+  Alt+Click on an item link in chat says "Not in your bags.".
+- Two items for one slot (a Lucky Fishing Hat and a Wide-Brimmed Fishing Hat, or a third trinket): the first one in
+  the list is worn, and the other one is greyed, with "Slot taken by" and the item that takes its slot. Remove the
+  first one to wear the other.
+- When fishing mode starts and an item of your list is not in your bags (sold, banked), the chat names it: "Not in
+  your bags: ...".
 
 Example: you add *Nat Pagle's Extreme Anglin' Boots* and *Lucky Fishing Hat*. When fishing mode starts, the addon
 puts on the pole, the boots and the hat. On exit it puts back your weapons, your normal boots and your normal
@@ -110,6 +118,10 @@ Open them with `/okf stats`, Shift+Click on the minimap button or from its menu.
 bottom, **Statistics**, **What can be caught here**, **Catch catalog** and **Best places**; `/okf stats` and
 Shift+Click open it on the one you used last, the menu's **Statistics** and the settings' **Open statistics** on the
 Statistics tab.
+
+Shift+Click an item in the addon's lists (**What can be caught here**, the catalog, the statistics' top catches and
+the two lists of the Fishing gear page) to put its link into the chat box, or at the auction house into its search
+box, as with an item in your bags.
 
 - **Session**, **This zone** and **All time** columns in three sections: **Time** (time fishing, time casting),
   **Results** (casts, catches, nothing caught, cut short, catches per hour; and, once you fished with a [camp
@@ -247,7 +259,9 @@ vendor price and your auction prices) times the catches an hour of casting bring
   that a quarter or more of the catch there has no price: the real gold may be higher.
 - **Filters**: **Skill** (your range by default; pick another to see what you will earn later), **Source**, **Safe
   for me** (on: the zones and capitals of the other faction are hidden, and any zone more than 3 levels above you,
-  contested zones only by their level; off: they show, their level in red), **Water** or **Camp bonus** as on the other tabs,
+  contested zones only by their level; off: they show, their level in red; inside a contested zone, the spots in a
+  town of the other faction, such as Tarren Mill or Southshore, are hidden with it on and shown in red with it off,
+  their tooltip naming the side; a zone whose every spot is such a town says so when you open it), **Water** or **Camp bonus** as on the other tabs,
   **Kinds** (hidden kinds do not count in the gold, so hiding Containers shows what fish alone earn) and
   **Continent** (all, Kalimdor or the Eastern Kingdoms). Safe for me and Continent are kept for each character,
   the kinds for the account, the others start over at every login.
@@ -292,7 +306,8 @@ enchanting dust.
   item: a Bloated fish or a second item in the loot; quest fish, which can come beside a fish without a bonus, do
   not count) show at the end of **Results** once you fished with a camp bonus.
 - **Camper's Lure**, from a placed Fishing Rack (+60, needs Fishing 50), is applied by the fishing key like any other
-  lure: after the +75 lures and before the +50 ones.
+  lure: after the +75 lures and before the +50 ones. "Secret" Bait (+25, no skill needed) comes after the Shiny
+  Bauble.
 
 ## Luremaster
 
