@@ -7,7 +7,7 @@
 -- math.floor. A test that fails only because of some other 5.3 difference is fixed in the test or the stub.
 --
 -- Test helpers: test(name, fn), eq, near, and with(changes, fn): game data set for one body and put back after it,
--- also when it fails (spec 031); auctionator_api(prices): a stand-in for Auctionator's API.
+-- also when it fails (spec 031); auctionator_api(prices, ages): a stand-in for Auctionator's API.
 --
 -- Game data a test can set (before load_addon() where a module reads it at load time):
 --   bag_items[itemID] = count           C_Item.GetItemCount
@@ -395,12 +395,17 @@ function with(changes, fn)
 end
 
 -- A stand-in for Auctionator's public API with both functions the addon needs (`prices`: item ID -> price). A test
--- sets it as the global `Auctionator` (nil until then, as in a game without the addon) and back to nil.
-function auctionator_api(prices)
-    return { API = { v1 = {
+-- sets it as the global `Auctionator` (nil until then, as in a game without the addon) and back to nil. With `ages`
+-- (item ID -> whole days) the API also has GetAuctionAgeByItemID (spec 035); without, it lacks that function.
+function auctionator_api(prices, ages)
+    local v1 = {
         GetAuctionPriceByItemID = function(_, itemID) return prices and prices[itemID] end,
         RegisterForDBUpdate = function() end,
-    } } }
+    }
+    if ages then
+        v1.GetAuctionAgeByItemID = function(_, itemID) return ages[itemID] end
+    end
+    return { API = { v1 = v1 } }
 end
 
 -- assert(actual == expected) with both values in the message.
@@ -1448,6 +1453,10 @@ C_Item = {
     end,
     DoesItemExistByID = function(item)
         return not unknown_items[tonumber(item)]
+    end,
+    -- No request is sent by this one (C_Item.GetItemInfo asks the server for an item that is not cached).
+    IsItemDataCachedByID = function(item)
+        return not item_info_missing[tonumber(item)]
     end,
     RequestLoadItemDataByID = function(item)
         requested_items[tonumber(item)] = true

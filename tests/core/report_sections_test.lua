@@ -211,3 +211,49 @@ test("the toasts' place and the notice switches (spec 034)", function()
     ns.db.toastPos = nil
     assert(text:find("toasts place: x", 1, true), "the saved value:\n" .. text)
 end)
+
+-- The "Catch value" section (specs/035-catch-receipt, FR-019): the snapshot of the old catches and the open catches.
+local function receipt_section()
+    local text = made()
+    assert(text:find("%-%- Auction prices %-%-\n.-%-%- Catch value %-%-\n.-%-%- Auction scan %-%-"),
+        "between Auction prices and Auction scan:\n" .. text)
+    return assert(text:match("%-%- Catch value %-%-\n(.-)\n\n"), "a Catch value section:\n" .. text)
+end
+
+test("the Catch value section of a character without catches: nothing to value, nothing open", function()
+    local receipt = ns.charDB.receipt
+    local open = receipt.open -- the casts of the tests above left open catches
+    receipt.open = {}
+    local section = receipt_section()
+    receipt.open = open
+    assert(section:find("snapshot: not needed", 1, true), section)
+    assert(section:find("open: none", 1, true), section)
+    assert(not section:find("waiting for item data", 1, true), section)
+    assert(not section:find("unknown items", 1, true), section)
+end)
+
+test("the Catch value section: the open groups, the unknown items among them, the snapshot's states", function()
+    local receipt = ns.charDB.receipt
+    local saved = { snapshot = receipt.snapshot, open = receipt.open, missing = receipt.missing }
+    receipt.open = {
+        { i = 6291, z = "1:", d = 0, s = 0, n = 2, v = 20, tn = 0, tv = 0, t = time() - 25 * 3600 },
+        { i = 19808, z = "1:", d = 0, s = 0, n = 3, v = 0, tn = 0, tv = 0, t = time(), u = true },
+    }
+    receipt.missing = { 19808, 19809 }
+    receipt.snapshot = os.time({ year = 2026, month = 12, day = 2, hour = 10, min = 30 })
+    local section = receipt_section()
+    assert(section:find("snapshot: done 2026-12-02 10:30", 1, true), section)
+    assert(section:find("waiting for item data: 19808, 19809", 1, true), section)
+    assert(section:find("open: 2 groups, 5 pieces, oldest 1 d 1 h", 1, true), section)
+    assert(section:find("of them unknown items: 1", 1, true), section)
+
+    receipt.snapshot = "pending"
+    local total = ns.Stats.GetTotal()
+    total.unpriced = { [6291] = 4, [19808] = 1 }
+    item_info_missing[19808] = true
+    section = receipt_section()
+    item_info_missing[19808] = nil
+    total.unpriced = nil
+    receipt.snapshot, receipt.open, receipt.missing = saved.snapshot, saved.open, saved.missing
+    assert(section:find("snapshot: pending, 1 items wait for their data", 1, true), section)
+end)

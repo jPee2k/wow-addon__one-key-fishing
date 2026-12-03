@@ -63,8 +63,9 @@ Review of the Auctionator prices (spec 019, `/code-review high`, three rounds an
 2026-11-18): the low items left.
 
 - **Repeated price lookups while Auctionator is in use** (low, found by review). `Prices.FormatValue` calls
-  `Prices.Get` and then `GetAuction` again (two `pcall`s into Auctionator per row); `StatsFrame.Refresh` runs
-  `Prices.CountSources` after `Stats.GetValue` has read the same items; `Prices.Describe` walks the catches a second
+  `Prices.Get` and then `GetAuction` again (two `pcall`s into Auctionator per row, in "What can be caught here";
+  since spec 035 the statistics' value rows and Top catches read recorded sums and ask for no price at a redraw);
+  `StatsFrame.Refresh` runs `Prices.CountSources` over the own catches; `Prices.Describe` walks the catches a second
   time for the oldest age. Each lookup is a table read in Auctionator, and a few hundred catches redraw once a
   second at most, so nothing is slow today. Direction: a `Prices.Get` that also returns `fewLots`, and one pass that
   gives the counts with the oldest age.

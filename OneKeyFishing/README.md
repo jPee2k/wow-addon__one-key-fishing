@@ -55,7 +55,7 @@ One fishing round:
   account, the next Fishing rank and the warnings, in three colours, at a place you choose; each has its own switch
   (see [Notifications](#notifications)).
 - **Statistics**: casts, catches, misses, fishing time and the value of the catch, per session, per zone and in
-  total.
+  total. A catch keeps the value it had when it was caught.
 - **What can be caught here**: the items of the spot you stand at, with their chance, pieces per catch and price,
   from your own catches, the catch database that comes with the addon and the catches of the addon users you play
   with.
@@ -123,8 +123,19 @@ Statistics tab.
   finished since 1.8.1, **Casts** is the three together (a cast still running is already in Casts; older statistics
   keep their recasts in Nothing caught). Hover a row name to see how it is counted. Decimal numbers use your game
   client's separator (2,5 on a German client), whatever the interface language.
-- **Top catches** and **zones** of all time. Items your game client does not know yet are counted too and show by
-  their number until the game knows them.
+- **Value is a receipt.** Each catch keeps the value it had at the moment it was caught (the higher of the vendor
+  and the auction price then), so **Value**, **Gold per hour** and **Luremaster value** do not move when prices
+  change later: two fish caught while one sold for 2 gold stay 4 gold. Only a catch made without a fresh price can
+  change, once: when the item's auction price was older than a day (or missing, or resting on few lots), the catch
+  is valued at the price known then and takes the first fresh price that comes within 7 days, from your next scan or
+  Auctionator's (also one made on another character, at this character's next login); after 7 days it stays as it
+  is. The tooltip of the **Value** row says how many pieces still wait. Items that cannot be sold at auction, junk,
+  and every catch made with auction prices off are fixed at once; only an item your game client does not know yet
+  is recorded without its vendor price and takes it once the game sends the item's data. The catches made before this change were valued
+  once, at the prices of the day of the update.
+- **Top catches** and **zones** of all time. A Top catches line shows what the item's pieces were worth when they
+  were caught; the lines add up to the all-time Value. Items your game client does not know yet are counted too and
+  show by their number until the game knows them.
 - **Refresh** recomputes everything now. Otherwise the numbers change only when something happens (a cast, a
   catch, a miss, a zone change, an auction scan); only the time rows tick while you fish. The session shows
   `H:MM:SS`, the zone and all-time columns `1h 23m`.
@@ -429,15 +440,17 @@ is shown with **(few lots)** and the catch value uses the vendor price instead.
 The tooltip of an item in the statistics window's lists shows this price as **Auction price (OneKeyFishing)**. An
 auction addon's own line in the same tooltip may differ: it usually shows the single cheapest auction.
 
-The catch value uses the higher of the vendor and the auction price. To use vendor prices only, turn off **Use
-auction prices for catch value** on the **Auction prices** settings page (it switches Auctionator's prices off as
-well).
+The catch value uses the higher of the vendor and the auction price at the moment of the catch (see **Value is a
+receipt** under [Statistics](#statistics)). To use vendor prices only, turn off **Use auction prices for catch
+value** on the **Auction prices** settings page (it switches Auctionator's prices off as well); catches already
+made keep their value.
 
 ### Prices from Auctionator
 
 When the [Auctionator](https://www.curseforge.com/wow/addons/auctionator) addon is installed and enabled for the
 character, OneKeyFishing takes the auction prices from it. Scan the auction house with Auctionator as you do anyway;
-the statistics window, the catalog and the catch values follow at once, without a reload.
+the catalog and the price lists follow at once, without a reload, new catches are valued at its prices, and a catch
+that waited for a fresh price takes it.
 
 - **Which price**: Auctionator's price when it has one for the item (at any age); otherwise the price of the
   addon's own earlier scan, with its **(few lots)** rule; otherwise the vendor price. A catch is never valued below

@@ -36,7 +36,7 @@ such as `Core/Core.lua` or `Locales/enUS.lua` are inside `OneKeyFishing/`, which
   `/dump`) is at most 255 characters, the chat line's limit (a longer one is cut and fails): count it with a tool
   before giving it, and split a longer one into several. Code built on an assumption only the game can
   confirm carries `-- VERIFY(<id>): <what>`, explained in the feature's `verification.md` (features 001 to 006,
-  008, 009, 013, 016, 018, 019, 020, 022, 024, 026, 027, 028, 029, 030, 031, 032, 033 and 034 have one); a marker is removed only after the author confirms the behaviour in game, or when the
+  008, 009, 013, 016, 018, 019, 020, 022, 024, 026, 027, 028, 029, 030, 031, 032, 033, 034 and 035 have one); a marker is removed only after the author confirms the behaviour in game, or when the
   author accepts the assumption without a check (its `verification.md` row then says "Accepted" and what happens
   if it is wrong).
 
@@ -115,7 +115,7 @@ folder only for a new area, with its document in `docs/architecture/` and its fo
 | `Fishing/Skill.lua` | the Fishing rank, rank names, the next-rank advice and its notices | [fishing-mode.md](docs/architecture/fishing-mode.md) |
 | `Fishing/Camp.lua` | the camp bonuses (the fishing buffs of a Fishing Rack or a Fishing Hut): the aura state kept through a fight, the bonus mask of each cast, the notices before and at a bonus's end | [fishing-mode.md](docs/architecture/fishing-mode.md) |
 | `Fishing/Luremaster.lua` | the Luremaster talent (spec 028): its rank, the lure on the pole by enchant ID, each cast's state, the sort of a catch's slots into the base, the camp's and the talent's extras, the notice without a lure | [fishing-mode.md](docs/architecture/fishing-mode.md) |
-| `Catch/Stats.lua` | statistics | [catch-and-stats.md](docs/architecture/catch-and-stats.md) |
+| `Catch/Stats.lua`, `Catch/Receipt.lua` | statistics (one module, `ns.Stats`): the counts and the time; the receipt (spec 035): each catch's value recorded at its moment, open catches that take the first fresh auction price once, the snapshot of the older catches | [catch-and-stats.md](docs/architecture/catch-and-stats.md) |
 | `Fishing/Sound.lua` | the fishing sounds (bell, hook, rare loot) of the "Sound effects" page, their volume (files under `Media/Sounds/`), silent in fights; the warning sound of a red notice (spec 034: the game's sound kit, its own switch); the page's game audio settings are rows of `Fishing/Mode.lua` | [fishing-mode.md](docs/architecture/fishing-mode.md) |
 | `CatchDB/SeedData.lua`, `CatchDB/CatchDB.lua`, `CatchDB/Checks.lua`, `CatchDB/Index.lua`, `CatchDB/Views.lua`, `CatchDB/Events.lua` | the catch database (one module, `ns.CatchDB`): the seed; places, the own record and its chain; checks of others' records; the indexes; sums and queries; the game's events | [catch-db.md](docs/architecture/catch-db.md) |
 | `Exchange/Comm.lua`, `Exchange/CommReceive.lua`, `Exchange/Channel.lua`, `Exchange/Share.lua`, `Exchange/ShareNode.lua`, `Exchange/ShareProtocol.lua`, `Exchange/ShareGame.lua`, `Exchange/ShareTransfer.lua` | the catch exchange: transport (`ns.Comm`: sending, receiving); the hidden public channel (`Channel.AVAILABLE`, the kill switch; on since spec 016); one module `ns.Share` in five files: the store and codec, the protocol node, the messages and merges, the game node and state (with the session rules), the import and export (spec 027) | [exchange.md](docs/architecture/exchange.md) |
@@ -149,15 +149,25 @@ Cross-module rules:
   The auction prices by `Prices.SetAuctionPrices` and `Prices.SetAuctionator`, never by a write of
   `settings.auctionPrices` / `settings.auctionatorPrices` (they fire `SETTINGS_CHANGED`).
 - Auctionator is optional and used only through its public `Auctionator.API.v1`, every call in `pcall`, its presence
-  read at runtime (`Prices.HasAuctionator`); nothing of its data is kept, none of its code is copied. Who needs to
+  read at runtime (`Prices.HasAuctionator`); nothing of its data is kept, none of its code is copied. The one
+  exception (spec 035): an open catch of the receipt keeps Auctionator's age and price of its item as they were at
+  the catch (`Prices.Age`), until that catch is closed, to tell a newer price from the old one. Who needs to
   know whether its prices are in use asks `Prices.UsesAuctionator()`; the addon then sends no auction request.
 - Fishing mode's CVars restore only while they still hold the addon's value; a row marked `live` follows its setting
   at once while fishing, one marked `combat = "lift"` is restored for a fight ([fishing-mode.md](docs/architecture/fishing-mode.md)).
 - Game data is read by ID; tooltip parsing derives its needle from the client's own localized data. Game data lives
   in `ns.GameData` (`GameData/`, layer 0, one file per entity, data only: `npm run check` rejects a function, a call,
   `L` or another module there; [game-data.md](docs/architecture/game-data.md)); addon tuning stays in its module.
-- A module split over several files shares its internals through `<Module>.private` (`CatchDB`, `Comm`, `Share`);
+- A module split over several files shares its internals through `<Module>.private` (`CatchDB`, `Comm`, `Share`,
+  `Stats`);
   what only the tests need lives there too. No file of another folder reads it (`npm run check`).
+- The value of the character's own catch (spec 035) is asked from `Stats.GetValue`, `GetTalentValue` and
+  `GetItemValue`, never computed as a count times `Prices.Get`: a catch keeps the value recorded when it was made.
+  The recorded sums of the buckets and the open groups (`charDB.receipt`) are written only by the statistics module:
+  `Catch/Receipt.lua` records and re-prices, and `Stats.ResetAll` empties them; no auction request is sent for them.
+  Whether a price is fresh or newer than a catch is asked from `Prices.IsFresh` / `IsNewer`. `Catch/Stats.lua` must
+  keep working without `Receipt.lua` (a file an update adds is loaded only after a game restart): it guards
+  `Stats.private.Record` and holds the functions the UI reads. The catalog, the best places and "What can be caught here" stay on `Prices.Get`.
 - A cast's camp bonus mask is asked from `ns.Camp.CastMask(castID)` (both `Catch/Stats.lua` and `CatchDB/Events.lua`
   ask for the cast they settle), never sent in a message: `FISH_CAUGHT` and `FISH_MISSED` keep their arguments. A
   cell's bonus parts `q` are inclusive (already in its `c`, `m`, `i`), disjoint (a cast is in one part) and keyed by

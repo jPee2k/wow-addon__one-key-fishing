@@ -147,6 +147,10 @@ ns.AddTranslation("zhTW", "繁體中文", function(L)
         "每小時釣魚時間的漁獲數。每次拋竿及按下重新整理時更新。"
     L["Items caught, at the higher of vendor and auction price; with few lots listed, the vendor price."] =
         "釣到的物品價值，取商人價與拍賣價較高者；掛單少時用商人價。"
+    L["Each catch keeps the price of the moment it was caught."] =
+        "每次漁獲保留釣到時的價格。"
+    L["Waiting for a fresh auction price (up to 7 days): %d"] =
+        "等待新的拍賣價格（最多7天）：%d"
     L["Value per hour of fishing time. Updated with every cast and with Refresh."] =
         "每小時釣魚時間的價值。每次拋竿及按下重新整理時更新。"
 

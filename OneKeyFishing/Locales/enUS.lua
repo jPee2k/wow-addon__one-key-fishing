@@ -142,6 +142,8 @@ L["Casts the game ended without loot: no fish hooked, or the line ran out. Not t
 L["Casts you ended before the game did: a recast, a step, another spell."] = true
 L["Catches per hour of fishing time. Updated with every cast and with Refresh."] = true
 L["Items caught, at the higher of vendor and auction price; with few lots listed, the vendor price."] = true
+L["Each catch keeps the price of the moment it was caught."] = true
+L["Waiting for a fresh auction price (up to 7 days): %d"] = true
 L["Value per hour of fishing time. Updated with every cast and with Refresh."] = true
 
 -- UI/CatchHere.lua and the tabs of UI/StatsFrame.lua

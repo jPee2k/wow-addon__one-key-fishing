@@ -2,6 +2,8 @@
 -- The higher of the vendor price and the auction price (when auction prices are enabled). The auction price has two
 -- sources (specs/019-auctionator-prices): Auctionator's public API when that addon is installed and its switch is on,
 -- else the addon's own scan (Auction.lua). An item Auctionator has no price for falls back to the own scanned price.
+-- Nothing of Auctionator's data is kept, with one exception (spec 035): the age and the price of an item at an open
+-- catch, until that catch is closed (Prices.Age, Catch/Receipt.lua).
 -- An own price based on fewer than FEW_PIECES pieces or FEW_LOTS result rows on sale ("few lots") is shown with a
 -- mark but not used for values: one seller's stack alone does not make a market price. Auctionator's price (its
 -- cheapest lot) has no such count and is used as it is.
@@ -14,7 +16,8 @@ Prices.FEW_PIECES = 5 -- pieces the price saw
 Prices.FEW_LOTS = 3 -- result rows (price points) on sale; both also decide when the scan stops paging (Auction.lua)
 
 ---------------------------------------------------------------------------
--- Auctionator (optional): only its public Auctionator.API.v1, every call in pcall, nothing of its data kept
+-- Auctionator (optional): only its public Auctionator.API.v1, every call in pcall, nothing of its data kept (but
+-- what Prices.Age hands to an open catch of the receipt)
 ---------------------------------------------------------------------------
 local CALLER = "OneKeyFishing" -- the caller's name its API asks for
 local NOTICE_DELAY = 0.5 -- seconds: a burst of its update notices gives one PRICES_CHANGED
@@ -178,6 +181,104 @@ function Prices.Get(itemID)
     return vendor
 end
 
+---------------------------------------------------------------------------
+-- The age of a price (specs/035-catch-receipt): the receipt of a catch (Catch/Receipt.lua) is closed at once when
+-- its item has a fresh reliable auction price, else it waits for the first one that comes after the catch. A
+-- reliable price is one Prices.Get would use: Auctionator's, or an own scanned price not on few lots.
+---------------------------------------------------------------------------
+local DAY = 86400
+local FRESH_SECONDS = DAY -- an own price of at most this age is fresh
+-- Auctionator counts whole days and files a price under the day its code loaded, so a price of minutes ago reads
+-- age 1 after midnight: one of today or yesterday is fresh.
+local FRESH_DAYS = 1
+
+local ageBroken = false -- its age function raised an error this session: it then counts as missing
+
+-- Auctionator's age of an item's price: whether its API has a working age function at all, and the age in whole days
+-- (nil when it gives none: no price history, or one past its limit while the price stays). The age function is not
+-- one of the two the addon needs: a failing call is logged once and leaves Auctionator's prices in use.
+local function AuctionatorAge(itemID)
+    local api = API()
+    if ageBroken or not api or type(api.GetAuctionAgeByItemID) ~= "function" then
+        return false
+    end
+    -- Auctionator's age is in whole days, 0 right after a search or scan of the item (seen 2026-12-03, V97), 1 when
+    -- the session began before midnight (it files a price under the day its code loaded; accepted), and grows
+    -- without one
+    local ok, age = pcall(api.GetAuctionAgeByItemID, CALLER, itemID)
+    if not ok then
+        ageBroken = true
+        ns.Safe("Auctionator", error, "Auctionator (age): " .. tostring(age), 0)
+        return false
+    end
+    return true, type(age) == "number" and age or nil
+end
+
+-- What Auctionator says about the item's price now, kept with an open catch for IsNewer: its age in whole days and
+-- the price. With Auctionator in use but without a price for the item: no age and the price 0, so that any price it
+-- gets later reads as a newer one. Nothing when its prices are not in use. The age is nil without its age function.
+function Prices.Age(itemID)
+    if not Prices.UsesAuctionator() then
+        return nil
+    end
+    local price, _, source = Prices.GetAuction(itemID)
+    if source ~= "auctionator" then
+        return nil, 0
+    end
+    local _, age = AuctionatorAge(itemID)
+    return age, price
+end
+
+-- A fresh reliable auction price exists for the item: an own one of at most FRESH_SECONDS (the scan keeps the time
+-- of a price); Auctionator's of at most FRESH_DAYS, and without its age function always. False without a price and
+-- with auction prices off.
+function Prices.IsFresh(itemID)
+    local _, fewLots, source = Prices.GetAuction(itemID)
+    if source == "auctionator" then
+        local has, age = AuctionatorAge(itemID)
+        return not has or (age ~= nil and age <= FRESH_DAYS)
+    elseif source == "own" then
+        local saved = ns.db.prices[itemID].time
+        return not fewLots and type(saved) == "number" and time() - saved <= FRESH_SECONDS
+    end
+    return false
+end
+
+-- A reliable auction price that came after `since` (a time()) exists for the item; ageThen and priceThen are what
+-- Prices.Age gave at that time. False without a price and with auction prices off, so nothing is re-priced while the
+-- switch is off.
+-- Own: by the price's time; a price on few lots is not reliable, and an answered search with nothing on sale leaves
+-- the old price with its old time (Auction.lua).
+-- Auctionator gives no time. Its price changes only with a search or scan, so a price other than priceThen is a
+-- newer one (priceThen 0: it had none at the catch). For a refresh that found the same price there is the age: it
+-- only grows without a new price, by at least one per full day, so an age below ageThen plus the full days since is
+-- a newer price too. Without a working age function the same price is no newer one: the catch waits on. (A refresh
+-- to the same price can still read as the old one for a while; nothing is lost, the value is the same.) A catch
+-- made while Auctionator's prices were not in use (ageThen and priceThen nil) takes its price when that is, in whole
+-- days, no more than FRESH_DAYS older than the catch: what IsFresh would call fresh; without an age, any price.
+function Prices.IsNewer(itemID, since, ageThen, priceThen)
+    local price, fewLots, source = Prices.GetAuction(itemID)
+    if source == "auctionator" then
+        local has, age = AuctionatorAge(itemID)
+        if priceThen and price ~= priceThen then
+            return true
+        elseif not has then
+            return priceThen == nil -- a catch made while its prices were not in use takes its price
+        elseif not age then
+            return false
+        end
+        local passed = time() - since
+        if ageThen then
+            return age < ageThen + math.floor(passed / DAY)
+        end
+        return (age - FRESH_DAYS) * DAY <= passed
+    elseif source == "own" then
+        local saved = ns.db.prices[itemID].time
+        return not fewLots and type(saved) == "number" and saved > since
+    end
+    return false
+end
+
 -- The value of `count` pieces for item rows, with a mark when the auction price rests on few lots.
 function Prices.FormatValue(itemID, count)
     local text = ns.FormatMoney((count or 1) * Prices.Get(itemID))
@@ -218,13 +319,19 @@ function Prices.CanAuction(itemID)
     return not (bindType == 1 or bindType == 4)
 end
 
+local POOR = 0 -- the item quality of grey junk
+
+-- Grey junk: nobody lists it at auction, so no auction price will come for it (also asked by Catch/Receipt.lua).
+function Prices.IsJunk(itemID)
+    return select(3, C_Item.GetItemInfo(itemID)) == POOR
+end
+
 -- The character's own catches that can be sold at auction, counted by the source of their auction price:
 -- { auctionator, own, vendor, none, missing }. An own price on few lots counts as own; `vendor` is no auction price
 -- and a vendor price; the four add up to those catches. `missing`: the catches without an Auctionator price that
 -- the statistics line advises its scan for, poor quality items left out (nobody lists junk, so no scan would ever
 -- price it and the advice would never go). Computed when shown (the settings page, the statistics line, the debug
 -- report).
-local POOR = 0 -- the item quality of grey junk
 function Prices.CountSources()
     local counts = { auctionator = 0, own = 0, vendor = 0, none = 0, missing = 0 }
     for itemID in pairs(ns.Stats.GetTotal().items) do
@@ -234,7 +341,7 @@ function Prices.CountSources()
                 source = VendorPrice(itemID) > 0 and "vendor" or "none"
             end
             counts[source] = counts[source] + 1
-            if source ~= "auctionator" and select(3, C_Item.GetItemInfo(itemID)) ~= POOR then
+            if source ~= "auctionator" and not Prices.IsJunk(itemID) then
                 counts.missing = counts.missing + 1
             end
         end
