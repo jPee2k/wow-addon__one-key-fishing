@@ -4,7 +4,7 @@ All notable changes to OneKeyFishing are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.8.4] - 2026-12-04
 
 ### Added
 
@@ -50,6 +50,7 @@ All notable changes to OneKeyFishing are listed here. The format follows
   nothing is lost.
 - `/okf debug` has a **Catch value** section (the one-time valuing of the older catches, the catches that still wait
   for a price).
+- The bundled catch database now knows 1517 fishing places (69 new) and 16 more items, from the catches players shared.
 
 ## [1.8.3] - 2026-12-02
 

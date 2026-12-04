@@ -28,6 +28,7 @@ goes into [tech-debt.md](tech-debt.md) and a 1.2.x patch.
 | A3 (028) | A Luremaster merge shows the same way in a pool | Fish a pool with a lure: a fish of quantity 2 reads source 1 in `/okf debug` | `specs/028-luremaster/verification.md` |
 | R11 | Journeyman from skill 50; Artisan from skill 225 and level 35 | At Nat Pagle with skill 225 and level 35: the quest is offered | `specs/001-interface-language/verification.md` |
 | R12 | The German name of Old Man Heming | A deDE client at Heming before his tooltip loaded | `specs/001-interface-language/verification.md` |
+| V102 (037) | The Wide-Brimmed Fishing Hat's use takes the pole from `target-slot` 16 and puts its lure on it | Wear the hat, fishing mode on, a bare pole: one key press puts +25 on the pole for 10 minutes (the 30 s wait after the gear swap first) | `specs/037-simple-batch/verification.md` |
 
 ## Checklist steps still open
 
@@ -46,6 +47,9 @@ goes into [tech-debt.md](tech-debt.md) and a 1.2.x patch.
   count), accepted on 2026-11-23 until a weighed fish new to the account bites. **The gold notice confirmed on
   2026-11-27** (42 Pound Redgill, Moonglade) and its check mark in the catalog (7/36, step 7, 2026-11-28); the rare
   sound, the notice with catch notifications off and a second catch of it (step 6) stay accepted.
+- [checklists/simple-batch.md](checklists/simple-batch.md) (1.8.4): "Secret" Bait (step 5) and the Wide-Brimmed Fishing
+  Hat (steps 8, 9: its report line, its lure, the 30-second wait after fishing mode puts it on), once the items are
+  found.
 
 ## 1.6.0 (released 2026-11-23)
 

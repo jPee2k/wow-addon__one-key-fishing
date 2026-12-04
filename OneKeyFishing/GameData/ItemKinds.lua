@@ -354,6 +354,16 @@ GameData.ItemKinds = {
         [9775] = "other", -- Bandit Cinch (4 / 2)
         [15215] = "other", -- Furious Falchion (2 / 7)
         [15222] = "other", -- Barbed Club (2 / 4)
+        -- Other of the seed of epoch 19 (2026-12-04; names and classes read in game with /okf debug)
+        [2975] = "other", -- Hunting Boots (4 / 2)
+        [2976] = "other", -- Hunting Gloves (4 / 2)
+        [3866] = "other", -- Plans: Jade Serpentblade (9 / 4)
+        [6381] = "other", -- Bright Cloak (4 / 1)
+        [8260] = "other", -- Serpentskin Gloves (4 / 2)
+        [9289] = "other", -- Field Plate Boots (4 / 4)
+        [9752] = "other", -- Nomad Bands (4 / 2)
+        [9786] = "other", -- Raider's Cloak (4 / 1)
+        [15928] = "other", -- Silver-thread Rod (4 / 0)
 
     },
     -- For an item not in byItem: "<classID>:<subClassID>" first, then "<classID>"; anything else is "other".
