@@ -12,14 +12,16 @@ All notable changes to OneKeyFishing are listed here. The format follows
   items you carry or wear, with their bonus and slot; **Add** puts one into your fishing gear, **Add all** adds them
   all but the poles. The settings window keeps your bags closed, so this is how the page adds gear without closing it.
 - A **Wide-Brimmed Fishing Hat** you wear puts its lure on your pole: the fishing key uses it first, and takes a lure
-  from your bags only while the hat is on cooldown. It is never used from the bags.
+  from your bags only while the hat is on cooldown (in the half minute after fishing mode puts it on, it waits for the
+  hat instead). It is never used from the bags.
 - **"Secret" Bait** is applied like the other lures, after the Shiny Bauble.
 - **Safe for me** in the best places also hides the spots in a town of the other faction inside a contested zone
   (Tarren Mill, Southshore, Astranaar, Splintertree Post and the others). With it off they show in red, their tooltip
   naming the side; a zone whose every spot is such a town says so when you open it. The zones' gold per hour does not
   change.
 - **Shift+Click** an item in "What can be caught here", the catalog, the statistics' top catches or the Fishing gear
-  page to put its link into the chat box or the auction house's search, as with an item in your bags.
+  page to put its link into the chat box or the auction house's search, as with an item in your bags. The other way
+  too: with the catalog's search box active, Shift+Click an item in your bags or a link in the chat to search for it.
 
 ### Fixed
 

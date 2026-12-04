@@ -131,7 +131,7 @@ function ns.LinkItemClick(itemID, button)
     end
     local link = itemID and select(2, C_Item.GetItemInfo(itemID))
     if link and ChatFrameUtil and ChatFrameUtil.InsertLink then
-        -- VERIFY(V103): ChatFrameUtil.InsertLink from addon code leaves nothing tainted for a later fight
+        -- ChatFrameUtil.InsertLink from addon code leaves nothing tainted for a later fight (V103, seen 2026-12-04)
         ChatFrameUtil.InsertLink(link)
     end
     return true

@@ -274,6 +274,9 @@ go there.
   dead or a ghost is refused (`UI_ERROR_MESSAGE` 174 "You can't do that when you're dead.", no
   `PLAYER_EQUIPMENT_CHANGED`). The release fires `PLAYER_ALIVE` with the character a ghost, the revival at the corpse
   `PLAYER_UNGHOST` (2026-11-30, spec 033).
+- An item with a use is on a 30 s cooldown after it is equipped, which only `GetInventoryItemCooldown` of its slot
+  shows (`C_Container.GetItemCooldown` of its ID gives 0); the use's own cooldown shows both ways (2026-12-04).
+  `/click` sends a key up: with `ActionButtonUseKeyDown` on, test a secure button with `/click <name> LeftButton 1`.
 - An equip swap is answered 150 to 250 ms after the call (`PLAYER_EQUIPMENT_CHANGED` per slot, the second value true
   when the slot became empty); until then the slot still shows the old item and `IsInventoryItemLocked` is false. A
   refused swap sends no `PLAYER_EQUIPMENT_CHANGED` (spec 030: a restore judged in that window lost the weapons).

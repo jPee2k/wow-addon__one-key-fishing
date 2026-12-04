@@ -294,6 +294,12 @@ local function GearRowInitializer(buttonLabel, onClick)
             row:SetScript("OnEnter", function(self)
                 if self.itemID then
                     ns.ShowItemTooltip(self, self.itemID)
+                    if self.blockedBy then
+                        -- The slot column cuts a long name: the tooltip names the item that takes the slot in full.
+                        GameTooltip:AddLine(L["Slot taken by %s"]:format(ItemDisplay(self.blockedBy)), 1, 0.82, 0,
+                            true)
+                        GameTooltip:Show()
+                    end
                 end
             end)
             row:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -301,7 +307,7 @@ local function GearRowInitializer(buttonLabel, onClick)
             row:SetScript("OnMouseUp", function(self, button) ns.LinkItemClick(self.itemID, button) end)
         end
         local itemID = element.itemID
-        row.itemID = itemID
+        row.itemID, row.blockedBy = itemID, element.blockedBy
         local display, icon = ItemDisplay(itemID)
         row.icon:SetTexture(icon)
         local blocked = element.blockedBy ~= nil

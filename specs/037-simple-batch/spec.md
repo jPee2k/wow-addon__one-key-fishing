@@ -188,6 +188,8 @@ click.
    gear and no game window opens.
 7. **Given** a fight after shift-clicks into the chat and the auction search, **When** the player uses a raid marker
    and casts, **Then** nothing is blocked (no "Interface action failed").
+8. **Given** the catalog's search box has the focus, **When** an item in the bags or an item link in the chat is
+   shift-clicked, **Then** the item's name goes into the search box (FR-032).
 
 ---
 
@@ -247,6 +249,10 @@ click.
 - **FR-014**: The key MUST use the hat through the slot it is worn in, and MUST never equip a hat from the bags.
 - **FR-015**: A hat cooling down MUST be passed over, the bags' lures applied as today, and the indicator told when
   the hat is ready again, as for a lure on cooldown.
+- **FR-015a**: The hat's readiness MUST be read from its slot, which also shows the 30-second cooldown of putting it
+  on (the item ID does not: seen 2026-12-04). While that cooldown runs (the gear swap of fishing mode starts one), the
+  key MUST NOT spend a bag lure: it casts, and the indicator offers the hat when it is ready (the author's decision of
+  2026-12-04, in-game check).
 - **FR-016**: A hat use that leaves no lure on the pole MUST be treated as a failed lure: skipped until fishing mode
   is turned on again, with the same message.
 - **FR-017**: With "Apply lures automatically" off, the key MUST NOT use the hat.
@@ -281,6 +287,9 @@ click.
 - **FR-029**: Other modified clicks MUST NOT be handed to the game (no dressing room, no profession window, no Alt+
   Click on the addon's rows adding gear); they act as a plain click does today.
 - **FR-030**: The addon's notifications MUST stay click-through.
+- **FR-032**: With the catalog's search box focused, a click with the chat-link modifier on an item elsewhere (a bag
+  item, a chat link) MUST put the item's name into the search, as the game does for its auction house's search (the
+  author's request of 2026-12-04, in-game check); the game's own handling of the click stays as it is.
 
 **All parts**
 

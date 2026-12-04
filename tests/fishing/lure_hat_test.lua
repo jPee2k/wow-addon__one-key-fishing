@@ -26,7 +26,7 @@ local function Reset()
     inventory = { [HEAD] = HAT, [MAIN_HAND] = 6365 }
     worn_items = { [HAT] = true, [6365] = true }
     bag_items = { [NIGHTCRAWLERS] = 5 }
-    item_cooldowns, weapon_enchant = {}, false
+    item_cooldowns, slot_cooldowns, weapon_enchant = {}, {}, false
     ns.db.settings.lure = true
     chat = {}
 end
@@ -110,6 +110,34 @@ test("a bag lure ready before the cooling hat gives LURE_READY at its own time (
     advance(280)
     eq(readyFired, 1, "then the hat's")
     eq((Action.Resolve()), "hat", "the hat again")
+end)
+
+-- Seen 2026-12-04: an item with a use is on a 30 s cooldown after it is put on, which only its slot shows
+-- (C_Container.GetItemCooldown by ID gives 0); the gear swap of fishing mode puts the hat on.
+test("the hat just put on: the key waits for it and spends no bag lure, then uses it", function()
+    Reset()
+    slot_cooldowns[HEAD] = { now, 30 }
+    eq((Action.Resolve()), "cast", "no bag lure while the hat is being put on")
+    Press()
+    eq(BUTTON:GetAttribute("type"), "spell", "a cast")
+    readyFired = 0
+    advance(31)
+    eq(readyFired, 1, "LURE_READY when the hat is ready")
+    eq((Action.Resolve()), "hat", "the hat")
+    Press()
+    eq(BUTTON:GetAttribute("item"), "1", "the hat's use, from its slot")
+    weapon_enchant = true -- its lure landed
+    advance(9)
+    Action.Resolve()
+    assert(not chat_contains("until fishing mode is turned on again"), "never skipped for the session")
+end)
+
+test("the hat's use cooldown, read from its slot, still gives the bag lure", function()
+    Reset()
+    slot_cooldowns[HEAD] = { now - 60, 600 }
+    eq(select(2, Action.Resolve()), NIGHTCRAWLERS, "the bag lure")
+    local described = table.concat(Bags.DescribeLures(), "\n")
+    assert(described:find("worn lure hat 259846: cooldown 540 s", 1, true), "the report: " .. described)
 end)
 
 test("a skill rise with the hat skipped raises no error", function()

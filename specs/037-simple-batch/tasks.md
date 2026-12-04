@@ -527,11 +527,25 @@ step 5 on one character of each side.
 - [X] T052 Run `npm run dev`: the package builds with the two new files.
 - [X] T053 Before any commit, check the change for text that does not belong in a public repository (the author
   build's private features must not appear).
-- [ ] T054 Hand the in-game checklist `docs/checklists/simple-batch.md` to the author. Record the results in
+- [X] T054 Hand the in-game checklist `docs/checklists/simple-batch.md` to the author. Record the results in
   `verification.md` (V99-V101, V103), remove each confirmed marker, and update `docs/forever-api.md` with what the game
-  showed.
+  showed. Done 2026-12-04: V99, V100, V101, V103 confirmed; steps 5, 8 and 9 wait for "Secret" Bait and a hat.
 - [X] T055 Compare the counts with T001 (files +2 and the new tests, globals +2, tests passed + the new ones) and
   report them.
+
+
+### Found in the in-game check (2026-12-04)
+
+- [X] T056 [US1] The gear list's grey row: its tooltip names the item that takes the slot in full (the column cuts a
+  long name). `UI/Settings.lua`; `tests/ui/gear_page_test.lua`.
+- [X] T057 [US1] The "Not in your bags" line waits for an item the client has not loaded (it said "item:19972" on the
+  first entry), at most 2 s, then names it by ID. `Fishing/Gear.lua`; `tests/fishing/gear_candidates_test.lua`.
+- [X] T058 [US2] FR-015a: the worn hat's cooldown from its slot (the 30 s after it is put on shows only there), and the
+  key spends no bag lure while it runs. `Fishing/Bags.lua`, `Fishing/Action.lua`, the `GetInventoryItemCooldown` stub;
+  `tests/fishing/lure_hat_test.lua`.
+- [X] T059 [US4] FR-032: Shift+Click on an item elsewhere puts its name into the catalog's focused search box (a hook
+  after `ChatFrameUtil.InsertLink`, `VERIFY(V104)`). `UI/CatalogTab.lua`, the focus stubs;
+  `tests/ui/catalog_link_search_test.lua`. Its check is in the checklist's step 7 (V104 confirmed 2026-12-04).
 
 ---
 

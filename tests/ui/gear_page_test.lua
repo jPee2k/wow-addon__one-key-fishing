@@ -3,9 +3,9 @@
 -- still shown from its creation gets no OnShow there. The test shows the pages the same way.
 
 -- The game's tooltip refuses an item without an ID; the test's tooltip does the same.
-local tooltipItems = {}
+local tooltipItems, tooltipLines = {}, {}
 GameTooltip = {
-    SetOwner = function() end,
+    SetOwner = function() tooltipLines = {} end,
     GetOwner = function() end,
     SetItemByID = function(_, itemID)
         assert(itemID, "Usage: GameTooltip:SetItemByID(itemID)")
@@ -13,7 +13,7 @@ GameTooltip = {
     end,
     Show = function() end,
     Hide = function() end,
-    AddLine = function() end,
+    AddLine = function(_, text) table.insert(tooltipLines, text) end,
     AddDoubleLine = function() end,
 }
 
@@ -164,7 +164,14 @@ test("a second head item is greyed with the item that takes its slot (scenario 1
     eq(hat.slot:GetText(), L["Slot taken by %s"]:format(name), "the slot column")
     eq(hat.name.textColor[1], 0.5, "greyed")
     eq(hat.icon.desaturated, true, "the icon greyed")
+    -- The column cuts a long name (seen 2026-12-04): the tooltip names the item that takes the slot in full.
+    hat.scripts.OnEnter(hat)
+    eq(tooltipLines[#tooltipLines], L["Slot taken by %s"]:format(ns.ItemDisplay(LUCKY_HAT)), "the tooltip")
     local lucky = rowOf(gearRows(), LUCKY_HAT)
+    lucky.scripts.OnEnter(lucky)
+    for _, line in ipairs(tooltipLines) do
+        assert(not tostring(line):find(L["Slot taken by %s"]:format(""), 1, true), "no such line on a free row")
+    end
     eq(lucky.slot:GetText(), "Head", "the first hat keeps its slot")
     eq(lucky.name.textColor[1], 1, "not greyed")
     lucky.button.scripts.OnClick(lucky.button, "LeftButton")

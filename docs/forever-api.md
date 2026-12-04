@@ -683,6 +683,23 @@ batch (`specs/037-simple-batch`, research R1, R4, R8, R11, R15):
     `RaidWarningUtil.AddMessage`) plays no sound, the sound comes only with `CHAT_MSG_RAID_WARNING`. The addon shows no
     raid warning since spec 034. `Settings.CreateDropdown` builds a MenuUtil menu (`WowStyle2DropdownTemplate`), and
     an addon frame cannot be an Edit Mode system (a fixed `Enum.EditModeSystem`).
+- **Item stats, the slot path, cooldowns, links** (2026-12-04, the checklist of spec 037, enUS client):
+  - `C_Item.GetItemStats` gives a pole's fishing bonus under `ITEM_MOD_FISHING_SHORT` (`=20` for the Big Iron Fishing
+    Pole, 6367), from its link and from `"item:6367"` alike. `TOOLTIP_ITEM_STAT_SKILL_FISHING_INCREASE` is
+    `"Equip: Increased Fishing +%1$d."`, and the pole's tooltip line is that text with the bonus.
+  - A secure button with `type = "item"` and `item = "13"` uses the item worn in slot 13 (a trinket went on its
+    cooldown). `/click <button>` sends a key up (`down` false, `SlashCommands.lua`); with `ActionButtonUseKeyDown` on, a
+    button registered for both reacts to the key down only (`SecureActionButton_OnClick`), so a test needs
+    `/click <button> LeftButton 1`.
+  - An item with a use is on a 30-second cooldown after it is equipped: `GetInventoryItemCooldown("player", slot)`
+    shows it (`start, 30, 1`), `C_Container.GetItemCooldown(itemID)` does not (`0`). The use's own cooldown shows both
+    ways (`start, 300` for the trinket, the same start). The worn lure hat's readiness is read from its slot.
+  - `ChatFrameUtil.InsertLink` from addon code puts a link into the open chat box or, with the chat closed, the
+    auction house's search; a fight afterwards (a raid marker from a unit menu, spells) blocked nothing.
+  - An item neither in the bags nor worn may have no `C_Item.GetItemInfo` yet (the Lucky Fishing Hat, 19972): the
+    request loads it, and it is known a moment later.
+  - Both camp auras at once: the Fishing Rack's (1280341) and the Fishing Hut's (1280342) were up together, and the
+    casts under them counted for both (V62 of spec 020).
 
 ## Open questions
 

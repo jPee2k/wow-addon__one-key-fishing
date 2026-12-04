@@ -217,8 +217,11 @@ Lures and fished containers.
 - **The worn lure hat** (spec 037 research R4-R6): `Bags.FindWornLureHat()` gives the head slot and the item when
   the item worn there is a lure hat (`GameData.LureHats`: the Wide-Brimmed Fishing Hat, +25 for 10 minutes, a
   10-minute cooldown), not skipped and off cooldown; Action uses it before the bag lures (it costs nothing). Only a
-  worn hat is used: its use needs it worn, and the key never equips one. A hat on cooldown tells the indicator when
-  it is ready (`LURE_READY`); a use that leaves no lure and no cooldown after 8 s skips it like a bag lure (the same
+  worn hat is used: its use needs it worn, and the key never equips one. Its cooldown is read from the head slot
+  (`GetInventoryItemCooldown`), which also shows the 30 s cooldown of putting an item on (the item ID does not, seen
+  2026-12-04); while that one runs (`EQUIP_COOLDOWN`: the gear swap of fishing mode starts it) `FindWornLureHat`
+  returns `nil, nil, true` and `Action.Resolve` spends no bag lure (FR-015a). A hat on cooldown tells the indicator
+  when it is ready (`LURE_READY`); a use that leaves no lure and no cooldown after 8 s skips it like a bag lure (the same
   record, the same line), until fishing mode is turned on again. It has no skill rule (`SkillAllows` is true for an
   item not in `GameData.Lures`). Every reader asks `ns.IsLureHat(itemID)` (Gear.lua): `LureHats.lua` came with an
   update, and until a game restart loads it no item is a hat and nothing breaks.

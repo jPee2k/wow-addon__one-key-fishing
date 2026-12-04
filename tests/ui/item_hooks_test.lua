@@ -7,6 +7,9 @@ local LUCKY_HAT, LURE_HAT, BOOTS = 19972, 259846, 19969
 -- The game's item click handler and its hook (the stubs record nothing by themselves).
 function HandleModifiedItemClick() end
 function hooksecurefunc(name, hook)
+    if type(name) ~= "string" then
+        return -- a table's function (the catalog's link hook): not this file's subject
+    end
     local original = _G[name]
     _G[name] = function(...)
         local result = original(...)

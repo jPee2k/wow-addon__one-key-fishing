@@ -453,6 +453,26 @@ function CatalogTab.SetSearch(text)
     end
 end
 
+-- Shift+Click on an item (in the bags, a chat link) while the search box has the focus puts the item's name into it,
+-- as the game does for its auction house's search (spec 037, FR-032). The game hands such a click's link to
+-- ChatFrameUtil.InsertLink; the hook runs after it and leaves the game's call and its answer as they were. With the
+-- search box focused no chat box is active, so the link went nowhere else.
+local function OnInsertLink(text)
+    if not (page and page:IsVisible() and page.search:HasFocus()) or type(text) ~= "string" or ns.IsSecret(text) then
+        return
+    end
+    local itemID = tonumber(text:match("|Hitem:(%d+)"))
+    local name = itemID and (C_Item.GetItemNameByID(itemID) or text:match("|h%[(.-)%]|h"))
+    if name and name ~= "" then
+        pending = nil -- like the player's typing: it wins over an older request
+        CatalogTab.SetSearch(name)
+    end
+end
+-- A hook after ChatFrameUtil.InsertLink leaves nothing tainted: a fight after it was clean (V104, seen 2026-12-04)
+if hooksecurefunc and ChatFrameUtil and type(ChatFrameUtil.InsertLink) == "function" then
+    hooksecurefunc(ChatFrameUtil, "InsertLink", OnInsertLink)
+end
+
 ns.On("PRICES_CHANGED", MarkDirty) -- the item tooltips' prices, and by price the order and the right column
 -- An item's full info, its vendor price with it, may arrive after the draw (as on the other tabs): by price the order
 -- and the right column of the list follow at the next tick (spec 017). Only for an item the list shows: the game

@@ -18,6 +18,7 @@
 --   inserted_links, insert_link_result  ChatFrameUtil.InsertLink's calls (read) and its answer (default true)
 
 --   item_cooldowns[itemID] = { start, duration }   C_Container.GetItemCooldown
+--   slot_cooldowns[slot] = { start, duration }      GetInventoryItemCooldown (else the worn item's item_cooldowns)
 --   item_prices[itemID] = copper        vendor price from C_Item.GetItemInfo
 --   weapon_enchant = true               GetWeaponEnchantInfo (a lure on the pole)
 --   in_combat = true                    InCombatLockdown
@@ -587,6 +588,22 @@ end
 
 function Frame:IsShown()
     return self.shown
+end
+
+-- Keyboard focus, one frame at a time (focused_frame, read or set): SetFocus, ClearFocus, HasFocus.
+focused_frame = nil
+function Frame:SetFocus()
+    focused_frame = self
+end
+
+function Frame:ClearFocus()
+    if focused_frame == self then
+        focused_frame = nil
+    end
+end
+
+function Frame:HasFocus()
+    return focused_frame == self
 end
 
 -- Visible: shown, and every parent too (a page in the closed Settings panel is shown but not visible).
@@ -2656,6 +2673,17 @@ function GetInventoryItemID(unit, slot)
     if unit == "player" then
         return inventory[slot]
     end
+end
+
+-- The cooldown of a worn item by its slot: slot_cooldowns[slot], else the worn item's item_cooldowns (the slot shows
+-- the item's use cooldown too, and the one of putting it on, which the item ID does not: seen 2026-12-04).
+slot_cooldowns = {}
+function GetInventoryItemCooldown(unit, slot)
+    local cooldown = unit == "player" and (slot_cooldowns[slot] or item_cooldowns[inventory[slot]])
+    if cooldown then
+        return cooldown[1], cooldown[2], 1
+    end
+    return 0, 0, 1
 end
 
 function IsSpellKnown(spellID)

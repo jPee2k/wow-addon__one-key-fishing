@@ -55,6 +55,7 @@ read_globals = {
     "IsAltKeyDown", "IsShiftKeyDown", "IsControlKeyDown", "IsModifiedClick", "GetCursorPosition",
     "TOOLTIP_ITEM_STAT_SKILL_FISHING_INCREASE",
     "GetInventoryItemID", "GetInventoryItemLink", "GetWeaponEnchantInfo", "GetItemCount", "GetItemCooldown",
+    "GetInventoryItemCooldown",
     "PickupInventoryItem", "PutItemInBackpack", "PutItemInBag",
     "IsFishingLoot", "GetNumLootItems", "GetLootSlotLink", "GetLootSlotInfo", "GetLootSourceInfo",
     "UnitChannelInfo", "UnitCastingInfo", "UnitIsDeadOrGhost", "UnitIsFeignDeath", "UnitGUID", "UnitIsAFK", "UnitLevel",

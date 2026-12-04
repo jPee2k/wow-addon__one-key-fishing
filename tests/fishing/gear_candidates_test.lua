@@ -59,6 +59,7 @@ local function Wear(slots)
 end
 
 local function Reset()
+    flush_timers() -- the wait of an earlier test's swap
     Carry({})
     Wear({})
     ns.charDB.gear.items, ns.charDB.gear.pole = {}, nil
@@ -149,6 +150,35 @@ test("fishing mode names the missing items (scenario 1.9)", function()
     Gear.Equip()
     local link = select(2, C_Item.GetItemInfo(LUCKY_HAT))
     assert(chat_contains(L["Not in your bags: %s"]:format(link)), "the line names the Lucky Fishing Hat")
+end)
+
+-- Seen 2026-12-04: an item neither in the bags nor worn was named "item:19972" on the first entry.
+test("the missing items' line waits for an item the client has not loaded, and names it", function()
+    Reset()
+    Carry({ POLE_A })
+    ns.charDB.gear.items = { LUCKY_HAT }
+    item_info_missing[LUCKY_HAT], item_load_requests = true, {}
+    Gear.Equip()
+    eq(chat_count(L["Not in your bags: %s"]:format("")), 0, "no line before the item came")
+    eq(item_load_requests[1], LUCKY_HAT, "the item asked for")
+    item_info_missing[LUCKY_HAT] = nil
+    item_loaded(LUCKY_HAT, true)
+    local link = select(2, C_Item.GetItemInfo(LUCKY_HAT))
+    assert(chat_contains(L["Not in your bags: %s"]:format(link)), "the line names it once it has come")
+    flush_timers()
+    eq(chat_count(L["Not in your bags: %s"]:format("")), 1, "one line, not a second at the wait's end")
+end)
+
+test("an item the client never loads is named by its ID after the wait", function()
+    Reset()
+    Carry({ POLE_A })
+    ns.charDB.gear.items = { LUCKY_HAT }
+    item_info_missing[LUCKY_HAT] = true
+    Gear.Equip()
+    eq(chat_count(L["Not in your bags: %s"]:format("")), 0, "waiting")
+    flush_timers()
+    assert(chat_contains(L["Not in your bags: %s"]:format("item:" .. LUCKY_HAT)), "named by its ID")
+    item_info_missing[LUCKY_HAT] = nil
 end)
 
 test("Alt+Click adds only an item the player has, and removes a listed one anywhere (scenario 1.10)", function()

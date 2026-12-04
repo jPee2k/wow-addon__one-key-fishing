@@ -69,11 +69,12 @@ local weaponsMain, weaponsOff -- the item IDs its /equipslot lines name, for the
 function Action.Resolve()
     local settings = ns.db.settings
     if settings.lure and ns.Bags.NeedsLure() then
-        local slot, hatID = ns.Bags.FindWornLureHat()
+        local slot, hatID, waitForHat = ns.Bags.FindWornLureHat()
         if slot then
             return "hat", slot, hatID
         end
-        local lureID = ns.Bags.FindLure()
+        -- The hat just put on: its lure comes within 30 s, so no bag lure is spent (Bags.FindWornLureHat).
+        local lureID = not waitForHat and ns.Bags.FindLure()
         if lureID then
             return "lure", lureID
         end
@@ -95,7 +96,7 @@ button:SetScript("PreClick", function(self)
     local kind, arg1, arg2 = Action.Resolve()
     if kind == "hat" then
         -- The hat is used from its slot, never by "item:<ID>": the game's item command finds a bag copy first.
-        -- VERIFY(V101): type "item" with a slot number uses the item worn there (SecureCmdItemParse, UseInventoryItem)
+        -- Type "item" with a slot number uses the item worn there (V101, seen 2026-12-04 with a trinket)
         self:SetAttribute("type", "item")
         self:SetAttribute("item", tostring(arg1))
         -- Assumed (V102, accepted): the hat's use (spell 1265220) takes the pole from target-slot, as a lure's does

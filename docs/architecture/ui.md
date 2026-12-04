@@ -195,6 +195,10 @@ The "Catch catalog" page (`specs/005-catch-catalog`, contracts/ui.md), drawn fro
   of `Catalog.SORTS`, the choice through `Catalog.SetSort`), each right of the one before, so a longer translation
   pushes the next along; then the list of `Catalog.Items` through `ns.CreateList`. On an item's page the same status
   line sits where the zones begin;
+- the search box takes an item's name from a Shift+Click elsewhere (spec 037, FR-032): a `hooksecurefunc` after the
+  game's `ChatFrameUtil.InsertLink` (a bag item's or a chat link's Shift+Click calls it) fills the search with the
+  item's name (`C_Item.GetItemNameByID`, else the link's text) when the box has the focus and the page is visible; the
+  game's call and its answer stay as they were (`VERIFY(V104)`);
 - an item row's right column shows what the list is ordered by: `Zones: N` by name, the price per piece
   (`ns.FormatMoney(Prices.Get)`, or "No price" in grey) by price, the best place's chance (`Catalog.ChanceText`) by
   chance; its color is set on every draw, as rows are reused. `SETTINGS_CHANGED("catalogSort")` redraws the list

@@ -117,8 +117,9 @@ into `main` (`993cd6a`), tag `1.5.1`, GitHub release and CurseForge upload (`One
   2026-11-20 without an in-game check (`specs/020-camp-buffs/verification.md`, checklist
   [checklists/camp-buffs.md](checklists/camp-buffs.md)). V67 rests on a measurement outside the game: a place with
   a part costs about 1.4 times a place without, and the 500 busiest real places in one record stay under the 32 KB
-  (22.8 KB without parts, 27.2 to 31.2 KB with them). To check in play after the release: V62, V63, and V67's size
-  line in `/okf debug` once the own record holds places with parts again.
+  (22.8 KB without parts, 27.2 to 31.2 KB with them). V62 confirmed in play on 2026-12-04 (both auras up, casts in
+  the part of mask 3). To check in play after the release: V63, and V67's size line in `/okf debug` once the own
+  record holds places with parts again.
 - Spec 021 (`specs/021-cumulative-skill-filter`): the Skill filter of both catch pages sums the chosen range and
   every lower one, the miss rate comes from the chosen range alone; merged into `develop` on 2026-11-20 (pull
   request #14). No `VERIFY` marker; checked in game the same day

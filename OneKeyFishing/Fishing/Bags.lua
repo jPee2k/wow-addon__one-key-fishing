@@ -28,6 +28,9 @@ local GetItemCooldown = (C_Container and C_Container.GetItemCooldown) or GetItem
 
 -- A cooldown this short is the global cooldown, not the lure's own.
 local GLOBAL_COOLDOWN = 1.5
+-- The cooldown the game gives an item with a use when it is put on (30 s, seen 2026-12-04 with a trinket); a worn
+-- item's own use cooldown is longer (the hat's is 10 minutes).
+local EQUIP_COOLDOWN = 30
 
 -- A lure attempt counts as failed when the pole still has no lure this long after it
 -- (longer than the lure's own cast time).
@@ -66,6 +69,20 @@ local function LureCooldown(itemID)
         return 0
     end
     return math.max(0, start + duration - GetTime())
+end
+
+-- The cooldown of the item worn in a slot: remaining seconds and the cooldown's length. Read from the slot, which shows
+-- both the item's use cooldown and the one of putting it on; C_Container.GetItemCooldown by item ID shows only the
+-- first (both seen 2026-12-04 with a trinket).
+local function SlotCooldown(slot)
+    if not GetInventoryItemCooldown then
+        return 0, 0
+    end
+    local start, duration = GetInventoryItemCooldown("player", slot)
+    if not (start and duration) or start == 0 or duration <= GLOBAL_COOLDOWN then
+        return 0, 0
+    end
+    return math.max(0, start + duration - GetTime()), duration
 end
 
 local function CheckLastLure()
@@ -113,7 +130,9 @@ end
 -- The worn lure hat that can put its lure on the pole now (specs/037-simple-batch R4): slot, itemID, or nil. Only a
 -- worn hat is used (its use needs it worn, and the key never equips one); a hat in the bags is never offered. A hat on
 -- cooldown tells the indicator when it is ready (LURE_READY); a hat whose use put no lure on the pole is skipped like a
--- bag lure (the failed-lure line) until fishing mode is turned on again.
+-- bag lure (the failed-lure line) until fishing mode is turned on again. While the hat's cooldown is the one of
+-- putting it on (the gear swap of fishing mode starts one), it returns nil, nil, true: the key waits for the hat and
+-- spends no bag lure (the author's decision of 2026-12-04).
 function Bags.FindWornLureHat()
     CheckLastLure()
     local slot = ns.GameData.EquipSlots.head
@@ -121,10 +140,10 @@ function Bags.FindWornLureHat()
     if not ns.IsLureHat(itemID) or skippedLures[itemID] then
         return nil
     end
-    local cooldown = LureCooldown(itemID)
+    local cooldown, duration = SlotCooldown(slot)
     if cooldown > 0 then
         NotifyWhenReady(cooldown)
-        return nil
+        return nil, nil, duration <= EQUIP_COOLDOWN
     end
     return slot, itemID
 end
@@ -167,7 +186,7 @@ function Bags.DescribeLures()
     end
     local hatID = GetInventoryItemID("player", ns.GameData.EquipSlots.head)
     if ns.IsLureHat(hatID) then
-        local cooldown = LureCooldown(hatID)
+        local cooldown = SlotCooldown(ns.GameData.EquipSlots.head)
         local state = (skippedLures[hatID] and "skipped") or (cooldown > 0 and ("cooldown %.0f s"):format(cooldown))
             or "ready"
         table.insert(lines, ("worn lure hat %d: %s"):format(hatID, state))

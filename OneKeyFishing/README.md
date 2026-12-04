@@ -45,7 +45,9 @@ One fishing round:
 - **One key** for everything: cast, hook, loot. The same key applies a lure (the best one that is not on
   cooldown and that your Fishing skill is high enough for, Camper's Lure from a Fishing Rack and "Secret" Bait
   included) and opens fished clams when needed. A **Wide-Brimmed Fishing Hat** you wear comes first: the key uses the
-  hat to put its lure on your pole, and takes a lure from your bags only while the hat is on cooldown.
+  hat to put its lure on your pole, and takes a lure from your bags only while the hat is on cooldown. In the half
+  minute after fishing mode puts the hat on (the game's cooldown for a newly worn item), the key waits for the hat
+  instead.
 - **Fishing mode**: one toggle that sets everything up (auto loot, the interact icon over the bobber, gear,
   camera) and puts it all back afterwards, also after a `/reload`, a disconnect or a crash.
 - **Gear swap**: the best pole in your bags (or the one you chose) plus your fishing items. On exit only the slots
@@ -121,7 +123,8 @@ Statistics tab.
 
 Shift+Click an item in the addon's lists (**What can be caught here**, the catalog, the statistics' top catches and
 the two lists of the Fishing gear page) to put its link into the chat box, or at the auction house into its search
-box, as with an item in your bags.
+box, as with an item in your bags. The other way works too: click into the catalog's search box, then Shift+Click an
+item in your bags or an item link in the chat, and its name goes into the search.
 
 - **Session**, **This zone** and **All time** columns in three sections: **Time** (time fishing, time casting),
   **Results** (casts, catches, nothing caught, cut short, catches per hour; and, once you fished with a [camp

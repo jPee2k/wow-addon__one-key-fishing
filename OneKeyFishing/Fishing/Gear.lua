@@ -107,7 +107,7 @@ local function TooltipBonus(itemID)
     local pattern = BonusPattern()
     if pattern then
         for _, text in ipairs(lines) do
-            -- VERIFY(V100): the constant bonus line is the client's TOOLTIP_ITEM_STAT_SKILL_FISHING_INCREASE
+            -- The bonus line is the client's TOOLTIP_ITEM_STAT_SKILL_FISHING_INCREASE (V100, seen 2026-12-04)
             local value = type(text) == "string" and text:match(pattern)
             if value then
                 return tonumber(value), true
@@ -124,7 +124,7 @@ function ns.GetFishingBonus(itemID)
         return bonusCache[itemID]
     end
     local bonus, read
-    -- VERIFY(V99): C_Item.GetItemStats gives the fishing bonus under ITEM_MOD_FISHING_SHORT, for "item:<ID>" too
+    -- C_Item.GetItemStats gives the bonus under ITEM_MOD_FISHING_SHORT, for "item:<ID>" too (V99, seen 2026-12-04)
     local stats = C_Item.GetItemStats and C_Item.GetItemStats("item:" .. itemID)
     if type(stats) == "table" then
         bonus, read = tonumber(stats[FISHING_STAT]), next(stats) ~= nil
@@ -516,6 +516,66 @@ function Gear.Conflicts()
     return blocked
 end
 
+-- The chat line that names the listed items the player does not have (FR-009). An item neither in the bags nor worn
+-- may not be loaded by the client yet (seen 2026-12-04: "item:19972" on the first entry, its link on the second): such
+-- an item is asked for, and the line waits until every one has come, at most MISSING_WAIT seconds (an item the client
+-- never loads, hidden in Forever until found, then shows as item:<ID>).
+local MISSING_WAIT = 2
+local missingLine -- the line waiting for item data: { items = { itemID, ... } }
+
+local function ItemLink(itemID)
+    local _, link = C_Item.GetItemInfo(itemID)
+    return link
+end
+
+local function PrintMissing(line)
+    if line.printed then
+        return
+    end
+    line.printed = true
+    if missingLine == line then
+        missingLine = nil
+    end
+    local names = {}
+    for _, itemID in ipairs(line.items) do
+        table.insert(names, ItemLink(itemID) or ("item:" .. itemID))
+    end
+    ns.Print(L["Not in your bags: %s"], table.concat(names, ", "))
+end
+
+local function ReportMissing(items)
+    local line, unloaded = { items = items }, false
+    for _, itemID in ipairs(items) do
+        if not ItemLink(itemID) and C_Item.RequestLoadItemDataByID then
+            C_Item.RequestLoadItemDataByID(itemID)
+            unloaded = true
+        end
+    end
+    if missingLine then
+        PrintMissing(missingLine) -- an older line still waiting: out now, before the new one
+    end
+    if not unloaded then
+        PrintMissing(line)
+        return
+    end
+    missingLine = line
+    C_Timer.After(MISSING_WAIT, function() PrintMissing(line) end)
+end
+
+local function OnItemData()
+    if not missingLine then
+        return
+    end
+    for _, itemID in ipairs(missingLine.items) do
+        if not ItemLink(itemID) then
+            return
+        end
+    end
+    PrintMissing(missingLine)
+end
+ns.RegisterEvent("ITEM_DATA_LOAD_RESULT", OnItemData)
+ns.RegisterEvent("GET_ITEM_INFO_RECEIVED", OnItemData)
+
 function Gear.Equip()
     -- A swap still on its way (a quick enter after an exit): the slots would show the old items. Equipping also
     -- fails silently while casting (an entry during a mount's cast): the equip waits for the cast's end (OnCastEnd).
@@ -529,12 +589,7 @@ function Gear.Equip()
         ns.Print(L["No fishing pole found in your bags."])
     end
     if #missing > 0 then
-        local names = {}
-        for _, itemID in ipairs(missing) do
-            local _, link = C_Item.GetItemInfo(itemID)
-            table.insert(names, link or ("item:" .. itemID))
-        end
-        ns.Print(L["Not in your bags: %s"], table.concat(names, ", "))
+        ReportMissing(missing)
     end
     local swap = ns.charDB.gearSwap or {}
     -- A restore that never landed is live again: the slot still holds the fishing item.
