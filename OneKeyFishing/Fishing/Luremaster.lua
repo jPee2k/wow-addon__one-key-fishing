@@ -255,7 +255,7 @@ local warned = false -- the notice was decided for this entry into fishing mode
 local function LureInBags()
     for _, items in pairs(LURES) do
         for _, itemID in ipairs(items) do
-            if (C_Item.GetItemCount(itemID) or 0) > 0 or (C_Item.IsEquippedItem and C_Item.IsEquippedItem(itemID)) then
+            if ns.Gear.Has(itemID) then
                 return true
             end
         end

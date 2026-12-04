@@ -192,3 +192,49 @@ test("the Luremaster talent's IDs (spec 028)", function()
     eq(talent.maxRank, 2, "two ranks")
     assert(GameData.Lures[talent.iconItem], "the fallback icon is a lure's")
 end)
+
+test("the lure hats: bonus, enchant and use spell, each hat listed with its enchant (spec 037)", function()
+    local count = 0
+    for itemID, hat in pairs(GameData.LureHats) do
+        count = count + 1
+        assert(IsID(itemID), "item ID " .. tostring(itemID))
+        assert(IsWhole(hat.bonus, 1) and IsID(hat.enchant) and IsID(hat.spell), "hat " .. itemID .. " fields")
+        local listed = false
+        for _, item in ipairs(GameData.LureEnchants[hat.enchant] or {}) do
+            listed = listed or item == itemID
+        end
+        assert(listed, "hat " .. itemID .. " is an item of its enchant " .. hat.enchant)
+    end
+    eq(count, 1, "hats")
+    eq(GameData.LureHats[259846].enchant, 263, "the Wide-Brimmed Fishing Hat puts on the Shiny Bauble's enchant")
+end)
+
+test("the head slot is slot 1 (spec 037)", function()
+    eq(GameData.EquipSlots.head, 1, "INVSLOT_HEAD")
+end)
+
+test("town factions: 38 areas of Alliance or Horde, none inside a zone of ZoneFactions (spec 037)", function()
+    local count = 0
+    for areaID, faction in pairs(GameData.TownFactions) do
+        assert(IsID(areaID), "area ID " .. tostring(areaID))
+        assert(faction == "Alliance" or faction == "Horde", "faction of " .. areaID .. ": " .. tostring(faction))
+        count = count + 1
+    end
+    eq(count, 38, "35 towns and three subzones")
+    eq(GameData.TownFactions[272], "Horde", "Tarren Mill")
+    eq(GameData.TownFactions[271], "Alliance", "Southshore")
+    eq(GameData.TownFactions[16743], "Horde", "Rog'mar")
+    eq(GameData.TownFactions[16724], "Alliance", "Farholde Keep")
+    -- Through the bundled seed: a cell with catches in a listed town lies on a map that is no faction's zone.
+    local towns = 0
+    for key, cell in pairs(bundled_seed.cells) do
+        local mapID = tonumber(key:match("^(%d+):"))
+        for areaID in pairs(cell.a or {}) do
+            if GameData.TownFactions[areaID] then
+                towns = towns + 1
+                eq(GameData.ZoneFactions[mapID], nil, "town " .. areaID .. " on map " .. mapID)
+            end
+        end
+    end
+    assert(towns > 0, "the seed has town cells")
+end)

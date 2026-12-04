@@ -5,8 +5,8 @@ What is not built yet. Built features are listed in `CHANGELOG.md` (released and
 work starts, and every feature must keep the addon's rule: every game action is a real key press, nothing reacts
 to the bobber by itself.
 
-The items are in three groups (the author's order, 2026-12-02): what players need most, improvements, and what is
-simple to build. Within a group the most important item comes first. Items that one spec can take together are one
+The items are in two groups (the author's order, 2026-12-02): what players need most, and improvements; the third,
+what was simple to build, was built in spec 037. Within a group the most important item comes first. Items that one spec can take together are one
 entry with its parts. An item marked "an idea, not decided" needs a decision before its spec.
 
 ## Open items
@@ -117,23 +117,3 @@ entry with its parts. An item marked "an idea, not decided" needs a decision bef
   - *A harvest report after a game patch*: compare item shares before and after the patch in every zone and print the
     zones with a notable difference or new items, so the author knows where `npm run harvest -- --reset <mapID>` is due.
     Today the reset is a manual judgement.
-
-### Simple to build
-
-The three items below touch different files and fit one small spec as a batch (as spec 031 did).
-
-- **Shift-click links for every item the addon shows** (the author's request, 2026-12-02): a shift-click on an item in
-  the addon's lists and tooltips (the catch lists of "What can be caught here", the catalog, the best places, the
-  statistics' top catches, the fishing gear page, the notifications' item links) puts the item's link where the game
-  would: the chat box, the auction house search, and so on. Today only the game's own frames do it; the addon's rows
-  show the item's tooltip on hover. Direction: the game's own `HandleModifiedItemClick(link)` on the row's click (it
-  routes to the chat box or another open receiver as a bag item's click does), checked in game for taint like the
-  addon's other clicks (spec 029).
-- **The Wide-Brimmed Fishing Hat as a lure** (259846, use spell 1265220, enchant 263, +25 for 10 minutes): the fishing
-  key applies only the lures of `GameData/Lures.lua`, which lacks the hat (and "Secret" Bait 268880; Camper's Lure
-  291005 is there since spec 020). The hat is worn, not in the bags: a use of an equipped item with its cooldown. Left
-  out of spec 028 ([research/luremaster-research.md](research/luremaster-research.md), decision L18).
-- **Hostile towns in the best places** (after spec 026): "Safe for me" hides the other faction's zones but not its towns
-  inside contested zones (Tarren Mill and Southshore, Astranaar and Splintertree Post, Theramore and Brackenwall
-  Village, Dalaran). The game's area data marks only Dalaran, so this needs a list of area IDs and their side (by ID,
-  never by name), and a rule for the spots and subzone groups there.

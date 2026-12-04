@@ -121,6 +121,28 @@ Facts read from the same export for the catch catalog (`specs/005-catch-catalog`
   `MinimalScrollBar`, `CreateDataProvider` and `SearchBoxTemplate` load in Forever (`Blizzard_SharedXML.toc`, no
   game-type limit); Forever's friends list uses the scroll list.
 
+Facts read from the client export and the game data (wago.tools product `wowf`, build 1.60.1.71139) for the simple
+batch (`specs/037-simple-batch`, research R1, R4, R8, R11, R15):
+
+- `C_Item.GetItemStats(itemLink)` returns a table of stat tokens. Every fishing bonus of the game data is one item
+  stat, 117, which the client names `ITEM_MOD_FISHING_SHORT` in every language; whether the call gives it for an
+  `item:<ID>` string is V99 (open). The constant bonus line of an item's tooltip is built from the global string
+  `TOOLTIP_ITEM_STAT_SKILL_FISHING_INCREASE` ("Equip: Increased Fishing +%1$d." in English; frFR writes no "+", the
+  Asian clients put the number at the end), V100. A spell-name search found "Use:" lines (the Wide-Brimmed Fishing
+  Hat's "increasing Fishing by 25"), and in Korean and Chinese its needle was one glyph.
+- The Settings panel is a center panel: `ContainerFrame_AllowedToOpenBags` asks `CanOpenPanels()`, so the game's
+  bags do not open while it is shown; a bag addon's own frame may.
+- `HandleModifiedItemClick(link)` first tries the chat link (`IsModifiedClick("CHATLINK")`, `ChatFrameUtil.InsertLink`),
+  then the dressing room and the profession window; `ChatFrameUtil.InsertLink(text)` puts the link into an open chat
+  box, else the auction house's search box (the Buy tab), and returns whether something took it. The addon calls
+  `InsertLink` itself (`ns.LinkItemClick`), V103 asks whether that taints.
+- A secure button's `type = "item"` with `item` set to a number uses the item worn in that slot
+  (`SecureCmdItemParse` to `UseInventoryItem`); `item:<ID>` finds a bag copy first. V101 checks it with a trinket.
+- The Wide-Brimmed Fishing Hat 259846 (head): its use is spell 1265220, effect 54 (enchant item temporary) with
+  enchant 263 (+25 for 10 minutes, the Shiny Bauble's), an item target restricted to fishing poles, a 5 s cast and a
+  10-minute cooldown; it has no constant fishing stat (stamina and spirit only). Its targeting of the pole from
+  `target-slot` is accepted without a check (V102).
+
 ## Verified in game
 
 - Closing a window in combat (2026-11-18): `HideUIPanel` returns at once for addon code in combat
@@ -661,6 +683,23 @@ Facts read from the same export for the catch catalog (`specs/005-catch-catalog`
     `RaidWarningUtil.AddMessage`) plays no sound, the sound comes only with `CHAT_MSG_RAID_WARNING`. The addon shows no
     raid warning since spec 034. `Settings.CreateDropdown` builds a MenuUtil menu (`WowStyle2DropdownTemplate`), and
     an addon frame cannot be an Edit Mode system (a fixed `Enum.EditModeSystem`).
+- **Item stats, the slot path, cooldowns, links** (2026-12-04, the checklist of spec 037, enUS client):
+  - `C_Item.GetItemStats` gives a pole's fishing bonus under `ITEM_MOD_FISHING_SHORT` (`=20` for the Big Iron Fishing
+    Pole, 6367), from its link and from `"item:6367"` alike. `TOOLTIP_ITEM_STAT_SKILL_FISHING_INCREASE` is
+    `"Equip: Increased Fishing +%1$d."`, and the pole's tooltip line is that text with the bonus.
+  - A secure button with `type = "item"` and `item = "13"` uses the item worn in slot 13 (a trinket went on its
+    cooldown). `/click <button>` sends a key up (`down` false, `SlashCommands.lua`); with `ActionButtonUseKeyDown` on, a
+    button registered for both reacts to the key down only (`SecureActionButton_OnClick`), so a test needs
+    `/click <button> LeftButton 1`.
+  - An item with a use is on a 30-second cooldown after it is equipped: `GetInventoryItemCooldown("player", slot)`
+    shows it (`start, 30, 1`), `C_Container.GetItemCooldown(itemID)` does not (`0`). The use's own cooldown shows both
+    ways (`start, 300` for the trinket, the same start). The worn lure hat's readiness is read from its slot.
+  - `ChatFrameUtil.InsertLink` from addon code puts a link into the open chat box or, with the chat closed, the
+    auction house's search; a fight afterwards (a raid marker from a unit menu, spells) blocked nothing.
+  - An item neither in the bags nor worn may have no `C_Item.GetItemInfo` yet (the Lucky Fishing Hat, 19972): the
+    request loads it, and it is known a moment later.
+  - Both camp auras at once: the Fishing Rack's (1280341) and the Fishing Hut's (1280342) were up together, and the
+    casts under them counted for both (V62 of spec 020).
 
 ## Open questions
 

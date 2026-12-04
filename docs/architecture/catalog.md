@@ -160,8 +160,8 @@ only" reads "all").
   level) and the continent; best first, ties by catches, then map ID. The character's level and faction are read
   when the list is read, so Safe for me, the continent, a level-up and the faction only redraw, never recount.
 - `BestPlaces.Spots(mapID, filter)`: the zone's spots from `CatchDB.QueryCells`, grouped by `Catalog.GroupSpots`; a
-  group's gold is its spots' summed value over their summed time; cached per map and filter until the cells or the
-  generation change.
+  group's gold is its spots' summed value over their summed time; cached per map, filter, Safe for me and the
+  character's faction until the cells or the generation change. It returns the list and a note key (below).
 - `ZoneLevels(mapID)` from `GameData.ZoneLevels` (Forever's client has no zone levels: `C_Map.GetMapLevels` gives 0;
   the table's ranges confirmed in game, V75), `Continent(mapID)` by the map's parents up to the continent
   type (confirmed in game, V76; cached for the session); a continent map itself is never ranked (`IsContinent`); a
@@ -172,8 +172,14 @@ only" reads "all").
   (`"Alliance"`, `"Horde"`, nil for contested; V77, confirmed in game 2026-11-24), stored on a zone's numbers as `faction`;
   `PlayerFaction()` the character's from `UnitFactionGroup("player")` (nil while unknown or neutral: then only the
   level rule applies); `Hostile(zone)` both known and different. `Unsafe(zone)` (the Level column in red) is a
-  hostile zone or one whose lowest level is above the character's. Subzones and spots are never filtered by faction;
-  hostile towns inside a contested zone are a known limit ([ROADMAP](../ROADMAP.md)).
+  hostile zone or one whose lowest level is above the character's.
+- The hostile towns (spec 037 research R12, R13): `TownFaction(area)` from `GameData.TownFactions` (the side of a
+  town's flight master; a town lies in a contested zone); `HostileTown(area)` that side when it is hostile to the
+  character, else nil (also with the faction unknown). `Spots` marks each spot row with `town` before grouping, and a
+  group with it when every one of its spots has it ("No subzone" may mix). With Safe for me on, those spots are left
+  out before grouping, so a group's numbers and pin follow the shown spots; when every spot was left out the list is
+  empty and the note is `"hostileTowns"`. `Zones`, `Passes` and the zones' numbers are not touched: a zone of towns
+  only stays listed. Until a game restart loads `TownFactions.lua` (a file an update added), no area is a town.
 - The character's choices (`ns.charDB.bestPlaces`): `GetSafe` / `SetSafe`, `GetContinent` / `SetContinent`, each
   setter firing `SETTINGS_CHANGED("bestPlaces")`; `GetVersion()` for the tab's tick; `Describe()` for `/okf debug`
   (its last line: Safe for me, the continent and the character's faction).

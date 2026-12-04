@@ -352,8 +352,12 @@ local function BuildRow(row)
     row:EnableMouse(true)
     row:SetScript("OnEnter", ShowRowTooltip)
     row:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    -- A known item opens the catalog on it (FR-024); an "Unknown item" has no name to show there.
+    -- A known item opens the catalog on it (FR-024); an "Unknown item" has no name to show there. A chat link click
+    -- gives its link instead (spec 037); a header row has no item, the click is still taken.
     row:SetScript("OnMouseUp", function(self, button)
+        if ns.LinkItemClick(not self.unknown and self.itemID or nil, button) then
+            return
+        end
         if button == "LeftButton" and self.itemID and not self.unknown then
             ns.StatsFrame.OpenCatalog(self.itemID)
         end

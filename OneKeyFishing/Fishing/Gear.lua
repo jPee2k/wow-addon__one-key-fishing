@@ -38,24 +38,47 @@ function ns.IsFishingPole(itemID)
     return classID == POLE_CLASS.classID and subclassID == POLE_CLASS.subclassID
 end
 
+-- Whether the item is a lure hat (GameData/LureHats.lua, spec 037). That file came with an update, and the game loads
+-- a new file only after a restart: until then there is none, and nothing breaks.
+function ns.IsLureHat(itemID)
+    local hats = ns.GameData.LureHats
+    return itemID ~= nil and hats ~= nil and hats[itemID] ~= nil
+end
+
 function ns.IsFishingPoleEquipped()
     return ns.IsFishingPole(GetInventoryItemID("player", MAINHAND_SLOT))
 end
 
 ---------------------------------------------------------------------------
--- Fishing bonus from the tooltip, locale independent.
--- The skill name comes from the client in its own language; its first letter is dropped because
--- tooltips may write it in lower case and string.lower only handles ASCII letters.
+-- Fishing bonus, the same in every client language (specs/037-simple-batch research R1)
+-- The game data gives every fishing bonus as one item stat (stat 117: poles, hats, boots), which the client names
+-- with a fixed token in every language. When the stat is not given, the bonus comes from the tooltip line that the
+-- client builds from its own text for a constant fishing bonus ("Equip: Increased Fishing +%1$d."). The whole line
+-- is matched, so a "Use:" line (the Wide-Brimmed Fishing Hat's "increasing Fishing by 25") never counts. The search
+-- for the Fishing spell's name that came before found such lines, and in Korean and Chinese its needle was a single
+-- glyph. The pattern is the client's own line, letters and case included, so no case change can occur (Principle II).
 ---------------------------------------------------------------------------
-local fishingNameKey
-local function FishingNameKey()
-    if not fishingNameKey then
-        local name = C_Spell.GetSpellName(ns.GameData.FishingSpells[1].spellID)
-        if name then
-            fishingNameKey = name:match("^[%z\1-\127\194-\244][\128-\191]*(.+)$")
-        end
+local FISHING_STAT = "ITEM_MOD_FISHING_SHORT"
+
+-- The client's bonus line as a Lua pattern that captures the number; nil without the text. Kept per text.
+local bonusPattern, bonusPatternText
+local function Escape(text)
+    return (text:gsub("[%^%$%(%)%.%[%]%*%+%-%?%%]", "%%%0"))
+end
+local function BonusPattern()
+    local text = TOOLTIP_ITEM_STAT_SKILL_FISHING_INCREASE
+    if type(text) ~= "string" then
+        return nil
     end
-    return fishingNameKey
+    if text ~= bonusPatternText then
+        bonusPatternText = text
+        local before, after = text:match("^(.-)%%1%$d(.*)$")
+        if not before then
+            before, after = text:match("^(.-)%%d(.*)$")
+        end
+        bonusPattern = before and ("^" .. Escape(before) .. "(%d+)" .. Escape(after) .. "$") or nil
+    end
+    return bonusPattern
 end
 
 local scanTooltip
@@ -78,31 +101,44 @@ local function TooltipLines(itemID)
     return lines
 end
 
+-- The bonus of the tooltip's constant bonus line, or nil. read: the tooltip had lines.
+local function TooltipBonus(itemID)
+    local lines = TooltipLines(itemID)
+    local pattern = BonusPattern()
+    if pattern then
+        for _, text in ipairs(lines) do
+            -- The bonus line is the client's TOOLTIP_ITEM_STAT_SKILL_FISHING_INCREASE (V100, seen 2026-12-04)
+            local value = type(text) == "string" and text:match(pattern)
+            if value then
+                return tonumber(value), true
+            end
+        end
+    end
+    return nil, #lines > 0
+end
+
 local bonusCache = {}
 
 function ns.GetFishingBonus(itemID)
     if bonusCache[itemID] then
         return bonusCache[itemID]
     end
-    local key = FishingNameKey()
-    local lines = TooltipLines(itemID)
-    local bonus
-    if key then
-        for _, text in ipairs(lines) do
-            -- Skip requirement lines such as "Requires Fishing (100)".
-            if text and text:find(key, 1, true) and not text:find("%(%d+%)") then
-                bonus = tonumber(text:match("%+%s*(%d+)") or text:match("(%d+)"))
-                if bonus then
-                    break
-                end
-            end
-        end
+    local bonus, read
+    -- C_Item.GetItemStats gives the bonus under ITEM_MOD_FISHING_SHORT, for "item:<ID>" too (V99, seen 2026-12-04)
+    local stats = C_Item.GetItemStats and C_Item.GetItemStats("item:" .. itemID)
+    if type(stats) == "table" then
+        bonus, read = tonumber(stats[FISHING_STAT]), next(stats) ~= nil
+    end
+    if not bonus then
+        local lines
+        bonus, lines = TooltipBonus(itemID)
+        read = read or lines
     end
     local pole = ns.GameData.FishingPoles[itemID]
     bonus = bonus or (pole and pole.bonus) or 0
-    -- An uncached item gives an empty or "Retrieving item information" tooltip; do not remember that result.
+    -- An uncached item gives no stats and an empty or "Retrieving item information" tooltip: not remembered.
     local cached = not C_Item.IsItemDataCachedByID or C_Item.IsItemDataCachedByID(itemID)
-    if cached and #lines > 0 then
+    if cached and read then
         bonusCache[itemID] = bonus
     end
     return bonus
@@ -207,7 +243,14 @@ function Gear.IsFishingGear(itemID)
     return itemID == ns.charDB.gear.pole or HasItem(itemID)
 end
 
--- Alt+Click: add the item, or remove it if it is already fishing gear. Returns ok, message.
+-- True when the player has the item: in the bags or worn (the game's item count holds the worn items too).
+function Gear.Has(itemID)
+    return GetItemCount(itemID) > 0 or (C_Item.IsEquippedItem ~= nil and C_Item.IsEquippedItem(itemID) == true)
+end
+
+-- Alt+Click: remove the item if it is fishing gear, wherever it is clicked; otherwise add it, but only an item the
+-- player has. The game routes an Alt+Click on a chat link, or on another character's item in a bag addon, the same
+-- way as one on a bag item (specs/037-simple-batch research R11). Returns ok, message.
 function Gear.ToggleItem(itemID)
     if itemID == ns.charDB.gear.pole then
         Gear.ClearPole()
@@ -217,19 +260,49 @@ function Gear.ToggleItem(itemID)
         Gear.RemoveItem(itemID)
         return true, L["Removed from fishing gear."]
     end
+    if not Gear.Has(itemID) then
+        return false, L["Not in your bags."]
+    end
     return Gear.AddItem(itemID)
 end
 
--- Adds every non-weapon item with a fishing bonus that is worn or in the bags. Returns the number added.
-function Gear.AddFishingItemsFromBags()
-    local added = 0
+-- The fishing gear the player carries or wears, for "Your items" of the gear page (specs/037-simple-batch research R7):
+-- { itemID, kind = "pole" | "item" | "hat", bonus, slotName, worn }, one entry per item. The poles, the lure hats
+-- (GameData/LureHats.lua) and the items with a fishing bonus that fit a slot of the gear; not the items of the list
+-- or the chosen pole. Poles first, then by slot, then by bonus (highest first).
+function Gear.Candidates()
+    local seen, list = {}, {}
+    local chosen = ns.charDB.gear.pole
     local function Consider(itemID)
-        if itemID and not ns.IsFishingPole(itemID) and not Gear.IsFishingGear(itemID)
-            and BY_EQUIP_LOC[GetEquipLoc(itemID) or ""] and ns.GetFishingBonus(itemID) > 0 then
-            table.insert(ns.charDB.gear.items, itemID)
-            added = added + 1
+        if not itemID or seen[itemID] then
+            return
         end
+        seen[itemID] = true
+        if itemID == chosen or HasItem(itemID) then
+            return
+        end
+        local kind, slot
+        if ns.IsFishingPole(itemID) then
+            kind, slot = "pole", MAINHAND_SLOT
+        else
+            local slots = BY_EQUIP_LOC[GetEquipLoc(itemID) or ""]
+            if not slots then
+                return
+            end
+            slot = slots[1]
+            if ns.IsLureHat(itemID) then
+                kind = "hat"
+            elseif ns.GetFishingBonus(itemID) > 0 then
+                kind = "item"
+            else
+                return
+            end
+        end
+        table.insert(list, { itemID = itemID, kind = kind, slot = slot, slotName = Gear.GetSlotName(itemID),
+            bonus = kind == "hat" and 0 or ns.GetFishingBonus(itemID),
+            worn = C_Item.IsEquippedItem ~= nil and C_Item.IsEquippedItem(itemID) == true })
     end
+    Consider(GetInventoryItemID("player", MAINHAND_SLOT))
     for slot = FIRST_SLOT, LAST_SLOT do
         if not WEAPON_SLOTS[slot] then
             Consider(GetInventoryItemID("player", slot))
@@ -238,6 +311,30 @@ function Gear.AddFishingItemsFromBags()
     ns.ForEachBagItem(function(info)
         Consider(info.itemID)
     end)
+    table.sort(list, function(a, b)
+        if (a.kind == "pole") ~= (b.kind == "pole") then
+            return a.kind == "pole"
+        end
+        if a.slot ~= b.slot then
+            return a.slot < b.slot
+        end
+        if a.bonus ~= b.bonus then
+            return a.bonus > b.bonus
+        end
+        return a.itemID < b.itemID
+    end)
+    return list
+end
+
+-- "Add all": every candidate but the poles (one pole can be chosen). Returns the number added.
+function Gear.AddAll()
+    local added = 0
+    for _, candidate in ipairs(Gear.Candidates()) do
+        if candidate.kind ~= "pole" then
+            table.insert(ns.charDB.gear.items, candidate.itemID)
+            added = added + 1
+        end
+    end
     if added > 0 then
         ns.Fire("GEAR_LIST_CHANGED")
     end
@@ -371,18 +468,21 @@ end
 -- Equip / restore
 ---------------------------------------------------------------------------
 
--- slot -> itemID that should be worn while fishing.
+-- plan: slot -> itemID that should be worn while fishing; missing: the listed items the player does not have (or that
+-- fit no slot); blocked: itemID -> the item that takes the last slot it fits, for a listed item that found no free
+-- slot (specs/037-simple-batch research R9, R10). The gear page shows `blocked` (Gear.Conflicts), so it shows what the
+-- equip will do.
 local function BuildPlan()
     local plan = {}
     local pole = Gear.GetPole()
     if pole then
         plan[MAINHAND_SLOT] = pole
     end
-    local missing = 0
+    local missing, blocked = {}, {}
     for _, itemID in ipairs(ns.charDB.gear.items) do
         local slots = BY_EQUIP_LOC[GetEquipLoc(itemID) or ""]
         if not slots or GetItemCount(itemID) == 0 then
-            missing = missing + 1
+            table.insert(missing, itemID)
         else
             local target
             -- Keep a ring or trinket in the slot it is already worn in.
@@ -402,11 +502,79 @@ local function BuildPlan()
             end
             if target then
                 plan[target] = itemID
+            else
+                blocked[itemID] = plan[slots[#slots]]
             end
         end
     end
-    return plan, missing
+    return plan, missing, blocked
 end
+
+-- itemID -> the item that takes its slot, for the listed items that will not be worn.
+function Gear.Conflicts()
+    local _, _, blocked = BuildPlan()
+    return blocked
+end
+
+-- The chat line that names the listed items the player does not have (FR-009). An item neither in the bags nor worn
+-- may not be loaded by the client yet (seen 2026-12-04: "item:19972" on the first entry, its link on the second): such
+-- an item is asked for, and the line waits until every one has come, at most MISSING_WAIT seconds (an item the client
+-- never loads, hidden in Forever until found, then shows as item:<ID>).
+local MISSING_WAIT = 2
+local missingLine -- the line waiting for item data: { items = { itemID, ... } }
+
+local function ItemLink(itemID)
+    local _, link = C_Item.GetItemInfo(itemID)
+    return link
+end
+
+local function PrintMissing(line)
+    if line.printed then
+        return
+    end
+    line.printed = true
+    if missingLine == line then
+        missingLine = nil
+    end
+    local names = {}
+    for _, itemID in ipairs(line.items) do
+        table.insert(names, ItemLink(itemID) or ("item:" .. itemID))
+    end
+    ns.Print(L["Not in your bags: %s"], table.concat(names, ", "))
+end
+
+local function ReportMissing(items)
+    local line, unloaded = { items = items }, false
+    for _, itemID in ipairs(items) do
+        if not ItemLink(itemID) and C_Item.RequestLoadItemDataByID then
+            C_Item.RequestLoadItemDataByID(itemID)
+            unloaded = true
+        end
+    end
+    if missingLine then
+        PrintMissing(missingLine) -- an older line still waiting: out now, before the new one
+    end
+    if not unloaded then
+        PrintMissing(line)
+        return
+    end
+    missingLine = line
+    C_Timer.After(MISSING_WAIT, function() PrintMissing(line) end)
+end
+
+local function OnItemData()
+    if not missingLine then
+        return
+    end
+    for _, itemID in ipairs(missingLine.items) do
+        if not ItemLink(itemID) then
+            return
+        end
+    end
+    PrintMissing(missingLine)
+end
+ns.RegisterEvent("ITEM_DATA_LOAD_RESULT", OnItemData)
+ns.RegisterEvent("GET_ITEM_INFO_RECEIVED", OnItemData)
 
 function Gear.Equip()
     -- A swap still on its way (a quick enter after an exit): the slots would show the old items. Equipping also
@@ -420,8 +588,8 @@ function Gear.Equip()
     if not plan[MAINHAND_SLOT] then
         ns.Print(L["No fishing pole found in your bags."])
     end
-    if missing > 0 then
-        ns.Print(L["%d fishing item(s) are not in your bags."], missing)
+    if #missing > 0 then
+        ReportMissing(missing)
     end
     local swap = ns.charDB.gearSwap or {}
     -- A restore that never landed is live again: the slot still holds the fishing item.

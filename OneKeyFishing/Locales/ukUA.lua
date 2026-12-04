@@ -20,7 +20,8 @@ ns.AddTranslation("ukUA", "Українська", function(L)
     L["Fishing pole: automatic (best in bags)."] = "Вудка: автоматично (найкраща в сумках)."
     L["Removed from fishing gear."] = "Прибрано з рибальського спорядження."
     L["No fishing pole found in your bags."] = "У сумках немає вудки."
-    L["%d fishing item(s) are not in your bags."] = "Рибальських предметів, яких немає в сумках: %d."
+    L["Not in your bags: %s"] = "Немає в сумках: %s"
+    L["Not in your bags."] = "Цього предмета немає в сумках."
     L["No free bag space to take off %s."] = "Немає вільного місця в сумках, щоб зняти %s."
     L["Fishing mode needs a free bag slot for %s."] = "Для режиму риболовлі потрібне вільне місце в сумках для %s."
     L["an item"] = "предмет"
@@ -245,16 +246,18 @@ ns.AddTranslation("ukUA", "Українська", function(L)
     L["Fishing pole"] = "Вудка"
     L["Use the best pole automatically"] = "Автоматично брати найкращу вудку"
     L["Add an item"] = "Додати предмет"
-    L["Easiest: close this window and Alt+Click an item in your bags or on the character panel."] =
-        "Найпростіше: закрийте це вікно й зробіть Alt+клік по предмету в сумках або на панелі персонажа."
-    L["Alt+Click it again to remove it. A fishing pole becomes your chosen pole."] =
-        "Ще один Alt+клік прибирає предмет. Вудка стає вибраною вудкою."
-    L["Here you can type an item name, or find all items with a fishing bonus automatically."] =
-        "Тут можна ввести назву предмета або автоматично знайти всі предмети з бонусом до риболовлі."
+    L["Your items"] = "Ваші предмети"
+    L["Add all"] = "Додати всі"
+    L["Lure hat"] = "Капелюх-наживка"
+    L["Slot taken by %s"] = "Слот зайнято: %s"
+    L["No fishing gear in your bags."] = "У сумках немає рибальського спорядження."
+    L["Add an item from Your items above, or Alt+Click it in your bags when this window is closed."] =
+        "Додайте предмет зі списку «Ваші предмети» вище або зробіть Alt+клік по ньому в сумках, коли це вікно закрите."
+    L["Alt+Click it again to remove it. You can also type an item's name."] =
+        "Ще один Alt+клік прибирає предмет. Можна також ввести назву предмета."
     L["Item not found. Check the name, or Alt+Click the item in your bags."] =
         "Предмет не знайдено. Перевірте назву або зробіть Alt+клік по предмету в сумках."
     L["Add"] = "Додати"
-    L["Find fishing items"] = "Знайти рибальські предмети"
     L["Added %d item(s)."] = "Додано предметів: %d."
     L["No new items with a fishing bonus found."] = "Нових предметів із бонусом до риболовлі не знайдено."
     L["Extra fishing gear"] = "Додаткове рибальське спорядження"
@@ -463,6 +466,9 @@ ns.AddTranslation("ukUA", "Українська", function(L)
     L["Level"] = "Рівень"
     L["No subzone"] = "Без підзони"
     L["Safe for me: %s"] = "Безпечні для мене: %s"
+    L["A town of the Alliance"] = "Місто Альянсу"
+    L["A town of the Horde"] = "Місто Орди"
+    L["Every spot here is in a town of the other faction."] = "Усі місця тут розташовані в містах іншої фракції."
     L["On"] = "Так"
     L["Off"] = "Ні"
     L["Continent: %s"] = "Континент: %s"

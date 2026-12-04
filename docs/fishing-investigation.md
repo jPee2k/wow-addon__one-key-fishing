@@ -308,9 +308,10 @@ item; using the item casts a placing spell; the placing spell puts an object nex
   once, open the Rack for the lures, then fish anywhere. The aura outlives the object, a zone change and a relog.
 - **Game** (the author's report). The aura drops on death, as a beta article of a gold-selling site (MMOexp) said.
 - **Game.** A party member next to the Rack gets the aura at once, without placing anything.
-- **Unknown.** Whether a player outside the group gets it, or one who comes to the Rack later; whether both auras
-  can be held at once. The author's guess: the Hut's aura
-  replaces the Rack's, since the Hut's text promises better rewards than the Rack's.
+- **Game** (2026-12-04, the author's character). Both auras can be held at once: "Uncommon Fishing" (1280341) and
+  "Rare Fishing" (1280342) were up together, the Hut's did not replace the Rack's, and the casts under both went to the
+  part of mask 3 (V62 of spec 020).
+- **Unknown.** Whether a player outside the group gets it, or one who comes to the Rack later.
 
 ## What is caught under the auras
 
@@ -591,7 +592,7 @@ The listeners, each under the chat line's 255 characters (a `/run` after every l
 | H10 | Is the Hut's aura hidden in a fight, like the Rack's? | With the aura, in a fight with an ordinary mob: `/dump C_UnitAuras.GetPlayerAuraBySpellID(1280342)`, again after the fight | Empty in the fight and back after it, as the Rack's: the kept state covers the Hut too |
 | H11 | Does a death in a fight drop the aura, and does the end toast come after the fight? (V65) | With the aura, "Leave fishing mode when attacked" off, die in a fight; after the fight read the toast and `/okf debug` | The end toast after the fight and "hut: ... not active": closes V65 |
 | H12 | Does a party member next to the Hut get "Rare Fishing"? | A party member stands by the fire when the Hut is placed, with the auras listener | `AURA+ 1280342` for them too, as with the Rack |
-| H13 | Can both auras be held, and is such a cast in the part of mask 3? (V62) | One player places a Rack, the other a Hut (each has one camp feature per hour), both in a party by the fire; `/dump` both auras, cast once, `/okf debug` | Both tables and "last cast mask: 3": the part of mask 3 is real. One aura replacing the other: mask 3 never comes |
+| H13 | Can both auras be held, and is such a cast in the part of mask 3? (V62) | One player places a Rack, the other a Hut (each has one camp feature per hour), both in a party by the fire; `/dump` both auras, cast once, `/okf debug` | Both tables and "last cast mask: 3": the part of mask 3 is real. One aura replacing the other: mask 3 never comes. **Answered 2026-12-04**: both held, mask 3 |
 | H14 | Does the extra item depend on the water? | An hour of the Hut at another water (a pool, or water of another level), with the loot listener | Which extras come there: the same mixed table, or items of that zone |
 
 The rare cast in which the aura ends (V63) and the checks of the addon's own screens (V66, V67) are in the feature's

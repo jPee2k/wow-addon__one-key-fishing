@@ -7,6 +7,7 @@ ns.GameData = GameData
 GameData.EquipSlots = {
     first = 1, -- INVSLOT_FIRST_EQUIPPED
     last = 19, -- INVSLOT_LAST_EQUIPPED
+    head = 1, -- INVSLOT_HEAD: a worn lure hat (GameData/LureHats.lua) is used from here
     mainHand = 16, -- INVSLOT_MAINHAND
     offHand = 17, -- INVSLOT_OFFHAND
     ranged = 18, -- INVSLOT_RANGED

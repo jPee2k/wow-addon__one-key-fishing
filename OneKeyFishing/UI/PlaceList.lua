@@ -57,7 +57,9 @@ local function GroupKey(mapID, area)
 end
 
 -- columns: { key, x, width, justify, label() }, the first one the place's name; opts: cells(element) -> { key ->
--- text, key .. "Color" -> { r, g, b } } for the other columns, tooltip(row) (optional), changed() after a toggle.
+-- text, key .. "Color" -> { r, g, b } } for the other columns and the name's colour (the first column's key ..
+-- "Color", spec 037), tooltip(row) (optional), changed() after a toggle. A note element (kind "note") is a line of
+-- text under its zone: no toggle, pin, tag or numbers.
 function PlaceList.Create(parent, top, columns, opts)
     local expanded = {} -- map ID or "mapID:area" -> true
     local self
@@ -91,20 +93,34 @@ function PlaceList.Create(parent, top, columns, opts)
             end)
         end
         row.element = element
-        local place, indent = element.place, (element.level - 1) * INDENT
-        row.toggle:ClearAllPoints()
-        row.toggle:SetPoint("LEFT", 2 + indent, 0)
-        row.toggle:SetText(element.key and (expanded[element.key] and "-" or "+") or "")
+        local indent = (element.level - 1) * INDENT
         local name = row[columns[1].key]
         name:ClearAllPoints()
         name:SetPoint("LEFT", columns[1].x + indent, 0)
+        if element.kind == "note" then
+            row.toggle:SetText("")
+            ns.ShowTag(row.tag, name, columns[1].width - indent, nil)
+            name:SetText(element.text)
+            name:SetTextColor(0.6, 0.6, 0.6)
+            for index = 2, #columns do
+                row[columns[index].key]:SetText("")
+            end
+            row.pinButton:Hide()
+            return
+        end
+        local place = element.place
+        row.toggle:ClearAllPoints()
+        row.toggle:SetPoint("LEFT", 2 + indent, 0)
+        row.toggle:SetText(element.key and (expanded[element.key] and "-" or "+") or "")
         ns.ShowTag(row.tag, name, columns[1].width - indent, place.bonus)
         -- A spot under its subzone's row names only its coordinates: the subzone is already named above it.
         name:SetText(element.level == 3 and place.point and ns.Catalog.Coordinates(place.point) or place.name)
         local cells = opts.cells(element)
-        for index = 2, #columns do
+        for index = 1, #columns do
             local key = columns[index].key
-            row[key]:SetText(cells[key] or "")
+            if index > 1 then
+                row[key]:SetText(cells[key] or "")
+            end
             local color = cells[key .. "Color"]
             row[key]:SetTextColor(color and color[1] or 1, color and color[2] or 1, color and color[3] or 1)
         end
@@ -114,14 +130,18 @@ function PlaceList.Create(parent, top, columns, opts)
     self = { list = ns.CreateList(parent, top, InitRow) }
     self.box, self.rows = self.list.box, self.list.rows
 
-    -- zones: { mapID, name, ... }; spotsOf(zone) -> the zone's elements from Catalog.GroupSpots. retain keeps the
-    -- scroll position.
+    -- zones: { mapID, name, ... }; spotsOf(zone) -> the zone's elements from Catalog.GroupSpots, and the text of a note
+    -- shown when there are none (the best places' hostile towns, spec 037). retain keeps the scroll position.
     function self.Show(zones, spotsOf, retain)
         local elements = {}
         for _, zone in ipairs(zones) do
             table.insert(elements, { kind = "zone", level = 1, place = zone, key = zone.mapID })
             if expanded[zone.mapID] then
-                for _, place in ipairs(spotsOf(zone)) do
+                local places, note = spotsOf(zone)
+                if #places == 0 and note then
+                    table.insert(elements, { kind = "note", level = 2, text = note, zone = zone.name })
+                end
+                for _, place in ipairs(places) do
                     if place.spots then
                         place.name = ns.Catalog.GroupName(place)
                         local key = GroupKey(zone.mapID, place.area)

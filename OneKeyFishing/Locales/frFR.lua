@@ -20,7 +20,8 @@ ns.AddTranslation("frFR", "Français", function(L)
     L["Fishing pole: automatic (best in bags)."] = "Canne à pêche : automatique (la meilleure de vos sacs)."
     L["Removed from fishing gear."] = "Retiré de l'équipement de pêche."
     L["No fishing pole found in your bags."] = "Aucune canne à pêche dans vos sacs."
-    L["%d fishing item(s) are not in your bags."] = "%d objet(s) de pêche ne sont pas dans vos sacs."
+    L["Not in your bags: %s"] = "Absents de vos sacs : %s"
+    L["Not in your bags."] = "Cet objet n'est pas dans vos sacs."
     L["No free bag space to take off %s."] = "Pas de place libre dans les sacs pour retirer %s."
     L["Fishing mode needs a free bag slot for %s."] = "Le mode pêche a besoin d'une place libre dans les sacs pour %s."
     L["an item"] = "un objet"
@@ -253,17 +254,19 @@ ns.AddTranslation("frFR", "Français", function(L)
     L["Fishing pole"] = "Canne à pêche"
     L["Use the best pole automatically"] = "Utiliser automatiquement la meilleure canne"
     L["Add an item"] = "Ajouter un objet"
-    L["Easiest: close this window and Alt+Click an item in your bags or on the character panel."] =
-        "Le plus simple : fermez cette fenêtre et faites Alt+Clic sur un objet dans vos sacs " ..
-        "ou dans la fiche du personnage."
-    L["Alt+Click it again to remove it. A fishing pole becomes your chosen pole."] =
-        "Refaites Alt+Clic pour le retirer. Une canne à pêche devient votre canne choisie."
-    L["Here you can type an item name, or find all items with a fishing bonus automatically."] =
-        "Ici, vous pouvez saisir le nom d'un objet ou trouver automatiquement tous les objets avec un bonus de pêche."
+    L["Your items"] = "Vos objets"
+    L["Add all"] = "Tout ajouter"
+    L["Lure hat"] = "Chapeau à appât"
+    L["Slot taken by %s"] = "Emplacement pris par %s"
+    L["No fishing gear in your bags."] = "Aucun équipement de pêche dans vos sacs."
+    L["Add an item from Your items above, or Alt+Click it in your bags when this window is closed."] =
+        "Ajoutez un objet depuis « Vos objets » ci-dessus, ou faites Alt+Clic dessus dans vos sacs quand cette " ..
+        "fenêtre est fermée."
+    L["Alt+Click it again to remove it. You can also type an item's name."] =
+        "Refaites Alt+Clic pour le retirer. Vous pouvez aussi saisir le nom d'un objet."
     L["Item not found. Check the name, or Alt+Click the item in your bags."] =
         "Objet introuvable. Vérifiez le nom ou faites Alt+Clic sur l'objet dans vos sacs."
     L["Add"] = "Ajouter"
-    L["Find fishing items"] = "Trouver les objets de pêche"
     L["Added %d item(s)."] = "%d objet(s) ajouté(s)."
     L["No new items with a fishing bonus found."] = "Aucun nouvel objet avec un bonus de pêche trouvé."
     L["Extra fishing gear"] = "Équipement de pêche supplémentaire"
@@ -479,6 +482,10 @@ ns.AddTranslation("frFR", "Français", function(L)
     L["Level"] = "Niveau"
     L["No subzone"] = "Sans sous-zone"
     L["Safe for me: %s"] = "Sûr pour moi : %s"
+    L["A town of the Alliance"] = "Une ville de l'Alliance"
+    L["A town of the Horde"] = "Une ville de la Horde"
+    L["Every spot here is in a town of the other faction."] =
+        "Chaque point ici se trouve dans une ville de l'autre faction."
     L["On"] = "Oui"
     L["Off"] = "Non"
     L["Continent: %s"] = "Continent : %s"

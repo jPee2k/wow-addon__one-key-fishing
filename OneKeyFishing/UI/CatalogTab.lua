@@ -113,7 +113,10 @@ local function InitItemRow(row, element)
             end
         end)
         row:SetScript("OnLeave", function() GameTooltip:Hide() end)
-        row:SetScript("OnClick", function(self)
+        row:SetScript("OnClick", function(self, button)
+            if ns.LinkItemClick(not self.kindHeader and self.itemID or nil, button) then
+                return -- a chat link click (spec 037)
+            end
             if not self.kindHeader then
                 CatalogTab.Show(self.itemID)
             end
@@ -448,6 +451,26 @@ function CatalogTab.SetSearch(text)
     if page then
         page.search:SetText(text)
     end
+end
+
+-- Shift+Click on an item (in the bags, a chat link) while the search box has the focus puts the item's name into it,
+-- as the game does for its auction house's search (spec 037, FR-032). The game hands such a click's link to
+-- ChatFrameUtil.InsertLink; the hook runs after it and leaves the game's call and its answer as they were. With the
+-- search box focused no chat box is active, so the link went nowhere else.
+local function OnInsertLink(text)
+    if not (page and page:IsVisible() and page.search:HasFocus()) or type(text) ~= "string" or ns.IsSecret(text) then
+        return
+    end
+    local itemID = tonumber(text:match("|Hitem:(%d+)"))
+    local name = itemID and (C_Item.GetItemNameByID(itemID) or text:match("|h%[(.-)%]|h"))
+    if name and name ~= "" then
+        pending = nil -- like the player's typing: it wins over an older request
+        CatalogTab.SetSearch(name)
+    end
+end
+-- A hook after ChatFrameUtil.InsertLink leaves nothing tainted: a fight after it was clean (V104, seen 2026-12-04)
+if hooksecurefunc and ChatFrameUtil and type(ChatFrameUtil.InsertLink) == "function" then
+    hooksecurefunc(ChatFrameUtil, "InsertLink", OnInsertLink)
 end
 
 ns.On("PRICES_CHANGED", MarkDirty) -- the item tooltips' prices, and by price the order and the right column

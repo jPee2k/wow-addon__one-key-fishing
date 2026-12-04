@@ -38,9 +38,8 @@ goes into [tech-debt.md](tech-debt.md) and a 1.2.x patch.
   that the seed holds 26 places.
 - [checklists/catch-catalog.md](checklists/catch-catalog.md): the list (V35-V37), another client language (V34, V40),
   smooth after an hour of fishing (V39), the ways in (FR-024, FR-025).
-- [checklists/fishing-mode.md](checklists/fishing-mode.md): "Find fishing items" (needs a fishing item that is not a
-  pole), a lure on cooldown, a lure above the skill (V44), a clam, an unknown or locked container, a clam with full
-  bags; the toast at a capped rank and the popup on a fresh account.
+- [checklists/fishing-mode.md](checklists/fishing-mode.md): a lure on cooldown, a lure above the skill (V44), a clam,
+  an unknown or locked container, a clam with full bags; the toast at a capped rank and the popup on a fresh account.
 - [checklists/interface-language.md](checklists/interface-language.md): the rank notices at skill 225 and level 35
   (Nat Pagle); Korean and Chinese on a client in another language (deferred until a player reports it).
 - [checklists/item-kinds.md](checklists/item-kinds.md): a new trophy (steps 5-7: the gold notice, the rare sound, the
@@ -118,8 +117,9 @@ into `main` (`993cd6a`), tag `1.5.1`, GitHub release and CurseForge upload (`One
   2026-11-20 without an in-game check (`specs/020-camp-buffs/verification.md`, checklist
   [checklists/camp-buffs.md](checklists/camp-buffs.md)). V67 rests on a measurement outside the game: a place with
   a part costs about 1.4 times a place without, and the 500 busiest real places in one record stay under the 32 KB
-  (22.8 KB without parts, 27.2 to 31.2 KB with them). To check in play after the release: V62, V63, and V67's size
-  line in `/okf debug` once the own record holds places with parts again.
+  (22.8 KB without parts, 27.2 to 31.2 KB with them). V62 confirmed in play on 2026-12-04 (both auras up, casts in
+  the part of mask 3). To check in play after the release: V63, and V67's size line in `/okf debug` once the own
+  record holds places with parts again.
 - Spec 021 (`specs/021-cumulative-skill-filter`): the Skill filter of both catch pages sums the chosen range and
   every lower one, the miss rate comes from the chosen range alone; merged into `develop` on 2026-11-20 (pull
   request #14). No `VERIFY` marker; checked in game the same day

@@ -9,7 +9,10 @@ The single fishing key.
 
 - Keys bound to `ONEKEYFISHING_ACTION` (Bindings.xml) are overridden only while the mode is on.
 - When the player is not channeling, the key clicks `OneKeyFishingButton` (SecureActionButtonTemplate). Its
-  `PreClick` resolves the action by priority: apply lure, then open a fished container, then cast Fishing.
+  `PreClick` resolves the action by priority (`Action.Resolve`: `hat | lure | open | cast`): the worn lure hat's lure
+  (spec 037), a lure from the bags, a fished container, then cast Fishing. The hat is used from its slot (`type`
+  `"item"`, `item` `"1"`, `target-slot` 16), never by `item:<ID>`, which the game resolves to a bag copy first
+  (`VERIFY(V101)`; the hat's targeting of the pole is accepted without a check, V102).
 - While channeling Fishing, the key is bound to `INTERACTTARGET` (soft-target interact hooks the bobber).
 - The overrides are owned by a `SecureHandlerStateTemplate` frame whose `[combat]` state driver clears them inside
   combat. The driver passes the state as a number, so the handler compares `tonumber(newstate) == 1` (spec 009,
@@ -131,8 +134,21 @@ The fishing sounds of the "Sound effects" page (spec 013), `ns.Sound`, loaded af
   chosen by hand is kept.
 - It records only the slots it changed (`charDB.gearSwap`). On exit a slot is restored only if it still holds
   what the addon put there.
-- The fishing bonus is parsed from tooltip lines that contain the client's localized Fishing spell name minus its
-  first UTF-8 character (tooltips may lowercase it, and `string.lower` only handles ASCII).
+- The fishing bonus (`ns.GetFishingBonus`, spec 037 research R1) is the item stat `ITEM_MOD_FISHING_SHORT` of
+  `C_Item.GetItemStats("item:<ID>")` (`VERIFY(V99)`), else the tooltip line that matches the client's own
+  `TOOLTIP_ITEM_STAT_SKILL_FISHING_INCREASE` as a whole-line pattern (`%1$d` becomes the captured number,
+  `VERIFY(V100)`), else `GameData.FishingPoles[id].bonus`, else 0. A "Use:" line never counts (the Wide-Brimmed
+  Fishing Hat's "increasing Fishing by 25"), and no line is searched for the Fishing word, which in Korean and Chinese
+  was one glyph. Kept per item once the item's data is cached and a stat table or tooltip lines were read.
+- **The gear page's lists** (spec 037): `Gear.Has(itemID)` (in the bags or worn); `Gear.Candidates()` the poles, lure
+  hats (`GameData.LureHats`) and items with a bonus that fit a gear slot, worn or in the bags, one entry per item,
+  without the listed items and the chosen pole (poles first, then by slot, then by bonus); `Gear.AddAll()` adds every
+  candidate but the poles and fires `GEAR_LIST_CHANGED` once; `Gear.Conflicts()` gives, for a listed item that finds
+  no free slot, the item planned in the last slot it fits (the page greys it). `BuildPlan` returns the plan, the
+  missing items (a list, named by link in fishing mode's "Not in your bags: %s") and these blocked items.
+- Alt+Click (`Gear.ToggleItem`, from `UI/ItemHooks.lua`) removes a listed item or the chosen pole wherever it is
+  clicked, and adds only an item the player has: the game routes an Alt+Click on a chat link, or on another
+  character's item in a bag addon, the same way ("Not in your bags.").
 - Weapons return before the combat lockdown (`PLAYER_REGEN_DISABLED`), or in the fight on the toggle key's press
   (Action, the weapons button); a restore asked for in the lockdown waits for `PLAYER_REGEN_ENABLED` (Gear's
   `restoreAfterCombat`: only a restore the lockdown refused, done there when fishing mode is off; Mode's exit does it
@@ -187,7 +203,8 @@ Lures and fished containers.
 
 - `FindLure` takes the best lure in the bags (`GameData.Lures` by `order`, best first) that is usable, not on its
   own cooldown (`C_Container.GetItemCooldown`, the global cooldown does not count) and not above the Fishing skill.
-  It fires `LURE_READY` for lures passed over because of a cooldown, when the soonest one is ready.
+  It fires `LURE_READY` for lures passed over because of a cooldown, when the soonest one is ready: one timer, which a
+  shorter wait replaces (the worn hat's cooldown is asked first and must not hide a bag lure's).
 - The skill rule: a lure whose `skill` is above `Skill.Get()` (the base rank, without bonuses: `VERIFY(V44)`) is
   never offered. Once the skill reaches it, the next `FindLure` offers it, in the same session. While the skill is
   unknown, nothing is held back. The values come from the original game and match the items'
@@ -197,7 +214,20 @@ Lures and fished containers.
   known): a skill event clears a lure whose requirement that skill did not meet and the skill meets now (offered
   while the skill was unknown; spec 012). A lure refused with its requirement met stays skipped: it was refused for
   another reason, and a retry on every skill point would only repeat the failure.
-- `Bags.DescribeLures` feeds the debug report.
+- **The worn lure hat** (spec 037 research R4-R6): `Bags.FindWornLureHat()` gives the head slot and the item when
+  the item worn there is a lure hat (`GameData.LureHats`: the Wide-Brimmed Fishing Hat, +25 for 10 minutes, a
+  10-minute cooldown), not skipped and off cooldown; Action uses it before the bag lures (it costs nothing). Only a
+  worn hat is used: its use needs it worn, and the key never equips one. Its cooldown is read from the head slot
+  (`GetInventoryItemCooldown`), which also shows the 30 s cooldown of putting an item on (the item ID does not, seen
+  2026-12-04); while that one runs (`EQUIP_COOLDOWN`: the gear swap of fishing mode starts it) `FindWornLureHat`
+  returns `nil, nil, true` and `Action.Resolve` spends no bag lure (FR-015a). A hat on cooldown tells the indicator
+  when it is ready (`LURE_READY`); a use that leaves no lure and no cooldown after 8 s skips it like a bag lure (the same
+  record, the same line), until fishing mode is turned on again. It has no skill rule (`SkillAllows` is true for an
+  item not in `GameData.Lures`). Every reader asks `ns.IsLureHat(itemID)` (Gear.lua): `LureHats.lua` came with an
+  update, and until a game restart loads it no item is a hat and nothing breaks.
+- "Secret" Bait (268880, spec 037) is a lure of `GameData.Lures`: +25, no skill, after the Shiny Bauble.
+- `Bags.DescribeLures` feeds the debug report, with the worn hat's line (`worn lure hat <id>: ready`, `cooldown N s`
+  or `skipped`).
 - A container's loot window is matched to the open attempt by the item GUID (`GetLootSourceInfo`); nothing is
   opened over an open loot window; a container whose loot did not fit waits for free bag space, a locked one is
   skipped for the session.
