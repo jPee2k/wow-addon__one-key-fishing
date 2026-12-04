@@ -21,7 +21,8 @@ ns.AddTranslation("deDE", "Deutsch", function(L)
     L["Fishing pole: automatic (best in bags)."] = "Angelrute: automatisch (beste in den Taschen)."
     L["Removed from fishing gear."] = "Aus der Angelausrüstung entfernt."
     L["No fishing pole found in your bags."] = "Keine Angelrute in deinen Taschen gefunden."
-    L["%d fishing item(s) are not in your bags."] = "%d Angelgegenstand/-gegenstände nicht in deinen Taschen."
+    L["Not in your bags: %s"] = "Nicht in deinen Taschen: %s"
+    L["Not in your bags."] = "Nicht in deinen Taschen."
     L["No free bag space to take off %s."] = "Kein freier Taschenplatz, um %s abzulegen."
     L["Fishing mode needs a free bag slot for %s."] = "Der Angelmodus braucht einen freien Taschenplatz für %s."
     L["an item"] = "einen Gegenstand"
@@ -163,6 +164,10 @@ ns.AddTranslation("deDE", "Deutsch", function(L)
     L["Items caught, at the higher of vendor and auction price; with few lots listed, the vendor price."] =
         "Gefangene Gegenstände, bewertet mit dem höheren aus Händler- und Auktionspreis; bei wenigen Angeboten der " ..
         "Händlerpreis."
+    L["Each catch keeps the price of the moment it was caught."] =
+        "Jeder Fang behält den Preis des Augenblicks, in dem er gefangen wurde."
+    L["Waiting for a fresh auction price (up to 7 days): %d"] =
+        "Warten auf einen frischen Auktionspreis (bis zu 7 Tage): %d"
     L["Value per hour of fishing time. Updated with every cast and with Refresh."] =
         "Wert pro Stunde Angelzeit. Wird bei jedem Wurf und mit Aktualisieren erneuert."
 
@@ -245,17 +250,19 @@ ns.AddTranslation("deDE", "Deutsch", function(L)
     L["Fishing pole"] = "Angelrute"
     L["Use the best pole automatically"] = "Automatisch die beste Angelrute verwenden"
     L["Add an item"] = "Gegenstand hinzufügen"
-    L["Easiest: close this window and Alt+Click an item in your bags or on the character panel."] =
-        "Am einfachsten: Schließe dieses Fenster und nutze Alt+Klick auf einen Gegenstand " ..
-        "in deinen Taschen oder im Charakterfenster."
-    L["Alt+Click it again to remove it. A fishing pole becomes your chosen pole."] =
-        "Erneuter Alt+Klick entfernt ihn. Eine Angelrute wird zu deiner gewählten Angelrute."
-    L["Here you can type an item name, or find all items with a fishing bonus automatically."] =
-        "Hier kannst du einen Gegenstandsnamen eingeben oder alle Gegenstände mit Angelbonus automatisch finden."
+    L["Your items"] = "Deine Gegenstände"
+    L["Add all"] = "Alle hinzufügen"
+    L["Lure hat"] = "Köderhut"
+    L["Slot taken by %s"] = "Platz belegt von %s"
+    L["No fishing gear in your bags."] = "Keine Angelausrüstung in deinen Taschen."
+    L["Add an item from Your items above, or Alt+Click it in your bags when this window is closed."] =
+        "Füge einen Gegenstand aus „Deine Gegenstände“ oben hinzu oder nutze Alt+Klick in deinen Taschen, wenn " ..
+        "dieses Fenster geschlossen ist."
+    L["Alt+Click it again to remove it. You can also type an item's name."] =
+        "Erneuter Alt+Klick entfernt ihn. Du kannst auch den Namen eines Gegenstands eingeben."
     L["Item not found. Check the name, or Alt+Click the item in your bags."] =
         "Gegenstand nicht gefunden. Prüfe den Namen oder nutze Alt+Klick auf den Gegenstand in deinen Taschen."
     L["Add"] = "Hinzufügen"
-    L["Find fishing items"] = "Angelgegenstände finden"
     L["Added %d item(s)."] = "%d Gegenstand/Gegenstände hinzugefügt."
     L["No new items with a fishing bonus found."] = "Keine neuen Gegenstände mit Angelbonus gefunden."
     L["Extra fishing gear"] = "Zusätzliche Angelausrüstung"
@@ -472,6 +479,10 @@ ns.AddTranslation("deDE", "Deutsch", function(L)
     L["Level"] = "Stufe"
     L["No subzone"] = "Ohne Teilgebiet"
     L["Safe for me: %s"] = "Sicher für mich: %s"
+    L["A town of the Alliance"] = "Eine Stadt der Allianz"
+    L["A town of the Horde"] = "Eine Stadt der Horde"
+    L["Every spot here is in a town of the other faction."] =
+        "Jeder Platz hier liegt in einer Stadt der anderen Fraktion."
     L["On"] = "An"
     L["Off"] = "Aus"
     L["Continent: %s"] = "Kontinent: %s"

@@ -28,6 +28,7 @@ goes into [tech-debt.md](tech-debt.md) and a 1.2.x patch.
 | A3 (028) | A Luremaster merge shows the same way in a pool | Fish a pool with a lure: a fish of quantity 2 reads source 1 in `/okf debug` | `specs/028-luremaster/verification.md` |
 | R11 | Journeyman from skill 50; Artisan from skill 225 and level 35 | At Nat Pagle with skill 225 and level 35: the quest is offered | `specs/001-interface-language/verification.md` |
 | R12 | The German name of Old Man Heming | A deDE client at Heming before his tooltip loaded | `specs/001-interface-language/verification.md` |
+| V102 (037) | The Wide-Brimmed Fishing Hat's use takes the pole from `target-slot` 16 and puts its lure on it | Wear the hat, fishing mode on, a bare pole: one key press puts +25 on the pole for 10 minutes (the 30 s wait after the gear swap first) | `specs/037-simple-batch/verification.md` |
 
 ## Checklist steps still open
 
@@ -38,15 +39,17 @@ goes into [tech-debt.md](tech-debt.md) and a 1.2.x patch.
   that the seed holds 26 places.
 - [checklists/catch-catalog.md](checklists/catch-catalog.md): the list (V35-V37), another client language (V34, V40),
   smooth after an hour of fishing (V39), the ways in (FR-024, FR-025).
-- [checklists/fishing-mode.md](checklists/fishing-mode.md): "Find fishing items" (needs a fishing item that is not a
-  pole), a lure on cooldown, a lure above the skill (V44), a clam, an unknown or locked container, a clam with full
-  bags; the toast at a capped rank and the popup on a fresh account.
+- [checklists/fishing-mode.md](checklists/fishing-mode.md): a lure on cooldown, a lure above the skill (V44), a clam,
+  an unknown or locked container, a clam with full bags; the toast at a capped rank and the popup on a fresh account.
 - [checklists/interface-language.md](checklists/interface-language.md): the rank notices at skill 225 and level 35
   (Nat Pagle); Korean and Chinese on a client in another language (deferred until a player reports it).
 - [checklists/item-kinds.md](checklists/item-kinds.md): a new trophy (steps 5-7: the gold notice, the rare sound, the
   count), accepted on 2026-11-23 until a weighed fish new to the account bites. **The gold notice confirmed on
   2026-11-27** (42 Pound Redgill, Moonglade) and its check mark in the catalog (7/36, step 7, 2026-11-28); the rare
   sound, the notice with catch notifications off and a second catch of it (step 6) stay accepted.
+- [checklists/simple-batch.md](checklists/simple-batch.md) (1.8.4): "Secret" Bait (step 5) and the Wide-Brimmed Fishing
+  Hat (steps 8, 9: its report line, its lure, the 30-second wait after fishing mode puts it on), once the items are
+  found.
 
 ## 1.6.0 (released 2026-11-23)
 
@@ -118,8 +121,9 @@ into `main` (`993cd6a`), tag `1.5.1`, GitHub release and CurseForge upload (`One
   2026-11-20 without an in-game check (`specs/020-camp-buffs/verification.md`, checklist
   [checklists/camp-buffs.md](checklists/camp-buffs.md)). V67 rests on a measurement outside the game: a place with
   a part costs about 1.4 times a place without, and the 500 busiest real places in one record stay under the 32 KB
-  (22.8 KB without parts, 27.2 to 31.2 KB with them). To check in play after the release: V62, V63, and V67's size
-  line in `/okf debug` once the own record holds places with parts again.
+  (22.8 KB without parts, 27.2 to 31.2 KB with them). V62 confirmed in play on 2026-12-04 (both auras up, casts in
+  the part of mask 3). To check in play after the release: V63, and V67's size line in `/okf debug` once the own
+  record holds places with parts again.
 - Spec 021 (`specs/021-cumulative-skill-filter`): the Skill filter of both catch pages sums the chosen range and
   every lower one, the miss rate comes from the chosen range alone; merged into `develop` on 2026-11-20 (pull
   request #14). No `VERIFY` marker; checked in game the same day

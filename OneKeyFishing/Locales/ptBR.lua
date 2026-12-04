@@ -19,7 +19,8 @@ ns.AddTranslation("ptBR", "Português", function(L)
     L["Fishing pole: automatic (best in bags)."] = "Vara de pesca: automática (a melhor nas bolsas)."
     L["Removed from fishing gear."] = "Removido do equipamento de pesca."
     L["No fishing pole found in your bags."] = "Nenhuma vara de pesca encontrada nas suas bolsas."
-    L["%d fishing item(s) are not in your bags."] = "%d item(ns) de pesca não está(ão) nas suas bolsas."
+    L["Not in your bags: %s"] = "Não estão nas suas bolsas: %s"
+    L["Not in your bags."] = "Este item não está nas suas bolsas."
     L["No free bag space to take off %s."] = "Sem espaço livre nas bolsas para remover %s."
     L["Fishing mode needs a free bag slot for %s."] = "O modo de pesca precisa de um espaço livre nas bolsas para %s."
     L["an item"] = "um item"
@@ -162,6 +163,10 @@ ns.AddTranslation("ptBR", "Português", function(L)
         "Capturas por hora de pesca. Atualizado a cada lançamento e com Atualizar."
     L["Items caught, at the higher of vendor and auction price; with few lots listed, the vendor price."] =
         "Itens pescados, pelo maior entre o preço do vendedor e o de leilão; com poucos lotes, o preço do vendedor."
+    L["Each catch keeps the price of the moment it was caught."] =
+        "Cada captura mantém o preço do momento em que foi pescada."
+    L["Waiting for a fresh auction price (up to 7 days): %d"] =
+        "Aguardando um preço de leilão recente (até 7 dias): %d"
     L["Value per hour of fishing time. Updated with every cast and with Refresh."] =
         "Valor por hora de pesca. Atualizado a cada lançamento e com Atualizar."
 
@@ -243,16 +248,18 @@ ns.AddTranslation("ptBR", "Português", function(L)
     L["Fishing pole"] = "Vara de pesca"
     L["Use the best pole automatically"] = "Usar a melhor vara automaticamente"
     L["Add an item"] = "Adicionar um item"
-    L["Easiest: close this window and Alt+Click an item in your bags or on the character panel."] =
-        "Mais fácil: feche esta janela e use Alt+Clique em um item nas suas bolsas ou no painel do personagem."
-    L["Alt+Click it again to remove it. A fishing pole becomes your chosen pole."] =
-        "Use Alt+Clique de novo para removê-lo. Uma vara de pesca se torna a sua vara escolhida."
-    L["Here you can type an item name, or find all items with a fishing bonus automatically."] =
-        "Aqui você pode digitar o nome de um item ou encontrar automaticamente todos os itens com bônus de pesca."
+    L["Your items"] = "Seus itens"
+    L["Add all"] = "Adicionar todos"
+    L["Lure hat"] = "Chapéu de isca"
+    L["Slot taken by %s"] = "Espaço ocupado por %s"
+    L["No fishing gear in your bags."] = "Nenhum equipamento de pesca nas suas bolsas."
+    L["Add an item from Your items above, or Alt+Click it in your bags when this window is closed."] =
+        "Adicione um item em \"Seus itens\", acima, ou use Alt+Clique nele nas suas bolsas com esta janela fechada."
+    L["Alt+Click it again to remove it. You can also type an item's name."] =
+        "Use Alt+Clique de novo para removê-lo. Você também pode digitar o nome de um item."
     L["Item not found. Check the name, or Alt+Click the item in your bags."] =
         "Item não encontrado. Confira o nome ou use Alt+Clique no item nas suas bolsas."
     L["Add"] = "Adicionar"
-    L["Find fishing items"] = "Encontrar itens de pesca"
     L["Added %d item(s)."] = "%d item(ns) adicionado(s)."
     L["No new items with a fishing bonus found."] = "Nenhum item novo com bônus de pesca encontrado."
     L["Extra fishing gear"] = "Equipamento de pesca extra"
@@ -463,6 +470,10 @@ ns.AddTranslation("ptBR", "Português", function(L)
     L["Level"] = "Nível"
     L["No subzone"] = "Sem subzona"
     L["Safe for me: %s"] = "Seguro para mim: %s"
+    L["A town of the Alliance"] = "Uma cidade da Aliança"
+    L["A town of the Horde"] = "Uma cidade da Horda"
+    L["Every spot here is in a town of the other faction."] =
+        "Todos os pontos daqui ficam em uma cidade da outra facção."
     L["On"] = "Sim"
     L["Off"] = "Não"
     L["Continent: %s"] = "Continente: %s"

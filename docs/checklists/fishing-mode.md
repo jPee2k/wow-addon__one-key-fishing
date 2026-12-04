@@ -99,8 +99,8 @@ water where mobs can attack (for the combat steps); the auction house for the pr
   helmet. With no previous helmet, the hat goes back to the bags.
 - [x] **Remove.** (re-run after spec 008) Alt+Click the hat again. Expected: it leaves the list; the next mode entry
   does not equip it.
-- [ ] **Find fishing items.** (re-run after spec 008) Press the button on the gear page with a fishing-bonus item in the
-  bags. Expected: the item is added; pressing again adds nothing new.
+- [ ] ~~**Find fishing items.**~~ Replaced by spec 037: the button is gone; "Your items" and **Add all** on the gear
+  page are checked in [simple-batch.md](simple-batch.md), step 2.
 - [x] **Leaving during a cast.** (re-run after spec 008) Cast, then press the toggle key while the bobber is out.
   Expected: the mode ends and the gear is restored once the cast ends.
   2026-11-11 (game 70888, after specs 009-011): first view, chosen items, remove and leaving during a cast as

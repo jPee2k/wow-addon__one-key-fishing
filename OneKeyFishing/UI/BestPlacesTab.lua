@@ -53,15 +53,23 @@ local function Cells(element)
         cells.level = ("%d-%d"):format(place.levels.min, place.levels.max)
         cells.levelColor = ns.BestPlaces.Unsafe(place) and RED or nil
     end
+    cells.nameColor = place.town and RED or nil -- a town of the other faction (spec 037)
     return cells
 end
 
 -- A row's tooltip: the place, the items that bring the most gold (FR-009), the players, the unpriced share.
 local function ShowTooltip(row)
     local element = row.element
+    if element.kind == "note" then
+        return
+    end
     local place = element.place
     GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
     GameTooltip:AddLine(element.kind == "zone" and place.name or (element.zone .. " - " .. place.name))
+    if place.town then
+        GameTooltip:AddLine(place.town == "Alliance" and L["A town of the Alliance"] or L["A town of the Horde"],
+            RED[1], RED[2], RED[3])
+    end
     for _, item in ipairs(place.top or {}) do
         GameTooltip:AddLine(L["%s: %s chance, %s each, %d%% of the gold"]:format(ns.ItemDisplay(item.itemID),
             ns.Catalog.ChanceText(item.chance), ns.FormatMoney(item.price), math.floor(item.share * 100 + 0.5)),
@@ -174,7 +182,11 @@ function BestPlacesTab.Refresh(retain)
     for _, zone in ipairs(zones) do
         zone.name = ns.Catalog.ZoneName(zone.mapID)
     end
-    page.places.Show(zones, function(zone) return ns.BestPlaces.Spots(zone.mapID, current) end, retain)
+    page.places.Show(zones, function(zone)
+        local places, note = ns.BestPlaces.Spots(zone.mapID, current)
+        -- The note's text is read at draw time (the language is set after the files load).
+        return places, note == "hostileTowns" and L["Every spot here is in a town of the other faction."] or nil
+    end, retain)
     if state == "building" then
         page.status:SetText(L["Counting the catch..."])
     else

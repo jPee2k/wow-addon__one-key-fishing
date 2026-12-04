@@ -50,6 +50,7 @@ GameData\NpcNames.lua
 GameData\Bobber.lua
 GameData\Lures.lua
 GameData\LureEnchants.lua
+GameData\LureHats.lua
 GameData\Luremaster.lua
 GameData\CampBonuses.lua
 GameData\FishedQuestItems.lua
@@ -63,6 +64,7 @@ GameData\SoundKits.lua
 GameData\Continents.lua
 GameData\ZoneLevels.lua
 GameData\ZoneFactions.lua
+GameData\TownFactions.lua
 # Core: events, the message bus, saved variables, shared data
 Core\Core.lua
 Core\Data.lua
@@ -81,6 +83,7 @@ Fishing\Skill.lua
 Fishing\Camp.lua
 Fishing\Luremaster.lua
 Catch\Stats.lua
+Catch\Receipt.lua
 # Sounds: the fishing sounds (Fishing/Sound.lua reads the messages of Catch.lua and Action.lua)
 Fishing\Sound.lua
 # Catch database

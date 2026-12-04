@@ -48,11 +48,26 @@ local function ColumnTime(column, seconds)
 end
 
 -- Sections and rows; `key` names a row's cells in frame.cells. A row's text(c) gets the column context:
--- c.bucket, c.column, c.liveMode, c.liveCast (seconds not yet in the bucket), c.value (Stats.GetValue).
+-- c.bucket, c.column, c.liveMode, c.liveCast (seconds not yet in the bucket), c.value (Stats.GetValue: the value
+-- recorded when the catches were made, spec 035). A row's `tip` is a text, or a function that returns the tooltip's
+-- lines when it is shown.
 -- `live` rows are updated every second while the timer runs; the rest only on events. Built by Create(): the
 -- labels need the language, which is set after the files load.
 local ROWS
 local function BuildRows()
+    -- The Value row's tooltip (spec 035): the price rule, that a catch keeps the price of its moment, and, while
+    -- catches still wait for a fresh auction price (Catch/Receipt.lua), how many pieces. The sum carries no mark.
+    local function ValueTip()
+        local lines = {
+            L["Items caught, at the higher of vendor and auction price; with few lots listed, the vendor price."],
+            L["Each catch keeps the price of the moment it was caught."],
+        }
+        local open = ns.Stats.OpenPieces()
+        if open > 0 then
+            table.insert(lines, (L["Waiting for a fresh auction price (up to 7 days): %d"]):format(open))
+        end
+        return lines
+    end
     return {
         { section = L["Time"] },
         { key = "timeFishing", label = L["Time fishing"], live = true,
@@ -95,8 +110,8 @@ local function BuildRows()
                 return tostring(pieces)
             end },
         { section = L["Money"] },
-        { key = "value", label = L["Value"],
-            tip = L["Items caught, at the higher of vendor and auction price; with few lots listed, the vendor price."],
+        -- The receipt (spec 035): what the catches were worth when they were made.
+        { key = "value", label = L["Value"], tip = ValueTip,
             text = function(c) return ns.FormatMoney(c.value) end },
         { key = "goldPerHour", label = L["Gold per hour"],
             tip = L["Value per hour of fishing time. Updated with every cast and with Refresh."],
@@ -115,8 +130,13 @@ local CreateText = ns.CreateText -- UI/Widgets.lua
 local function ShowRowTooltip(self)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     GameTooltip:AddLine(self.label)
-    if self.tip then
-        GameTooltip:AddLine(self.tip, 1, 1, 1, true)
+    local tip = self.tip
+    if type(tip) == "function" then
+        for _, line in ipairs(tip()) do
+            GameTooltip:AddLine(line, 1, 1, 1, true)
+        end
+    elseif tip then
+        GameTooltip:AddLine(tip, 1, 1, 1, true)
     end
     GameTooltip:Show()
 end
@@ -418,6 +438,8 @@ local function Create()
             end
         end)
         line:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        -- A chat link click gives the item's link (spec 037); the line has no other click.
+        line:SetScript("OnMouseUp", function(self, button) ns.LinkItemClick(self.itemID, button) end)
         f.itemLines[i] = line
     end
 
@@ -653,7 +675,8 @@ function StatsFrame.Refresh()
             line.icon:SetTexture(icon)
             line.name:SetText(text)
             line.count:SetText("x" .. items[itemID])
-            line.value:SetText(ns.Prices.FormatValue(itemID, items[itemID]))
+            -- what the item's pieces were worth when they were caught (spec 035), so the lines add up to Value
+            line.value:SetText(ns.FormatMoney(ns.Stats.GetItemValue(total, itemID)))
             line:Show()
         else
             line:Hide()

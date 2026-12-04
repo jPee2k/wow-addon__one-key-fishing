@@ -7,13 +7,18 @@
 -- math.floor. A test that fails only because of some other 5.3 difference is fixed in the test or the stub.
 --
 -- Test helpers: test(name, fn), eq, near, and with(changes, fn): game data set for one body and put back after it,
--- also when it fails (spec 031); auctionator_api(prices): a stand-in for Auctionator's API.
+-- also when it fails (spec 031); auctionator_api(prices, ages): a stand-in for Auctionator's API.
 --
 -- Game data a test can set (before load_addon() where a module reads it at load time):
---   bag_items[itemID] = count           C_Item.GetItemCount
+--   bag_items[itemID] = count           C_Item.GetItemCount (plus 1 for a worn item, as the game counts it)
 --   worn_items[itemID] = true           C_Item.IsEquippedItem
+--   item_stats[itemID] = { ITEM_MOD_FISHING_SHORT = 5 }   C_Item.GetItemStats (nil: the stats are not given)
+--   item_tooltip_lines[itemID] = { "...", ... }   C_TooltipInfo.GetItemByID's left texts (nil: no tooltip data)
+--   modified_clicks[action] = true      IsModifiedClick(action), e.g. "CHATLINK" (specs/037-simple-batch)
+--   inserted_links, insert_link_result  ChatFrameUtil.InsertLink's calls (read) and its answer (default true)
 
 --   item_cooldowns[itemID] = { start, duration }   C_Container.GetItemCooldown
+--   slot_cooldowns[slot] = { start, duration }      GetInventoryItemCooldown (else the worn item's item_cooldowns)
 --   item_prices[itemID] = copper        vendor price from C_Item.GetItemInfo
 --   weapon_enchant = true               GetWeaponEnchantInfo (a lure on the pole)
 --   in_combat = true                    InCombatLockdown
@@ -395,12 +400,17 @@ function with(changes, fn)
 end
 
 -- A stand-in for Auctionator's public API with both functions the addon needs (`prices`: item ID -> price). A test
--- sets it as the global `Auctionator` (nil until then, as in a game without the addon) and back to nil.
-function auctionator_api(prices)
-    return { API = { v1 = {
+-- sets it as the global `Auctionator` (nil until then, as in a game without the addon) and back to nil. With `ages`
+-- (item ID -> whole days) the API also has GetAuctionAgeByItemID (spec 035); without, it lacks that function.
+function auctionator_api(prices, ages)
+    local v1 = {
         GetAuctionPriceByItemID = function(_, itemID) return prices and prices[itemID] end,
         RegisterForDBUpdate = function() end,
-    } } }
+    }
+    if ages then
+        v1.GetAuctionAgeByItemID = function(_, itemID) return ages[itemID] end
+    end
+    return { API = { v1 = v1 } }
 end
 
 -- assert(actual == expected) with both values in the message.
@@ -578,6 +588,22 @@ end
 
 function Frame:IsShown()
     return self.shown
+end
+
+-- Keyboard focus, one frame at a time (focused_frame, read or set): SetFocus, ClearFocus, HasFocus.
+focused_frame = nil
+function Frame:SetFocus()
+    focused_frame = self
+end
+
+function Frame:ClearFocus()
+    if focused_frame == self then
+        focused_frame = nil
+    end
+end
+
+function Frame:HasFocus()
+    return focused_frame == self
 end
 
 -- Visible: shown, and every parent too (a page in the closed Settings panel is shown but not visible).
@@ -1364,6 +1390,17 @@ C_Spell = {
 }
 
 C_TooltipInfo = {
+    GetItemByID = function(itemID)
+        local texts = item_tooltip_lines[itemID]
+        if not texts then
+            return nil
+        end
+        local lines = {}
+        for _, text in ipairs(texts) do
+            table.insert(lines, { leftText = text })
+        end
+        return { lines = lines }
+    end,
     GetHyperlink = function(link)
         local npcID = tonumber(tostring(link):match("^unit:Creature%-0%-0%-0%-0%-(%d+)%-"))
         local name = npcID and tooltip_names[npcID]
@@ -1412,9 +1449,23 @@ function UnitFactionGroup(unit)
     end
 end
 
+-- The item stats and the tooltip data of an item (specs/037-simple-batch R1).
+item_stats, item_tooltip_lines = {}, {}
+-- The client's constant fishing bonus line (GlobalStrings, enUS); a test sets another language's.
+TOOLTIP_ITEM_STAT_SKILL_FISHING_INCREASE = "Equip: Increased Fishing +%1$d."
+
+-- The item ID of an item string or link ("item:6365", "|Hitem:6365:...|h"), or of a number.
+local function ItemOf(item)
+    return tonumber(item) or tonumber(tostring(item):match("item:(%d+)"))
+end
+
 C_Item = {
+    -- The game counts the worn items too.
     GetItemCount = function(itemID)
-        return bag_items[itemID] or 0
+        return (bag_items[itemID] or 0) + (worn_items[itemID] and 1 or 0)
+    end,
+    GetItemStats = function(link)
+        return item_stats[ItemOf(link)]
     end,
     IsEquippedItem = function(itemID)
         return worn_items[itemID] == true
@@ -1448,6 +1499,10 @@ C_Item = {
     end,
     DoesItemExistByID = function(item)
         return not unknown_items[tonumber(item)]
+    end,
+    -- No request is sent by this one (C_Item.GetItemInfo asks the server for an item that is not cached).
+    IsItemDataCachedByID = function(item)
+        return not item_info_missing[tonumber(item)]
     end,
     RequestLoadItemDataByID = function(item)
         requested_items[tonumber(item)] = true
@@ -1876,12 +1931,25 @@ C_RestrictedActions = {
     end,
 }
 
+-- The links the addon hands to the chat box (specs/037-simple-batch R15), and the game's answer: true when a box
+-- took it.
+inserted_links, insert_link_result = {}, true
 ChatFrameUtil = {
     AddMessageEventFilter = function(event, fn)
         chat_filters[event] = chat_filters[event] or {}
         table.insert(chat_filters[event], fn)
     end,
+    InsertLink = function(text)
+        table.insert(inserted_links, text)
+        return insert_link_result
+    end,
 }
+
+-- The modified clicks the player holds: modified_clicks.CHATLINK = true is a Shift+Left Click by default.
+modified_clicks = {}
+function IsModifiedClick(action)
+    return modified_clicks[action] == true
+end
 
 -- True when a chat filter added for `event` hides a line with these event arguments (the text first).
 function filter_hides(event, ...)
@@ -2605,6 +2673,17 @@ function GetInventoryItemID(unit, slot)
     if unit == "player" then
         return inventory[slot]
     end
+end
+
+-- The cooldown of a worn item by its slot: slot_cooldowns[slot], else the worn item's item_cooldowns (the slot shows
+-- the item's use cooldown too, and the one of putting it on, which the item ID does not: seen 2026-12-04).
+slot_cooldowns = {}
+function GetInventoryItemCooldown(unit, slot)
+    local cooldown = unit == "player" and (slot_cooldowns[slot] or item_cooldowns[inventory[slot]])
+    if cooldown then
+        return cooldown[1], cooldown[2], 1
+    end
+    return 0, 0, 1
 end
 
 function IsSpellKnown(spellID)

@@ -1,5 +1,6 @@
--- ItemHooks: Alt+Click an item (bags, character panel) to add it to or remove it from the fishing gear,
--- a line in item tooltips showing its fishing gear status, and the zones an item is caught in (Catalog.lua).
+-- ItemHooks: Alt+Click an item (bags, character panel) to add it to or remove it from the fishing gear (an item the
+-- player has: specs/037-simple-batch research R11), a line in item tooltips showing its fishing gear status, and the
+-- zones an item is caught in (Catalog.lua).
 local _, ns = ...
 local L = ns.L
 
@@ -70,7 +71,9 @@ local function OnItemTooltip(tooltip, data)
     end
     if ns.Gear.IsFishingGear(itemID) then
         AddColored(tooltip, L["OneKeyFishing: fishing gear (Alt+Click to remove)"])
-    elseif ns.IsFishingPole(itemID) or ns.GetFishingBonus(itemID) > 0 then
+    elseif ns.Gear.Has(itemID) and (ns.IsFishingPole(itemID) or ns.IsLureHat(itemID)
+        or ns.GetFishingBonus(itemID) > 0) then
+        -- Only for an item the player has: the Alt+Click adds nothing else (FR-010).
         AddColored(tooltip, L["OneKeyFishing: Alt+Click to add to fishing gear"])
     end
 end

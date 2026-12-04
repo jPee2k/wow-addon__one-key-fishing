@@ -19,7 +19,8 @@ ns.AddTranslation("zhCN", "简体中文", function(L)
     L["Fishing pole: automatic (best in bags)."] = "鱼竿：自动（背包中最好的）。"
     L["Removed from fishing gear."] = "已从钓鱼装备中移除。"
     L["No fishing pole found in your bags."] = "背包中没有找到鱼竿。"
-    L["%d fishing item(s) are not in your bags."] = "有%d件钓鱼装备不在背包中。"
+    L["Not in your bags: %s"] = "不在背包中：%s"
+    L["Not in your bags."] = "该物品不在背包中。"
     L["No free bag space to take off %s."] = "背包没有空位，无法卸下%s。"
     L["Fishing mode needs a free bag slot for %s."] = "钓鱼模式需要一个背包空位来放%s。"
     L["an item"] = "一件物品"
@@ -147,6 +148,10 @@ ns.AddTranslation("zhCN", "简体中文", function(L)
         "按钓鱼时间计算的每小时渔获。每次抛竿和点击刷新时更新。"
     L["Items caught, at the higher of vendor and auction price; with few lots listed, the vendor price."] =
         "钓到的物品价值，取商人价格与拍卖价格中较高者；挂单少时用商人价格。"
+    L["Each catch keeps the price of the moment it was caught."] =
+        "每次渔获保留钓到时的价格。"
+    L["Waiting for a fresh auction price (up to 7 days): %d"] =
+        "等待新的拍卖价格（最多7天）：%d"
     L["Value per hour of fishing time. Updated with every cast and with Refresh."] =
         "按钓鱼时间计算的每小时价值。每次抛竿和点击刷新时更新。"
 
@@ -226,16 +231,17 @@ ns.AddTranslation("zhCN", "简体中文", function(L)
     L["Fishing pole"] = "鱼竿"
     L["Use the best pole automatically"] = "自动使用最好的鱼竿"
     L["Add an item"] = "添加物品"
-    L["Easiest: close this window and Alt+Click an item in your bags or on the character panel."] =
-        "最简单的方法：关闭此窗口，然后在背包或角色面板中 Alt+点击 物品。"
-    L["Alt+Click it again to remove it. A fishing pole becomes your chosen pole."] =
-        "再次 Alt+点击 即可移除。鱼竿会成为你选定的鱼竿。"
-    L["Here you can type an item name, or find all items with a fishing bonus automatically."] =
-        "可以在这里输入物品名称，或自动查找所有带钓鱼加成的物品。"
+    L["Your items"] = "你的物品"
+    L["Add all"] = "全部添加"
+    L["Lure hat"] = "鱼饵帽"
+    L["Slot taken by %s"] = "栏位已被%s占用"
+    L["No fishing gear in your bags."] = "背包中没有钓鱼装备。"
+    L["Add an item from Your items above, or Alt+Click it in your bags when this window is closed."] =
+        "从上方的“你的物品”中添加物品，或关闭此窗口后在背包中 Alt+点击 该物品。"
+    L["Alt+Click it again to remove it. You can also type an item's name."] = "再次 Alt+点击 即可移除。也可以输入物品名称。"
     L["Item not found. Check the name, or Alt+Click the item in your bags."] =
         "未找到物品。请检查名称，或在背包中 Alt+点击 该物品。"
     L["Add"] = "添加"
-    L["Find fishing items"] = "查找钓鱼物品"
     L["Added %d item(s)."] = "已添加%d件物品。"
     L["No new items with a fishing bonus found."] = "没有找到新的带钓鱼加成的物品。"
     L["Extra fishing gear"] = "其他钓鱼装备"
@@ -430,6 +436,9 @@ ns.AddTranslation("zhCN", "简体中文", function(L)
     L["Level"] = "等级"
     L["No subzone"] = "无子区域"
     L["Safe for me: %s"] = "对我安全：%s"
+    L["A town of the Alliance"] = "联盟的城镇"
+    L["A town of the Horde"] = "部落的城镇"
+    L["Every spot here is in a town of the other faction."] = "这里的所有钓点都在另一阵营的城镇中。"
     L["On"] = "开"
     L["Off"] = "关"
     L["Continent: %s"] = "大陆：%s"

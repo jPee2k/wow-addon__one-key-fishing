@@ -30,7 +30,7 @@ One fishing round:
 | Action key | `Cast` | Fishing is cast, the bobber lands |
 | (wait for the splash) | `Hook!` | |
 | Action key | `Hook!` | The bobber is hooked, the fish is looted |
-| Action key | `Apply lure` | The pole had no lure: a lure from your bags is applied |
+| Action key | `Apply lure` | The pole had no lure: your worn Wide-Brimmed Fishing Hat, or a lure from your bags, puts one on |
 | Action key | `Open` | A clam you caught is opened |
 | Action key | `Cast` | The next cast |
 
@@ -43,8 +43,11 @@ One fishing round:
 ## What the addon does
 
 - **One key** for everything: cast, hook, loot. The same key applies a lure (the best one that is not on
-  cooldown and that your Fishing skill is high enough for, Camper's Lure from a Fishing Rack included) and opens
-  fished clams when needed.
+  cooldown and that your Fishing skill is high enough for, Camper's Lure from a Fishing Rack and "Secret" Bait
+  included) and opens fished clams when needed. A **Wide-Brimmed Fishing Hat** you wear comes first: the key uses the
+  hat to put its lure on your pole, and takes a lure from your bags only while the hat is on cooldown. In the half
+  minute after fishing mode puts the hat on (the game's cooldown for a newly worn item), the key waits for the hat
+  instead.
 - **Fishing mode**: one toggle that sets everything up (auto loot, the interact icon over the bobber, gear,
   camera) and puts it all back afterwards, also after a `/reload`, a disconnect or a crash.
 - **Gear swap**: the best pole in your bags (or the one you chose) plus your fishing items. On exit only the slots
@@ -55,7 +58,7 @@ One fishing round:
   account, the next Fishing rank and the warnings, in three colours, at a place you choose; each has its own switch
   (see [Notifications](#notifications)).
 - **Statistics**: casts, catches, misses, fishing time and the value of the catch, per session, per zone and in
-  total.
+  total. A catch keeps the value it had when it was caught.
 - **What can be caught here**: the items of the spot you stand at, with their chance, pieces per catch and price,
   from your own catches, the catch database that comes with the addon and the catches of the addon users you play
   with.
@@ -86,12 +89,19 @@ by item level).
 
 To choose your own items:
 
-- **Alt+Click** an item in your bags or on the character panel to add it to your fishing gear. Alt+Click it again
-  to remove it. A fishing pole becomes your chosen pole; any other item (hat, boots, gloves, ring...) is added to
-  the list of extra items.
-- Or open **Options → AddOns → OneKeyFishing → Fishing gear**: **Use the best pole automatically** clears the
-  chosen pole; type an item name or paste a link and press **Add**; **Find fishing items** adds every item with a
-  Fishing bonus that you wear or carry.
+- Open **Options → AddOns → OneKeyFishing → Fishing gear**. **Your items** lists the fishing poles and the items
+  with a Fishing bonus you carry or wear (with their bonus and slot), and a Wide-Brimmed Fishing Hat (**Lure hat**).
+  **Add** puts one into your fishing gear (a pole becomes your chosen pole); **Add all** adds every item but the
+  poles. **Extra fishing gear** above it scrolls, so any number of items fits; **Remove** takes one out. **Use the
+  best pole automatically** clears the chosen pole. You can also type an item name or paste a link and press **Add**.
+- Or **Alt+Click** an item in your bags or on the character panel (with the settings closed, or in a bag addon's
+  window) to add it to your fishing gear; Alt+Click it again to remove it. Only items you have can be added: an
+  Alt+Click on an item link in chat says "Not in your bags.".
+- Two items for one slot (a Lucky Fishing Hat and a Wide-Brimmed Fishing Hat, or a third trinket): the first one in
+  the list is worn, and the other one is greyed, with "Slot taken by" and the item that takes its slot. Remove the
+  first one to wear the other.
+- When fishing mode starts and an item of your list is not in your bags (sold, banked), the chat names it: "Not in
+  your bags: ...".
 
 Example: you add *Nat Pagle's Extreme Anglin' Boots* and *Lucky Fishing Hat*. When fishing mode starts, the addon
 puts on the pole, the boots and the hat. On exit it puts back your weapons, your normal boots and your normal
@@ -111,6 +121,11 @@ bottom, **Statistics**, **What can be caught here**, **Catch catalog** and **Bes
 Shift+Click open it on the one you used last, the menu's **Statistics** and the settings' **Open statistics** on the
 Statistics tab.
 
+Shift+Click an item in the addon's lists (**What can be caught here**, the catalog, the statistics' top catches and
+the two lists of the Fishing gear page) to put its link into the chat box, or at the auction house into its search
+box, as with an item in your bags. The other way works too: click into the catalog's search box, then Shift+Click an
+item in your bags or an item link in the chat, and its name goes into the search.
+
 - **Session**, **This zone** and **All time** columns in three sections: **Time** (time fishing, time casting),
   **Results** (casts, catches, nothing caught, cut short, catches per hour; and, once you fished with a [camp
   bonus](#camp-bonus), casts with a camp bonus and bonus catches; once the [Luremaster](#luremaster) talent brought
@@ -123,8 +138,19 @@ Statistics tab.
   finished since 1.8.1, **Casts** is the three together (a cast still running is already in Casts; older statistics
   keep their recasts in Nothing caught). Hover a row name to see how it is counted. Decimal numbers use your game
   client's separator (2,5 on a German client), whatever the interface language.
-- **Top catches** and **zones** of all time. Items your game client does not know yet are counted too and show by
-  their number until the game knows them.
+- **Value is a receipt.** Each catch keeps the value it had at the moment it was caught (the higher of the vendor
+  and the auction price then), so **Value**, **Gold per hour** and **Luremaster value** do not move when prices
+  change later: two fish caught while one sold for 2 gold stay 4 gold. Only a catch made without a fresh price can
+  change, once: when the item's auction price was older than a day (or missing, or resting on few lots), the catch
+  is valued at the price known then and takes the first fresh price that comes within 7 days, from your next scan or
+  Auctionator's (also one made on another character, at this character's next login); after 7 days it stays as it
+  is. The tooltip of the **Value** row says how many pieces still wait. Items that cannot be sold at auction, junk,
+  and every catch made with auction prices off are fixed at once; only an item your game client does not know yet
+  is recorded without its vendor price and takes it once the game sends the item's data. The catches made before this change were valued
+  once, at the prices of the day of the update.
+- **Top catches** and **zones** of all time. A Top catches line shows what the item's pieces were worth when they
+  were caught; the lines add up to the all-time Value. Items your game client does not know yet are counted too and
+  show by their number until the game knows them.
 - **Refresh** recomputes everything now. Otherwise the numbers change only when something happens (a cast, a
   catch, a miss, a zone change, an auction scan); only the time rows tick while you fish. The session shows
   `H:MM:SS`, the zone and all-time columns `1h 23m`.
@@ -236,7 +262,9 @@ vendor price and your auction prices) times the catches an hour of casting bring
   that a quarter or more of the catch there has no price: the real gold may be higher.
 - **Filters**: **Skill** (your range by default; pick another to see what you will earn later), **Source**, **Safe
   for me** (on: the zones and capitals of the other faction are hidden, and any zone more than 3 levels above you,
-  contested zones only by their level; off: they show, their level in red), **Water** or **Camp bonus** as on the other tabs,
+  contested zones only by their level; off: they show, their level in red; inside a contested zone, the spots in a
+  town of the other faction, such as Tarren Mill or Southshore, are hidden with it on and shown in red with it off,
+  their tooltip naming the side; a zone whose every spot is such a town says so when you open it), **Water** or **Camp bonus** as on the other tabs,
   **Kinds** (hidden kinds do not count in the gold, so hiding Containers shows what fish alone earn) and
   **Continent** (all, Kalimdor or the Eastern Kingdoms). Safe for me and Continent are kept for each character,
   the kinds for the account, the others start over at every login.
@@ -281,7 +309,8 @@ enchanting dust.
   item: a Bloated fish or a second item in the loot; quest fish, which can come beside a fish without a bonus, do
   not count) show at the end of **Results** once you fished with a camp bonus.
 - **Camper's Lure**, from a placed Fishing Rack (+60, needs Fishing 50), is applied by the fishing key like any other
-  lure: after the +75 lures and before the +50 ones.
+  lure: after the +75 lures and before the +50 ones. "Secret" Bait (+25, no skill needed) comes after the Shiny
+  Bauble.
 
 ## Luremaster
 
@@ -429,15 +458,17 @@ is shown with **(few lots)** and the catch value uses the vendor price instead.
 The tooltip of an item in the statistics window's lists shows this price as **Auction price (OneKeyFishing)**. An
 auction addon's own line in the same tooltip may differ: it usually shows the single cheapest auction.
 
-The catch value uses the higher of the vendor and the auction price. To use vendor prices only, turn off **Use
-auction prices for catch value** on the **Auction prices** settings page (it switches Auctionator's prices off as
-well).
+The catch value uses the higher of the vendor and the auction price at the moment of the catch (see **Value is a
+receipt** under [Statistics](#statistics)). To use vendor prices only, turn off **Use auction prices for catch
+value** on the **Auction prices** settings page (it switches Auctionator's prices off as well); catches already
+made keep their value.
 
 ### Prices from Auctionator
 
 When the [Auctionator](https://www.curseforge.com/wow/addons/auctionator) addon is installed and enabled for the
 character, OneKeyFishing takes the auction prices from it. Scan the auction house with Auctionator as you do anyway;
-the statistics window, the catalog and the catch values follow at once, without a reload.
+the catalog and the price lists follow at once, without a reload, new catches are valued at its prices, and a catch
+that waited for a fresh price takes it.
 
 - **Which price**: Auctionator's price when it has one for the item (at any age); otherwise the price of the
   addon's own earlier scan, with its **(few lots)** rule; otherwise the vendor price. A catch is never valued below

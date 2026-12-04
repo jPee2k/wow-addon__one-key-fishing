@@ -5,24 +5,20 @@ What is not built yet. Built features are listed in `CHANGELOG.md` (released and
 work starts, and every feature must keep the addon's rule: every game action is a real key press, nothing reacts
 to the bobber by itself.
 
-The items are in three groups (the author's order, 2026-12-02): what players need most, improvements, and what is
-simple to build. Within a group the most important item comes first. Items that one spec can take together are one
+The items are in two groups (the author's order, 2026-12-02): what players need most, and improvements; the third,
+what was simple to build, was built in spec 037. Within a group the most important item comes first. Items that one spec can take together are one
 entry with its parts. An item marked "an idea, not decided" needs a decision before its spec.
 
 ## Open items
 
 ### What players need most
 
-- **The catch's value as a receipt** (the author's request, 2026-12-02): the statistics' value of the catch is
-  computed at read time from today's prices (`Catch/Stats.lua`, `Stats.GetValue` through `Catch/Prices.lua`,
-  [catch-and-stats.md](architecture/catch-and-stats.md)), so it moves with the auction house: two fish caught when one
-  sold for 2 gold show 4 gold today and 2 gold tomorrow when it sells for 1. The author wants a fixed sum, like a
-  receipt: each catch keeps the value it had when it was caught, and the money earned stays 4 gold. Direction: a new
-  saved field per bucket (session, zone, all time) that adds each catch's value at the price of that moment, read by
-  the statistics instead of today's prices. To decide in its spec: which value is recorded (the higher of vendor and
-  auction, as today, or the auction price alone), what the catches recorded before the change show (today's price as
-  now, or nothing), whether the talent's and the camp's extras keep their own sums, what an auction scan done later
-  changes (nothing for past catches), and the saved field's shape (`DB_SCHEMA`).
+- **Best catches instead of Top catches** (spec 036, after the catch's value as a receipt, spec 035, which is built
+  and keeps the recorded sum per item this list reads; the author's request, 2026-12-02): the statistics
+  tab's list of the items caught most often becomes a list of the best ones, in an order the player chooses and the
+  account remembers: by quality (the default), by the price per piece, or by rarity (the catalog's chance, the lowest
+  first), for all time (the default) or for the session; no junk. The plan and the agreed decisions:
+  [research/best-catches-plan.md](research/best-catches-plan.md).
 - **The statistics window** (one spec for both parts: both change the window's layout, `UI/StatsFrame.lua`):
   - *A compact statistics window* (the author's request, 2026-12-02): a button with an arrow next to the window's
     close button folds the statistics window down to the session's essentials (what was caught, the time fished, the
@@ -32,7 +28,8 @@ entry with its parts. An item marked "an idea, not decided" needs a decision bef
   - *Interface optimization*: the statistics window's lists take the room the window has. Since spec 031 a hidden row
     of the table (the camp bonus and the Luremaster rows) leaves no gap and gives its room to Top catches, up to 8
     lines; with all four rows hidden, Zones moves up 18 px (36 px before the always-shown "Cut short" row of spec 032)
-    and that room stays empty above the buttons (nothing overlaps). Direction: Top catches takes as many lines as the free height holds, worked out from the window's
+    and that room stays empty above the buttons (nothing overlaps). Direction: Top catches (Best catches after spec
+    036) takes as many lines as the free height holds, worked out from the window's
     geometry instead of a count (6 to 10 today), with Zones kept above the buttons where it is in 1.8.0; later perhaps a
     window the player can resize, its size saved, with both lists following it. The other windows and pages (the catch
     tabs, the settings pages) are looked at the same way in its spec.
@@ -72,8 +69,16 @@ entry with its parts. An item marked "an idea, not decided" needs a decision bef
   only or shared through the catch exchange too; how a container opened by hand, later, or one that was not fished is
   left out; whether the page is a fourth tab or a view of the catalog; where the value of a container in the catch lists
   comes from (its contents' average value).
-- **Price sources** (one spec for both parts: both change where `Catch/Prices.lua` takes a price from and the "Auction
-  prices" settings page):
+- **Price sources** (one spec for its parts: each changes where `Catch/Prices.lua` takes a price from, and the first
+  two the "Auction prices" settings page):
+  - *Prices read from the game's own auction window* (an idea, not decided; from the talk about spec 035, 2026-12-02):
+    when the player puts an item up for sale or searches it in the game's auction window, the game runs the search
+    itself; the addon could read those results as they come (no request of its own, so nothing can jam the auction
+    house) and keep the item's price by the scan's rule. A player who sells through the game's window then gets a
+    fresh price without the addon's scan, and an open catch of spec 035
+    ([research/catch-receipt-plan.md](research/catch-receipt-plan.md), D6) is re-priced by it. To check in game before
+    a spec: which events carry the results of the game's own search, whether the first page is enough for the scan's
+    price rule (the cheapest fifth of the listed pieces), and what happens while Auctionator's prices are in use.
   - *TradeSkillMaster prices* (an idea, not decided): TSM as a price source next to Auctionator, for players who use it
     instead. By the rules of spec 019 ([auction-plan.md](history/auction-plan.md)): optional, only through its public
     API, every call in `pcall`, its presence read at runtime, nothing of its data kept, and no auction request of the
@@ -84,6 +89,15 @@ entry with its parts. An item marked "an idea, not decided" needs a decision bef
     another game mode sees the prices of an auction house that is not its own (Auctionator keeps its prices per mode).
     Waits for the in-game answer to which auction house a player uses in WoW Forever (game modes split by faction, no
     realms; [auction-plan.md](history/auction-plan.md), decision 8).
+- **What the catch really sold for** (an idea, not decided; from the talk about spec 035, 2026-12-02): the receipt of
+  spec 035 is the market price at the catch, not the money received. The statistics could also count what the caught
+  items were sold for: at a vendor, and at auction (the posting through `C_AuctionHouse.PostItem` / `PostCommodity`,
+  the sale by the auction house's notice or its mail). Left out of spec 035
+  ([research/catch-receipt-plan.md](research/catch-receipt-plan.md), section 5) because it is a model of its own: an
+  asking price is not money, a sale may come by mail while the character is offline, the auction house keeps its cut,
+  and fish sent to another character are sold where the statistics do not live. To decide before a spec: whether the
+  sold sum is a number next to Value or replaces it, how a sold piece is tied to a caught one, and whether the
+  statistics stay per character.
 - **Reports for the author** (one spec for both parts: both are read by `npm run harvest`):
   - *Problem reports through the catch exchange* (an idea, not decided): players rarely write bug reports by hand, and
     the addon cannot send anything outside the game, so the shared catch record carries a small report the author's
@@ -103,23 +117,3 @@ entry with its parts. An item marked "an idea, not decided" needs a decision bef
   - *A harvest report after a game patch*: compare item shares before and after the patch in every zone and print the
     zones with a notable difference or new items, so the author knows where `npm run harvest -- --reset <mapID>` is due.
     Today the reset is a manual judgement.
-
-### Simple to build
-
-The three items below touch different files and fit one small spec as a batch (as spec 031 did).
-
-- **Shift-click links for every item the addon shows** (the author's request, 2026-12-02): a shift-click on an item in
-  the addon's lists and tooltips (the catch lists of "What can be caught here", the catalog, the best places, the
-  statistics' top catches, the fishing gear page, the notifications' item links) puts the item's link where the game
-  would: the chat box, the auction house search, and so on. Today only the game's own frames do it; the addon's rows
-  show the item's tooltip on hover. Direction: the game's own `HandleModifiedItemClick(link)` on the row's click (it
-  routes to the chat box or another open receiver as a bag item's click does), checked in game for taint like the
-  addon's other clicks (spec 029).
-- **The Wide-Brimmed Fishing Hat as a lure** (259846, use spell 1265220, enchant 263, +25 for 10 minutes): the fishing
-  key applies only the lures of `GameData/Lures.lua`, which lacks the hat (and "Secret" Bait 268880; Camper's Lure
-  291005 is there since spec 020). The hat is worn, not in the bags: a use of an equipped item with its cooldown. Left
-  out of spec 028 ([research/luremaster-research.md](research/luremaster-research.md), decision L18).
-- **Hostile towns in the best places** (after spec 026): "Safe for me" hides the other faction's zones but not its towns
-  inside contested zones (Tarren Mill and Southshore, Astranaar and Splintertree Post, Theramore and Brackenwall
-  Village, Dalaran). The game's area data marks only Dalaran, so this needs a list of area IDs and their side (by ID,
-  never by name), and a rule for the spots and subzone groups there.

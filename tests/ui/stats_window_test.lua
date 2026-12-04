@@ -11,14 +11,15 @@ local TIME_FISHING, CASTS, CATCHES, MISSES = "timeFishing", "casts", "catches", 
 local CATCHES_PER_HOUR, VALUE, GOLD_PER_HOUR = "catchesPerHour", "value", "goldPerHour"
 local CUT = "cut" -- spec 032
 
--- Fishing mode on, one cast that brings two fish worth 50c each at the auction house.
+-- Fishing mode on, one cast that brings two fish worth 50c each at the auction house. The price is there before the
+-- catch: a catch records its value at the moment it is made (spec 035). It is an old price, so the catch stays open.
+ns.db.prices[FISH] = { price = 50, time = os.time({ year = 2026, month = 10, day = 23, hour = 14, min = 5 }) }
 ns.Mode.IsActive = function() return true end
 ns.Fire("MODE_CHANGED", true)
 ns.Fire("FISHING_CAST_START", 7620)
 loot = { fishing = true, items = { { FISH, 2 } } }
 fire("LOOT_READY")
 loot = nil
-ns.db.prices[FISH] = { price = 50, time = os.time({ year = 2026, month = 10, day = 23, hour = 14, min = 5 }) }
 
 ns.StatsFrame.Toggle()
 local window = _G.OneKeyFishingStatsFrame
@@ -156,17 +157,22 @@ local function redraw()
     tick(window)
 end
 
-test("with Auctionator its price gives the values, and a change shows without a reload", function()
-    local owned = ns.Stats.GetTotal().items[FISH]
-    Auctionator = auctionator
-    auctionator.prices[FISH] = 80
-    redraw()
-    eq(cell(VALUE, 3), ns.FormatMoney(owned * 80), "the all-time value at Auctionator's price")
-    auctionator.prices[FISH] = 200
-    redraw()
-    eq(cell(VALUE, 3), ns.FormatMoney(owned * 200), "the new price after its notice")
-    eq(ns.db.prices[FISH].price, 50, "the addon's own price is untouched")
-end)
+-- Spec 035: the catches above were made with an old own price, so they are open and take the first fresh price
+-- once (the stub has no age function: its price counts as fresh); a later price moves nothing.
+test("with Auctionator the open catches take its price once, shown without a reload; a later change moves nothing",
+    function()
+        local owned = ns.Stats.GetTotal().items[FISH]
+        eq(cell(VALUE, 3), ns.FormatMoney(owned * 50), "recorded at the own price of the catch")
+        Auctionator = auctionator
+        auctionator.prices[FISH] = 80
+        redraw()
+        eq(cell(VALUE, 3), ns.FormatMoney(owned * 80), "the all-time value at Auctionator's price")
+        eq(ns.Stats.OpenPieces(), 0, "the catches are closed")
+        auctionator.prices[FISH] = 200
+        redraw()
+        eq(cell(VALUE, 3), ns.FormatMoney(owned * 80), "a closed catch keeps its value")
+        eq(ns.db.prices[FISH].price, 50, "the addon's own price is untouched")
+    end)
 
 test("the values line names Auctionator; catches without its price are counted with the advice", function()
     eq(window.prices.text, FROM_AUCTIONATOR, "every own catch has its price: no count")

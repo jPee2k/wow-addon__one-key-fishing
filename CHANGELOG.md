@@ -4,6 +4,54 @@ All notable changes to OneKeyFishing are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [1.8.4] - 2026-12-04
+
+### Added
+
+- **Your items** on the Fishing gear page (Options -> AddOns -> OneKeyFishing -> Fishing gear): the poles and fishing
+  items you carry or wear, with their bonus and slot; **Add** puts one into your fishing gear, **Add all** adds them
+  all but the poles. The settings window keeps your bags closed, so this is how the page adds gear without closing it.
+- A **Wide-Brimmed Fishing Hat** you wear puts its lure on your pole: the fishing key uses it first, and takes a lure
+  from your bags only while the hat is on cooldown (in the half minute after fishing mode puts it on, it waits for the
+  hat instead). It is never used from the bags.
+- **"Secret" Bait** is applied like the other lures, after the Shiny Bauble.
+- **Safe for me** in the best places also hides the spots in a town of the other faction inside a contested zone
+  (Tarren Mill, Southshore, Astranaar, Splintertree Post and the others). With it off they show in red, their tooltip
+  naming the side; a zone whose every spot is such a town says so when you open it. The zones' gold per hour does not
+  change.
+- **Shift+Click** an item in "What can be caught here", the catalog, the statistics' top catches or the Fishing gear
+  page to put its link into the chat box or the auction house's search, as with an item in your bags. The other way
+  too: with the catalog's search box active, Shift+Click an item in your bags or a link in the chat to search for it.
+
+### Fixed
+
+- The fishing bonus of poles and fishing items is read the same way in every client language: in German, Russian,
+  Korean and Chinese clients the best pole could be picked wrong. The Wide-Brimmed Fishing Hat no longer counts as
+  +25 (its "Use:" line is not a bonus).
+- The list of extra fishing gear scrolls: items past the 14th were not shown and could not be removed.
+- A grey item on the gear page shows when two items want one slot ("Slot taken by ..."): before, the second one was
+  silently never worn.
+- Fishing mode names the items of your list that are not in your bags, instead of only counting them.
+- Alt+Click adds only an item you have: an Alt+Click on an item link in chat added it before.
+
+### Changed
+
+- **The value of your catch no longer moves with the auction house.** Each catch now keeps the value it had when it
+  was caught, like a receipt: two fish caught while one sold for 2 gold stay 4 gold, whatever the price is tomorrow.
+  **Value**, **Gold per hour**, **Luremaster value** and the sums in **Top catches** of the statistics window read
+  that recorded value. The catalog, the best places and "What can be caught here" still show today's prices.
+- A catch made while the item's auction price was older than a day (or missing, or resting on few lots) takes the
+  first fresh price once: scan the auction house (or let Auctionator scan) within 7 days and the catch is valued at
+  that price, then fixed. The tooltip of the **Value** row says how many pieces still wait. A price learned on
+  another character counts too, at the fisher's next login.
+- The catches made before this update are valued once, at the prices of the day of the update, and stay there.
+- Restart the game after this update: it adds three files, and a `/reload` does not load them. Until the restart
+  the values read at today's prices, as before, the worn fishing hat is not used as a lure and no town is hidden;
+  nothing is lost.
+- `/okf debug` has a **Catch value** section (the one-time valuing of the older catches, the catches that still wait
+  for a price).
+- The bundled catch database now knows 1517 fishing places (69 new) and 16 more items, from the catches players shared.
+
 ## [1.8.3] - 2026-12-02
 
 ### Added

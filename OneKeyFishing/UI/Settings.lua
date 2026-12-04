@@ -14,8 +14,6 @@ local SettingsUI = {}
 ns.SettingsUI = SettingsUI
 
 local PADDING = 16
-local ROW_HEIGHT = 26
-local MAX_GEAR_ROWS = 14
 
 -- Built when the page is created: the labels need the language, which is set after the files load.
 local function Toggles()
@@ -261,28 +259,74 @@ end
 ---------------------------------------------------------------------------
 -- Fishing gear page
 ---------------------------------------------------------------------------
-local function CreateGearRow(parent)
-    local row = CreateFrame("Frame", nil, parent)
-    row:Hide() -- until Refresh gives it an item
-    row:SetSize(520, ROW_HEIGHT)
-    row:EnableMouse(true)
+-- Two scroll lists of the same rows (specs/037-simple-batch research R8): the gear list ("Extra fishing gear") and the
+-- items the player has ("Your items"). The Settings window keeps the game's bags closed while it is open (a center
+-- panel), so "Your items" is how the page adds gear without closing it. Fixed places from the page's top: a list
+-- (ns.CreateList) is placed by its offset.
+local GEAR_LINE = 24
+local GEAR_LIST_ROWS = 5
+local GEAR_LIST_WIDTH = 584
+local GREY = 0.5
 
-    row.icon = row:CreateTexture(nil, "ARTWORK")
-    row.icon:SetSize(22, 22)
-    row.icon:SetPoint("LEFT")
-    row.name = CreateText(row, "GameFontHighlight")
-    row.name:SetPoint("LEFT", row.icon, "RIGHT", 8, 0)
-    row.name:SetWidth(280)
-    row.name:SetWordWrap(false)
-    row.slot = CreateText(row, "GameFontDisable")
-    row.slot:SetPoint("LEFT", row.name, "RIGHT", 8, 0)
-    row.slot:SetWidth(110)
-    row.remove = CreateButton(row, L["Remove"], 80, function() ns.Gear.RemoveItem(row.itemID) end)
-    row.remove:SetPoint("RIGHT")
-
-    row:SetScript("OnEnter", function(self) ns.ShowItemTooltip(self, self.itemID) end)
-    row:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    return row
+-- An element: { itemID, bonus (a number, or "hat"), blockedBy (an item ID or nil) }; the row's button runs
+-- onClick(itemID).
+local function GearRowInitializer(buttonLabel, onClick)
+    return function(row, element)
+        if not row.name then
+            row:SetSize(GEAR_LIST_WIDTH - 24, GEAR_LINE)
+            row.icon = row:CreateTexture(nil, "ARTWORK")
+            row.icon:SetSize(20, 20)
+            row.icon:SetPoint("LEFT")
+            row.name = CreateText(row, "GameFontHighlight")
+            row.name:SetPoint("LEFT", row.icon, "RIGHT", 6, 0)
+            row.name:SetWidth(230)
+            row.name:SetWordWrap(false)
+            row.bonus = CreateText(row, "GameFontHighlight")
+            row.bonus:SetPoint("LEFT", row.name, "RIGHT", 6, 0)
+            row.bonus:SetWidth(70)
+            row.bonus:SetWordWrap(false)
+            row.slot = CreateText(row, "GameFontDisable")
+            row.slot:SetPoint("LEFT", row.bonus, "RIGHT", 6, 0)
+            row.slot:SetWidth(150)
+            row.slot:SetWordWrap(false)
+            row.button = CreateButton(row, buttonLabel, 70, function() onClick(row.itemID) end)
+            row.button:SetPoint("RIGHT")
+            row:SetScript("OnEnter", function(self)
+                if self.itemID then
+                    ns.ShowItemTooltip(self, self.itemID)
+                    if self.blockedBy then
+                        -- The slot column cuts a long name: the tooltip names the item that takes the slot in full.
+                        GameTooltip:AddLine(L["Slot taken by %s"]:format(ItemDisplay(self.blockedBy)), 1, 0.82, 0,
+                            true)
+                        GameTooltip:Show()
+                    end
+                end
+            end)
+            row:SetScript("OnLeave", function() GameTooltip:Hide() end)
+            -- A chat link click gives the item's link (spec 037); the row's button keeps its own click.
+            row:SetScript("OnMouseUp", function(self, button) ns.LinkItemClick(self.itemID, button) end)
+        end
+        local itemID = element.itemID
+        row.itemID, row.blockedBy = itemID, element.blockedBy
+        local display, icon = ItemDisplay(itemID)
+        row.icon:SetTexture(icon)
+        local blocked = element.blockedBy ~= nil
+        row.icon:SetDesaturated(blocked)
+        -- A blocked item: its plain name in grey (a link keeps its own colour), and the item that takes its slot.
+        row.name:SetText(blocked and (C_Item.GetItemInfo(itemID) or display) or display)
+        row.name:SetTextColor(blocked and GREY or 1, blocked and GREY or 1, blocked and GREY or 1)
+        if element.bonus == "hat" then
+            row.bonus:SetText(L["Lure hat"])
+        else
+            row.bonus:SetText((element.bonus or 0) > 0 and ("+%d"):format(element.bonus) or "")
+        end
+        if blocked then
+            local taker = C_Item.GetItemInfo(element.blockedBy) or ItemDisplay(element.blockedBy)
+            row.slot:SetText(L["Slot taken by %s"]:format(taker))
+        else
+            row.slot:SetText(ns.Gear.GetSlotName(itemID))
+        end
+    end
 end
 
 local function CreateGearPage()
@@ -293,30 +337,58 @@ local function CreateGearPage()
 
     -- Pole
     local poleHeader = CreateText(page, "GameFontNormal", L["Fishing pole"])
-    poleHeader:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -18)
+    poleHeader:SetPoint("TOPLEFT", PADDING, -50)
     local poleText = CreateText(page, "GameFontHighlight")
-    poleText:SetPoint("TOPLEFT", poleHeader, "BOTTOMLEFT", 0, -6)
-    poleText:SetWidth(520)
+    poleText:SetPoint("TOPLEFT", PADDING, -68)
+    poleText:SetWidth(560)
     local autoPoleButton = CreateButton(page, L["Use the best pole automatically"], 240, function()
         ns.Gear.ClearPole()
     end)
-    autoPoleButton:SetPoint("TOPLEFT", poleText, "BOTTOMLEFT", 0, -6)
+    autoPoleButton:SetPoint("TOPLEFT", PADDING, -86)
 
-    -- Add box
+    local status = CreateText(page, "GameFontHighlightSmall")
+    local function Report(ok, message)
+        status:SetText((ok and "|cff55ff55%s|r" or "|cffff5555%s|r"):format(message))
+    end
+
+    -- The gear list
+    local listHeader = CreateText(page, "GameFontNormal", L["Extra fishing gear"])
+    listHeader:SetPoint("TOPLEFT", PADDING, -122)
+    local listOpts = { height = GEAR_LIST_ROWS * GEAR_LINE, line = GEAR_LINE, x = PADDING, width = GEAR_LIST_WIDTH }
+    page.gearList = ns.CreateList(page, -140, GearRowInitializer(L["Remove"], function(itemID)
+        ns.Gear.RemoveItem(itemID)
+    end), listOpts)
+    local emptyText = CreateText(page, "GameFontDisable", L["No items yet."])
+    emptyText:SetPoint("TOPLEFT", PADDING, -146)
+
+    -- Your items
+    local ownHeader = CreateText(page, "GameFontNormal", L["Your items"])
+    ownHeader:SetPoint("TOPLEFT", PADDING, -282)
+    local addAllButton = CreateButton(page, L["Add all"], 100, function()
+        local added = ns.Gear.AddAll()
+        Report(added > 0, added > 0 and L["Added %d item(s)."]:format(added)
+            or L["No new items with a fishing bonus found."])
+    end)
+    addAllButton:SetPoint("LEFT", ownHeader, "RIGHT", 12, 0)
+    page.ownList = ns.CreateList(page, -302, GearRowInitializer(L["Add"], function(itemID)
+        Report(ns.Gear.AddItem(itemID))
+    end), listOpts)
+    local ownEmpty = CreateText(page, "GameFontDisable", L["No fishing gear in your bags."])
+    ownEmpty:SetPoint("TOPLEFT", PADDING, -308)
+
+    -- Add by name, and the advice
     local addHeader = CreateText(page, "GameFontNormal", L["Add an item"])
-    addHeader:SetPoint("TOPLEFT", autoPoleButton, "BOTTOMLEFT", 0, -18)
+    addHeader:SetPoint("TOPLEFT", PADDING, -440)
     local addHint = CreateText(page, "GameFontDisableSmall",
-        L["Easiest: close this window and Alt+Click an item in your bags or on the character panel."] .. "\n" ..
-        L["Alt+Click it again to remove it. A fishing pole becomes your chosen pole."] .. "\n" ..
-        L["Here you can type an item name, or find all items with a fishing bonus automatically."])
-    addHint:SetPoint("TOPLEFT", addHeader, "BOTTOMLEFT", 0, -4)
+        L["Add an item from Your items above, or Alt+Click it in your bags when this window is closed."] .. "\n" ..
+        L["Alt+Click it again to remove it. You can also type an item's name."])
+    addHint:SetPoint("TOPLEFT", PADDING, -458)
     addHint:SetWidth(560)
 
     local input = CreateFrame("EditBox", nil, page, "InputBoxTemplate")
     input:SetSize(320, 22)
     input:SetAutoFocus(false)
-    input:SetPoint("TOPLEFT", addHint, "BOTTOMLEFT", 6, -8)
-    local status = CreateText(page, "GameFontHighlightSmall")
+    input:SetPoint("TOPLEFT", PADDING + 6, -492)
 
     local function AddItem(itemID)
         if not itemID then
@@ -325,7 +397,7 @@ local function CreateGearPage()
             return
         end
         local ok, message = ns.Gear.AddItem(itemID)
-        status:SetText((ok and "|cff55ff55%s|r" or "|cffff5555%s|r"):format(message))
+        Report(ok, message)
         if ok then
             input:SetText("")
             input:ClearFocus()
@@ -334,30 +406,11 @@ local function CreateGearPage()
 
     local addButton = CreateButton(page, L["Add"], 80, function() AddItem(ns.ParseItem(input:GetText())) end)
     addButton:SetPoint("LEFT", input, "RIGHT", 8, 0)
-    local findButton = CreateButton(page, L["Find fishing items"], 150, function()
-        local added = ns.Gear.AddFishingItemsFromBags()
-        status:SetText(added > 0 and ("|cff55ff55" .. L["Added %d item(s)."]:format(added) .. "|r")
-            or ("|cffff5555" .. L["No new items with a fishing bonus found."] .. "|r"))
-    end)
-    findButton:SetPoint("LEFT", addButton, "RIGHT", 8, 0)
-    status:SetPoint("TOPLEFT", input, "BOTTOMLEFT", -6, -6)
+    status:SetPoint("TOPLEFT", PADDING, -520)
     status:SetWidth(560)
 
     input:SetScript("OnEnterPressed", function(self) AddItem(ns.ParseItem(self:GetText())) end)
     input:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
-
-    -- List
-    local listHeader = CreateText(page, "GameFontNormal", L["Extra fishing gear"])
-    listHeader:SetPoint("TOPLEFT", status, "BOTTOMLEFT", 0, -16)
-    local emptyText = CreateText(page, "GameFontDisable", L["No items yet."])
-    emptyText:SetPoint("TOPLEFT", listHeader, "BOTTOMLEFT", 0, -8)
-
-    local rows = {}
-    for i = 1, MAX_GEAR_ROWS do
-        local row = CreateGearRow(page)
-        row:SetPoint("TOPLEFT", listHeader, "BOTTOMLEFT", 0, -6 - (i - 1) * ROW_HEIGHT)
-        rows[i] = row
-    end
 
     local function Refresh()
         if not page:IsVisible() then -- the OnShow refresh catches up
@@ -375,21 +428,25 @@ local function CreateGearPage()
             autoPoleButton:Hide()
         end
 
-        local items = ns.Gear.GetItems()
-        emptyText:SetShown(#items == 0)
-        for i, row in ipairs(rows) do
-            local itemID = items[i]
-            row.itemID = itemID
-            if itemID then
-                local link, icon = ItemDisplay(itemID)
-                row.icon:SetTexture(icon)
-                row.name:SetText(link)
-                row.slot:SetText(ns.Gear.GetSlotName(itemID))
-                row:Show()
-            else
-                row:Hide()
-            end
+        local items, blocked = ns.Gear.GetItems(), ns.Gear.Conflicts()
+        local elements = {}
+        for _, itemID in ipairs(items) do
+            table.insert(elements, { itemID = itemID, blockedBy = blocked[itemID],
+                bonus = ns.IsLureHat(itemID) and "hat" or ns.GetFishingBonus(itemID) })
         end
+        page.gearList.Show(elements, true)
+        emptyText:SetShown(#elements == 0)
+
+        local own, addable = {}, false
+        for _, candidate in ipairs(ns.Gear.Candidates()) do
+            table.insert(own, { itemID = candidate.itemID,
+                bonus = candidate.kind == "hat" and "hat" or candidate.bonus })
+            -- Add all skips the poles (Gear.AddAll): with only poles listed it has nothing to add.
+            addable = addable or candidate.kind ~= "pole"
+        end
+        page.ownList.Show(own, true)
+        ownEmpty:SetShown(#own == 0)
+        addAllButton:SetEnabled(addable)
     end
 
     page:SetScript("OnShow", function()
@@ -397,9 +454,10 @@ local function CreateGearPage()
         Refresh()
     end)
     ns.On("GEAR_LIST_CHANGED", Refresh)
-    -- Item names and icons load asynchronously the first time.
+    -- Item names and icons load asynchronously the first time; the bags and the worn items change "Your items".
     ns.RegisterEvent("GET_ITEM_INFO_RECEIVED", Refresh)
     ns.RegisterEvent("BAG_UPDATE_DELAYED", Refresh)
+    ns.RegisterEvent("PLAYER_EQUIPMENT_CHANGED", Refresh)
     return page
 end
 
