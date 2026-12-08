@@ -169,6 +169,15 @@ function Stats.FormatTime(seconds)
     return ("%d:%02d:%02d"):format(math.floor(seconds / 3600), math.floor(seconds / 60) % 60, seconds % 60)
 end
 
+-- An amount per hour of `seconds` of fishing time, or nil under a minute (too short to say): the statistics table's
+-- rates and the compact view's gold per hour (spec 036) share it.
+function Stats.PerHour(amount, seconds)
+    if seconds < 60 then
+        return nil
+    end
+    return amount / (seconds / 3600)
+end
+
 -- Seconds -> "45m" or "1h 23m", for totals where seconds would only add noise.
 function Stats.FormatShortTime(seconds)
     local minutes = math.floor((seconds or 0) / 60)

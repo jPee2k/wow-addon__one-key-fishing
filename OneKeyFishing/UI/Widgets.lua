@@ -48,6 +48,7 @@ function ns.SetupWindow(frame, globalName)
     if not close then
         close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
         close:SetPoint("TOPRIGHT", -4, -4)
+        frame.CloseButton = close -- where the template keeps its own (the statistics window's fold button sits by it)
     end
     -- The game's own script hides through HideUIPanel, which refuses addon code in combat without an error (the
     -- button then does nothing; seen in game 2026-11-18). Hiding the frame directly is allowed in a fight.

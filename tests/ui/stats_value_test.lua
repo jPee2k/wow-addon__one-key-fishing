@@ -1,5 +1,6 @@
--- The statistics tab and the receipt (spec 035): the money rows and the Top catches lines show what the catches were
--- worth when they were made; the Value row's tooltip says so, and how many pieces still wait for a fresh price.
+-- The statistics tab and the receipt (spec 035): the money rows and the Best catches lines (spec 036: the price per
+-- piece, the sum in the line's tooltip) show what the catches were worth when they were made; the Value row's tooltip
+-- says so, and how many pieces still wait for a fresh price.
 
 local FISH, FEW = 6303, 6291
 local wall = 1800000000
@@ -7,6 +8,8 @@ time = function() return wall end
 
 item_prices[FISH], item_prices[FEW] = 5, 5
 load_addon()
+-- These tests read the full window: fishing mode does not open the compact one here (specs/036-stats-window).
+ns.db.settings.compactWithMode = false
 advance(3)
 
 local VALUE, GOLD_PER_HOUR = "value", "goldPerHour" -- row keys of UI/StatsFrame.lua ROWS
@@ -42,7 +45,7 @@ local function item_line(itemID)
             return line
         end
     end
-    error("no Top catches line for item " .. itemID)
+    error("no Best catches line for item " .. itemID)
 end
 
 test("the Value cells show the recorded value in the three columns", function()
@@ -64,8 +67,15 @@ test("a price change and Refresh move neither Value nor Gold per hour", function
     eq(cell(GOLD_PER_HOUR), perHour, "Gold per hour is the recorded value over the fishing time")
 end)
 
-test("a Top catches line shows the item's recorded sum", function()
-    eq(item_line(FISH).value.text, "100c", "two pieces at the price of their catch, not at today's 5000c")
+test("a Best catches line shows the price per piece when caught; its tooltip the recorded sum", function()
+    local line = item_line(FISH)
+    eq(line.value.text, "50c", "a piece at the price of its catch, not at today's 5000c")
+    line.scripts.OnEnter(line)
+    local found = false
+    for _, text in ipairs(tooltip_lines) do
+        found = found or text == (ns.L["Value when caught: %s"]):format("100c")
+    end
+    assert(found, "the two pieces' recorded sum in the tooltip")
 end)
 
 test("the Value row's tooltip: the price rule, a catch keeps its price; no waiting line with none open", function()
@@ -87,6 +97,6 @@ test("a catch that waits for a fresh price adds the waiting line; the sums carry
     eq(lines[4], (ns.L["Waiting for a fresh auction price (up to 7 days): %d"]):format(1), "the waiting line")
     eq(cell(VALUE, 3), "105c", "the all-time value: the vendor price for the item on few lots, no mark")
     local text = item_line(FEW).value.text
-    eq(text, "5c", "its Top catches line: the recorded sum")
-    assert(not text:find(ns.L["few lots"], 1, true), "no 'few lots' mark on a recorded sum")
+    eq(text, "5c", "its Best catches line: the recorded price of its one piece")
+    assert(not text:find(ns.L["few lots"], 1, true), "no 'few lots' mark on a recorded value")
 end)

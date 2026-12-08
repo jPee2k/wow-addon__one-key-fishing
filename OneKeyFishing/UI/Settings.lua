@@ -27,6 +27,8 @@ local function Toggles()
         { key = "indicator", label = L["Show the action indicator and cast timer"] },
         { key = "lockIndicator", label = L["Lock the indicator position"] },
         { key = "sessionTimer", label = L["Show session fishing time under the indicator"] },
+        -- fishing mode opens the statistics window folded and closes what it opened (UI/StatsFrame.lua, spec 036)
+        { key = "compactWithMode", label = L["Open the compact statistics with fishing mode"] },
         { key = "pauseOnAFK", label = L["Pause the fishing timer while AFK"] },
         { key = "camera", label = L["Zoom the camera while fishing"] },
         { key = "minimapButton", label = L["Show the minimap button"] },
