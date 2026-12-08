@@ -13,26 +13,9 @@ entry with its parts. An item marked "an idea, not decided" needs a decision bef
 
 ### What players need most
 
-- **Best catches instead of Top catches** (spec 036, after the catch's value as a receipt, spec 035, which is built
-  and keeps the recorded sum per item this list reads; the author's request, 2026-12-02): the statistics
-  tab's list of the items caught most often becomes a list of the best ones, in an order the player chooses and the
-  account remembers: by quality (the default), by the price per piece, or by rarity (the catalog's chance, the lowest
-  first), for all time (the default) or for the session; no junk. The plan and the agreed decisions:
-  [research/best-catches-plan.md](research/best-catches-plan.md).
-- **The statistics window** (one spec for both parts: both change the window's layout, `UI/StatsFrame.lua`):
-  - *A compact statistics window* (the author's request, 2026-12-02): a button with an arrow next to the window's
-    close button folds the statistics window down to the session's essentials (what was caught, the time fished, the
-    money) and unfolds it again, for a small window to keep open while fishing. To decide in its spec: which lines the
-    compact view keeps, whether it remembers its state (folded or not) like the window's place, and how it fits the
-    window's tabs (only the statistics tab, or a view of its own).
-  - *Interface optimization*: the statistics window's lists take the room the window has. Since spec 031 a hidden row
-    of the table (the camp bonus and the Luremaster rows) leaves no gap and gives its room to Top catches, up to 8
-    lines; with all four rows hidden, Zones moves up 18 px (36 px before the always-shown "Cut short" row of spec 032)
-    and that room stays empty above the buttons (nothing overlaps). Direction: Top catches (Best catches after spec
-    036) takes as many lines as the free height holds, worked out from the window's
-    geometry instead of a count (6 to 10 today), with Zones kept above the buttons where it is in 1.8.0; later perhaps a
-    window the player can resize, its size saved, with both lists following it. The other windows and pages (the catch
-    tabs, the settings pages) are looked at the same way in its spec.
+- **A statistics window the player can resize** (an idea, not decided; left out of spec 036): its size saved, the
+  lists following it; the other tabs (What can be caught here, Catalog, Best places) and the settings pages looked at
+  for empty bands and cut texts the same way.
 - **A helper for the Stranglethorn Fishing Extravaganza** (spec 025, after 024): notices before and during the contest,
   the Tastyfish counter, rare fish notices, a settings page, its own tab and minimap menu entry (the window's fourth tab
   and the "Catalog" entry come with spec 024), `/okf event`. Research and the agreed decisions:

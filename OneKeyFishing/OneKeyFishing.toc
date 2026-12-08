@@ -105,6 +105,7 @@ Exchange\ShareTransfer.lua
 # Catch catalog
 Catalog\Catalog.lua
 Catalog\BestPlaces.lua
+Catalog\BestCatches.lua
 # UI
 UI\Widgets.lua
 UI\CopyWindow.lua
@@ -114,6 +115,7 @@ UI\CatchHere.lua
 UI\PlaceList.lua
 UI\CatalogTab.lua
 UI\BestPlacesTab.lua
+UI\StatsCompact.lua
 UI\StatsFrame.lua
 UI\AuctionButton.lua
 UI\ShareNotice.lua

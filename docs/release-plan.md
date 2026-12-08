@@ -29,6 +29,7 @@ goes into [tech-debt.md](tech-debt.md) and a 1.2.x patch.
 | R11 | Journeyman from skill 50; Artisan from skill 225 and level 35 | At Nat Pagle with skill 225 and level 35: the quest is offered | `specs/001-interface-language/verification.md` |
 | R12 | The German name of Old Man Heming | A deDE client at Heming before his tooltip loaded | `specs/001-interface-language/verification.md` |
 | V102 (037) | The Wide-Brimmed Fishing Hat's use takes the pole from `target-slot` 16 and puts its lure on it | Wear the hat, fishing mode on, a bare pole: one key press puts +25 on the pole for 10 minutes (the 30 s wait after the gear swap first) | `specs/037-simple-batch/verification.md` |
+| V106 (036) | The compact statistics row's arrows (the scroll bar's up arrow) turn left and right by `SetRotation` | A session with more than 11 kinds of items, the window folded: the arrows at the row's ends point outwards | `specs/036-stats-window/verification.md` |
 
 ## Checklist steps still open
 
@@ -50,6 +51,8 @@ goes into [tech-debt.md](tech-debt.md) and a 1.2.x patch.
 - [checklists/simple-batch.md](checklists/simple-batch.md) (1.8.4): "Secret" Bait (step 5) and the Wide-Brimmed Fishing
   Hat (steps 8, 9: its report line, its lure, the 30-second wait after fishing mode puts it on), once the items are
   found.
+- [checklists/best-catches.md](checklists/best-catches.md) (spec 036): the compact row's scroll with more than 11
+  items in a session (step 4).
 
 ## 1.6.0 (released 2026-11-23)
 

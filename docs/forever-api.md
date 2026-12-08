@@ -700,6 +700,14 @@ batch (`specs/037-simple-batch`, research R1, R4, R8, R11, R15):
     request loads it, and it is known a moment later.
   - Both camp auras at once: the Fishing Rack's (1280341) and the Fishing Hut's (1280342) were up together, and the
     casts under them counted for both (V62 of spec 020).
+- The compact statistics window (2026-12-08, build 71309, spec 036):
+  - Taking an addon window's global name out of `UISpecialFrames` (and putting it back) from addon code works:
+    Escape then leaves the window open and opens the game menu; a fight afterwards (a raid marker from a unit menu,
+    spells, the window folded, unfolded and closed) blocked nothing (V105).
+  - `BasicFrameTemplateWithInset` draws right at about 420 x 110 (title bar, inset, close button) (V106).
+  - The scroll bar's arrow textures (`Interface\Buttons\UI-ScrollBar-ScrollUpButton-*`, `-ScrollDownButton-*`,
+    32 x 32) show on a plain button, but with wide empty margins: on a 24 x 24 button the arrow looked far smaller
+    than the close button's cross. `SetTexCoord(0.2, 0.8, 0.2, 0.8)` cuts them (V106).
 
 ## Open questions
 

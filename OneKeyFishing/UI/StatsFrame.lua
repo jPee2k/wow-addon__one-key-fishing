@@ -1,16 +1,19 @@
--- StatsFrame: session / current zone / all-time statistics, top catches and zones, on the first of four tabs;
--- the second tab is the "What can be caught here" page (UI/CatchHere.lua), the third the catch catalog
--- (UI/CatalogTab.lua), the fourth the best places (UI/BestPlacesTab.lua, spec 024). The last open tab is saved.
--- Everything is recomputed when the data changed (catch, miss, cast, zone change, scan, Refresh);
+-- StatsFrame: session / current zone / all-time statistics, the Best catches list (Catalog/BestCatches.lua, spec 036)
+-- and zones, on the first of four tabs; the second tab is the "What can be caught here" page (UI/CatchHere.lua), the
+-- third the catch catalog (UI/CatalogTab.lua), the fourth the best places (UI/BestPlacesTab.lua, spec 024). The last
+-- open tab is saved. Everything is recomputed when the data changed (catch, miss, cast, zone change, scan, Refresh);
 -- otherwise only the time rows tick.
+-- The window folds into a compact view of the session (UI/StatsCompact.lua, spec 036): the player's fold is saved for
+-- the account with the window's place; the compact view stays on Escape; fishing mode opens it folded and closes what
+-- it opened (settings.compactWithMode).
 local _, ns = ...
 local L = ns.L
 
 local StatsFrame = {}
 ns.StatsFrame = StatsFrame
 
--- 736: room for every row of the table (the camp bonus rows of spec 020, the Luremaster rows of spec 028) with 6
--- "Top catches" lines; hidden rows give their room to "Top catches" (spec 031), so the window keeps its height.
+-- 736: room for every row of the table (the camp bonus rows of spec 020, the Luremaster rows of spec 028) with 5
+-- Best catches lines; hidden rows give their room to the list (spec 031, spec 036), so the window keeps its height.
 local WIDTH, HEIGHT = 580, 736
 local LABEL_X = 20
 -- The labels' column ends at 232 (spec 028: the Luremaster rows' labels, 212 px). The value columns keep their 110 px
@@ -19,10 +22,13 @@ local COLUMN_X = { 240, 345, 450 }
 local COLUMN_WIDTH = 110
 local LINE_HEIGHT = 18
 local SECTION_GAP = 6
--- "Top catches" lines with every row shown; each hidden row gives one more (spec 031). 5 since the always-shown "Cut
--- short" row (spec 032): with every row shown the places stay those of 1.5.0 to 1.8.0.
-local TOP_ITEMS = 5
-local MAX_TOP_ITEMS = 8
+-- Best catches lines: every line between the list's header and Zones (StatsFrame.ListLines, spec 036 research R6), at
+-- least 5 (every optional row shown); 9 with all four optional rows hidden, the most today's rows leave.
+local MIN_LIST_LINES = 5
+local MAX_LIST_LINES = 9
+-- Zones' header, from the window's top, fixed: its place with every optional row shown (the list's header at -450,
+-- its 5 lines and a 12 px gap: -450 - 6 * 18 - 12), so a hidden row or a wrap of the Scan button never moves it.
+local ZONES_Y = -570
 local TOP_ZONES = 5
 local TICK_INTERVAL = 1
 
@@ -30,17 +36,21 @@ local frame
 -- The window's pages in tab order, built by Create: { key, label, frame, refresh, tick }. The open one is saved
 -- in OneKeyFishingDB.statsTab.
 local pages
+local GLOBAL_NAME = "OneKeyFishingStatsFrame"
+-- The view shown now: the compact one or the full window (db.statsFolded is the player's choice, research R12).
+local folded = false
+-- Fishing mode opened the window and the player has not unfolded it since (for this session only, research R14).
+local openedByMode = false
 
 local FormatTime = ns.Stats.FormatTime -- Stats.lua loads earlier in the TOC
 local FormatShortTime = ns.Stats.FormatShortTime
+local PerHour = ns.Stats.PerHour
 local CreateButton = ns.CreateButton -- UI/Widgets.lua
-
-local function PerHour(amount, seconds)
-    if seconds < 60 then
-        return nil
-    end
-    return amount / (seconds / 3600)
-end
+local BestCatches = ns.BestCatches -- Catalog/BestCatches.lua loads earlier in the TOC
+-- The game loads a file an update added only after a restart: after an update and a /reload this file is new and
+-- Catalog/BestCatches.lua and UI/StatsCompact.lua are missing (as Catch/Receipt.lua for Catch/Stats.lua, spec 035).
+-- Without them the window has no fold, fishing mode opens nothing, and the list is the all-time catch by count.
+local BUILT = ns.BestCatches ~= nil and ns.StatsCompact ~= nil
 
 -- The session column ticks visibly, so it keeps the seconds; the totals do not need them.
 local function ColumnTime(column, seconds)
@@ -141,16 +151,58 @@ local function ShowRowTooltip(self)
     GameTooltip:Show()
 end
 
--- Ends a drag of the window. The game anchors a dragged frame by a point of its own; the window hangs by its top-left
--- corner again, so a change of its height (LayoutButtons) still moves only its bottom edge (spec 031 review).
-local function StopMoving(f)
-    f:StopMovingOrSizing()
-    -- GetLeft/GetTop after StopMovingOrSizing give the dropped place in UIParent's coordinates (V84, seen in game)
+-- Hangs the window by its top-left corner where it is now, so a change of its size (LayoutButtons, a fold) moves only
+-- its bottom and right edges (spec 031 review, spec 036 FR-018).
+local function HangByTopLeft(f)
+    -- GetLeft/GetTop give the place in UIParent's coordinates, also after StopMovingOrSizing (V84, seen in game)
     local left, top = f:GetLeft(), f:GetTop()
     if left and top then
         f:ClearAllPoints()
         f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
     end
+end
+
+-- The window's place for the account (db.statsPos, spec 036): one place for both views.
+local function SavePlace(f)
+    local left, top = f:GetLeft(), f:GetTop()
+    if left and top then
+        ns.db.statsPos = { "TOPLEFT", "BOTTOMLEFT", left, top }
+    end
+end
+
+-- `left, top` of a rectangle moved by the least that puts it whole on the screen; one larger than the screen keeps its
+-- top-left corner on it (spec 036 FR-018, research R12).
+function StatsFrame.OnScreen(left, top, width, height, screenWidth, screenHeight)
+    left = math.max(0, math.min(left, screenWidth - width))
+    top = math.min(screenHeight, math.max(top, height))
+    return left, top
+end
+
+-- Moves a window that sticks out of the screen back onto it and saves the place it took (SetClampedToScreen guards a
+-- drag, not a resize).
+local function KeepOnScreen(f)
+    local left, top = f:GetLeft(), f:GetTop()
+    if not (left and top) then
+        return
+    end
+    -- The full window's tabs hang below it (their top 2 px inside, CreateTabs): they stay on the screen too.
+    local tab = not folded and f.Tabs and f.Tabs[1]
+    local below = tab and math.max(0, (tab:GetHeight() or 0) - 2) or 0
+    local newLeft, newTop = StatsFrame.OnScreen(left, top, f:GetWidth(), f:GetHeight() + below, UIParent:GetWidth(),
+        UIParent:GetHeight())
+    if newLeft ~= left or newTop ~= top then
+        f:ClearAllPoints()
+        f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", newLeft, newTop)
+        SavePlace(f)
+    end
+end
+
+-- Ends a drag of the window: the game anchors a dragged frame by a point of its own; the window hangs by its top-left
+-- corner again, and the place is saved.
+local function StopMoving(f)
+    f:StopMovingOrSizing()
+    HangByTopLeft(f)
+    SavePlace(f)
 end
 
 -- Rows and section headers from ROWS, on the statistics page, in f.tableEntries; Layout places them.
@@ -213,10 +265,15 @@ local function Place(region, point, x, y)
     region:SetPoint(point, x, y)
 end
 
--- Places the table from its shown rows only, then "Top catches" and "Zones" under it (spec 031): a hidden row leaves
--- no gap, and the room the hidden rows free goes to "Top catches", up to MAX_TOP_ITEMS lines. With every row shown
--- the places are those of 1.5.0 to 1.8.0 (spec 032: the always-shown "Cut short" row takes one line of "Top
--- catches"). f.topCount is the number of "Top catches" lines in use.
+-- The Best catches lines between the list's header (listTop) and Zones' header (zonesTop): every line that fits with
+-- the header's line and a 12 px gap, at least MIN_LIST_LINES (spec 036 FR-011, research R6).
+function StatsFrame.ListLines(listTop, zonesTop)
+    return math.max(MIN_LIST_LINES, math.floor((listTop - zonesTop - 12) / LINE_HEIGHT) - 1)
+end
+
+-- Places the table from its shown rows only, then the Best catches list under it and Zones at their fixed place (spec
+-- 031, spec 036): a hidden row leaves no gap, and the room it frees goes to the list. With every row shown the places
+-- are those of 1.5.0 to 1.8.4. f.listCount is the number of Best catches lines in use.
 local function Layout(f, bonus, talent)
     local y, hidden = f.tableTop, 0
     for _, entry in ipairs(f.tableEntries) do
@@ -241,19 +298,22 @@ local function Layout(f, bonus, talent)
 
     local itemsY = y - LINE_HEIGHT - 16
     Place(f.itemsHeader, "TOPLEFT", LABEL_X, itemsY)
-    f.topCount = math.min(MAX_TOP_ITEMS, TOP_ITEMS + hidden)
+    -- the list's two buttons at the header's right, the bucket's at the page's right margin
+    Place(f.bucketButton, "TOPRIGHT", -LABEL_X, itemsY + 4)
+    f.orderButton:ClearAllPoints()
+    f.orderButton:SetPoint("RIGHT", f.bucketButton, "LEFT", -6, 0)
+    f.listCount = math.min(#f.itemLines, StatsFrame.ListLines(itemsY, ZONES_Y))
     for i, line in ipairs(f.itemLines) do
         Place(line, "TOPLEFT", LABEL_X, itemsY - i * LINE_HEIGHT - 2)
-        if i > f.topCount then
+        if i > f.listCount then
             line:Hide()
         end
     end
 
-    local zonesY = itemsY - (f.topCount + 1) * LINE_HEIGHT - 12
-    Place(f.zonesHeader, "TOPLEFT", LABEL_X, zonesY)
+    Place(f.zonesHeader, "TOPLEFT", LABEL_X, ZONES_Y)
     for i, line in ipairs(f.zoneLines) do
-        Place(line.name, "TOPLEFT", LABEL_X, zonesY - i * LINE_HEIGHT - 2)
-        Place(line.detail, "TOPRIGHT", -LABEL_X, zonesY - i * LINE_HEIGHT - 2)
+        Place(line.name, "TOPLEFT", LABEL_X, ZONES_Y - i * LINE_HEIGHT - 2)
+        Place(line.detail, "TOPRIGHT", -LABEL_X, ZONES_Y - i * LINE_HEIGHT - 2)
     end
 end
 
@@ -262,7 +322,7 @@ end
 local function LayoutButtons(f)
     local raised = f.scanWraps and f.scan:IsShown()
     local height = raised and HEIGHT + 28 or HEIGHT
-    if f:GetHeight() ~= height then
+    if not folded and f:GetHeight() ~= height then -- the compact view keeps its own height
         f:SetHeight(height)
     end
     Place(f.resetSession, "BOTTOMLEFT", 14, raised and 40 or 12)
@@ -346,18 +406,141 @@ local function CreateTabs(f)
     end
 end
 
+-- The window's name in the game's Escape list (UISpecialFrames, where ns.SetupWindow put it): out while folded, so
+-- Escape passes the compact view and opens the game menu (FR-020, research R13); in once while full.
+local function SetEscape(on)
+    for i = #UISpecialFrames, 1, -1 do
+        if UISpecialFrames[i] == GLOBAL_NAME then
+            table.remove(UISpecialFrames, i)
+        end
+    end
+    if on then
+        table.insert(UISpecialFrames, GLOBAL_NAME)
+    end
+end
+
+local RefreshCompact -- the compact view's full redraw, below
+
+-- The fold button: the scroll bar's down arrow on the full window, its up arrow on the compact view; its tooltip
+-- says what a click does. The textures' empty margins are cut, so the arrow fills the button as the cross fills the
+-- close button (the author's check: uncut, the arrow drew too small).
+local function UpdateFoldButton(f)
+    local path = "Interface\\Buttons\\UI-ScrollBar-Scroll" .. (folded and "Up" or "Down") .. "Button-"
+    -- the scroll bar's arrow textures show on the fold button (V106, seen 2026-12-08)
+    f.fold:SetNormalTexture(path .. "Up")
+    f.fold:SetPushedTexture(path .. "Down")
+    f.fold:SetHighlightTexture(path .. "Highlight")
+    for _, texture in ipairs({ f.fold:GetNormalTexture(), f.fold:GetPushedTexture(), f.fold:GetHighlightTexture() }) do
+        texture:SetTexCoord(0.2, 0.8, 0.2, 0.8)
+    end
+end
+
+local function ShowFoldTooltip(button)
+    GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
+    GameTooltip:AddLine(folded and L["Unfold the window"] or L["Fold to the session"])
+    GameTooltip:Show()
+end
+
+-- Shows the compact view or the full window in the same frame, its top-left corner kept, and keeps it on the screen
+-- at the size of the view it shows: a saved place off the screen (another resolution) comes back onto it at every
+-- show (FR-013, FR-018; data-model "The window's states").
+local function ShowView(compact)
+    local f = frame
+    folded = compact
+    HangByTopLeft(f)
+    if compact then
+        for _, page in ipairs(pages) do
+            page.frame:Hide()
+        end
+        for _, tab in ipairs(f.Tabs) do
+            tab:Hide()
+        end
+        f.title:SetText(L["Session"])
+        -- BasicFrameTemplateWithInset draws right at the compact size (title bar, inset, close button; V106, seen
+        -- 2026-12-08)
+        f:SetSize(ns.StatsCompact.Width(), ns.StatsCompact.HEIGHT)
+        f.compact:Show()
+        ns.StatsCompact.ResetScroll()
+        -- With its name out of UISpecialFrames, Escape leaves the compact view open and nothing is tainted for a later
+        -- fight (V105, seen 2026-12-08)
+        SetEscape(false)
+        RefreshCompact()
+    else
+        f.compact:Hide()
+        for _, tab in ipairs(f.Tabs) do
+            tab:Show()
+        end
+        f.title:SetText(L["OneKeyFishing - Statistics"])
+        f:SetWidth(f.fullWidth)
+        SetEscape(true)
+        -- The scan button and its row follow Auctionator on every tab: the statistics page's refresh is not the only
+        -- way in (spec 031 review).
+        ns.UpdateScanButton(f.scan)
+        LayoutButtons(f)
+        SelectTab(ns.db.statsTab)
+    end
+    UpdateFoldButton(f)
+    KeepOnScreen(f)
+end
+
+-- A Best catches line's tooltip: the item's, then its count, the value when caught and the price per piece (FR-009).
+local function ShowLineTooltip(line)
+    if BUILT then
+        ns.StatsCompact.ShowRowTooltip(line, true)
+    elseif line.itemID then
+        ns.ShowItemTooltip(line, line.itemID, true)
+    end
+end
+
+-- The order's and the bucket's menus (the addon's own, spec 029): a click saves the choice through its setter, whose
+-- SETTINGS_CHANGED redraws the list at the next tick.
+local function OpenOrderMenu(owner)
+    local choices = {}
+    for _, order in ipairs(BestCatches.ORDERS) do
+        table.insert(choices, { value = order, text = BestCatches.OrderText(order) })
+    end
+    ns.OpenRadioMenu(owner, choices, function(value) return BestCatches.GetOrder() == value end,
+        BestCatches.SetOrder, "Best catches order")
+end
+
+local function OpenBucketMenu(owner)
+    local choices = {}
+    for _, bucket in ipairs(BestCatches.BUCKETS) do
+        table.insert(choices, { value = bucket, text = BestCatches.BucketText(bucket) })
+    end
+    ns.OpenRadioMenu(owner, choices, function(value) return BestCatches.GetBucket() == value end,
+        BestCatches.SetBucket, "Best catches bucket")
+end
+
 local function Create()
     ROWS = BuildRows()
     local f = ns.CreateWindow(WIDTH, HEIGHT) -- UI/Widgets.lua: the game's template or a frame with a backdrop
-    -- Hung by its top edge, centered for HEIGHT: the wrap row of the buttons (LayoutButtons) changes the height at the
-    -- bottom only, and the title and the table stay put.
-    f:SetPoint("TOP", UIParent, "CENTER", 0, HEIGHT / 2)
-    ns.SetupWindow(f, "OneKeyFishingStatsFrame")
-    f:SetScript("OnDragStop", StopMoving) -- instead of SetupWindow's: hung by its top again after a drag
+    -- The saved place (spec 036), else hung by its top edge, centered for HEIGHT: the wrap row of the buttons
+    -- (LayoutButtons) changes the height at the bottom only, and the title and the table stay put.
+    ns.PlaceFrame(f, ns.db.statsPos, { "TOP", "CENTER", 0, HEIGHT / 2 })
+    ns.SetupWindow(f, GLOBAL_NAME)
+    f:SetScript("OnDragStop", StopMoving) -- instead of SetupWindow's: hung by its top again, the place saved
 
     local title = CreateText(f, "GameFontHighlight", "CENTER")
     title:SetPoint("TOP", 0, -6)
     title:SetText(L["OneKeyFishing - Statistics"])
+    f.title = title -- "Session" in the compact view
+
+    -- The fold button beside the close button (ns.SetupWindow's or the template's), on every tab and in the compact
+    -- view (FR-013).
+    local fold = CreateFrame("Button", nil, f)
+    fold:SetSize(24, 24)
+    fold:SetPoint("RIGHT", f.CloseButton, "LEFT", -2, 0) -- the arrow fills its button: a small gap to the cross
+    fold:SetScript("OnClick", function(self)
+        StatsFrame.Fold(not folded)
+        if GameTooltip:IsShown() and GameTooltip:GetOwner() == self then
+            ShowFoldTooltip(self) -- the click turned the arrow: the tooltip says what the next click does
+        end
+    end)
+    fold:SetScript("OnEnter", ShowFoldTooltip)
+    fold:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    fold:SetShown(BUILT)
+    f.fold = fold
 
     -- Four pages over the same area, switched by the tabs below the window: today's statistics,
     -- "What can be caught here" (UI/CatchHere.lua), the catch catalog (UI/CatalogTab.lua) and the best places
@@ -368,6 +551,8 @@ local function Create()
     f.herePage = ns.CatchHere.Create(f)
     f.catalogPage = ns.CatalogTab.Create(f)
     f.bestPage = ns.BestPlacesTab.Create(f)
+    -- the compact view's content (UI/StatsCompact.lua), hidden until a fold; none before a restart (BUILT)
+    f.compact = BUILT and ns.StatsCompact.Create(f) or CreateFrame("Frame", nil, f)
     pages = {
         { key = "stats", label = L["Statistics"], frame = page,
             refresh = StatsFrame.Refresh, tick = StatsFrame.TickStatistics },
@@ -411,12 +596,15 @@ local function Create()
     CreateTable(f, page)
     f.tableTop = headerY - 4
 
-    -- Top catches (placed by Layout)
+    -- Best catches (placed by Layout): the title names the bucket; the order's and the bucket's buttons at its right
     local itemsHeader = CreateText(page, "GameFontNormal")
-    itemsHeader:SetText(L["Top catches (all time)"])
     f.itemsHeader = itemsHeader
+    f.orderButton = CreateButton(page, "", 110, OpenOrderMenu)
+    f.bucketButton = CreateButton(page, "", 90, OpenBucketMenu)
+    f.orderButton:SetShown(BUILT)
+    f.bucketButton:SetShown(BUILT)
     f.itemLines = {}
-    for i = 1, MAX_TOP_ITEMS do
+    for i = 1, MAX_LIST_LINES do
         local line = CreateFrame("Frame", nil, page)
         line:SetSize(WIDTH - 2 * LABEL_X, LINE_HEIGHT)
         line.icon = line:CreateTexture(nil, "ARTWORK")
@@ -432,11 +620,7 @@ local function Create()
         line.value:SetPoint("RIGHT")
         line.value:SetWidth(140)
         line:EnableMouse(true)
-        line:SetScript("OnEnter", function(self)
-            if self.itemID then
-                ns.ShowItemTooltip(self, self.itemID, true)
-            end
-        end)
+        line:SetScript("OnEnter", ShowLineTooltip)
         line:SetScript("OnLeave", function() GameTooltip:Hide() end)
         -- A chat link click gives the item's link (spec 037); the line has no other click.
         line:SetScript("OnMouseUp", function(self, button) ns.LinkItemClick(self.itemID, button) end)
@@ -483,6 +667,7 @@ local function Create()
         + (refresh:GetWidth() or 0) + 14
     local width, wraps = StatsFrame.ButtonRows(leftRow, f.scan:GetWidth() or 0, WIDTH)
     f:SetWidth(width)
+    f.fullWidth = width -- the full window's width; the compact view has its own
     f.scanWraps = wraps
     LayoutButtons(f)
 
@@ -496,13 +681,17 @@ local function Create()
             StatsFrame.Tick()
         end
     end)
+    -- The opener sets `folded` (Toggle from db.statsFolded, a named tab false, fishing mode true) before it shows it.
     f:SetScript("OnShow", function()
         f:Raise() -- above the addon's other window
-        -- The scan button and its row follow Auctionator on every tab: the statistics page's refresh is not the only
-        -- way in (spec 031 review).
-        ns.UpdateScanButton(f.scan)
-        LayoutButtons(f)
-        SelectTab(ns.db.statsTab)
+        ShowView(folded)
+    end)
+    -- Any way the window closes ends fishing mode's claim on it (research R14). A hidden UIParent (Alt+Z, a cinematic)
+    -- also runs OnHide while the window itself stays shown: that is no close.
+    f:SetScript("OnHide", function()
+        if not f:IsShown() then
+            openedByMode = false
+        end
     end)
     -- New frames are shown; start hidden so the first Toggle opens it.
     f:Hide()
@@ -597,9 +786,97 @@ end
 -- Set by changes the Stats version does not cover (auction prices, skill, settings, item info).
 local dirty = false
 local shownVersion
+-- The catalog's version when the list was drawn under Rarity (nil under the other orders): the tick redraws when it
+-- moved, so the Rarity order comes by itself once the index is ready (research R5).
+local shownCatalogVersion
 
 local function MarkDirty()
     dirty = true
+end
+
+-- Whether the drawn view is behind the data: a full redraw at the next tick.
+local function Behind()
+    return dirty or shownVersion ~= ns.Stats.GetVersion()
+        or (shownCatalogVersion ~= nil and shownCatalogVersion ~= ns.Catalog.GetVersion())
+end
+
+-- Before a restart (BUILT false): the all-time catch by count, as the list of 1.8.4, its price per piece from the
+-- recorded value.
+local function CountRows()
+    local total, rows = ns.Stats.GetTotal(), {}
+    for itemID, count in pairs(total.items) do
+        local value = ns.Stats.GetItemValue(total, itemID)
+        local perPiece = count > 0 and value / count or 0
+        table.insert(rows, { itemID = itemID, count = count, value = value, perPiece = perPiece })
+    end
+    table.sort(rows, function(a, b)
+        if a.count ~= b.count then
+            return a.count > b.count
+        end
+        return a.itemID < b.itemID
+    end)
+    return rows, "ready"
+end
+
+-- The rows of a bucket choice ("total" or "session") in the chosen order; reads the catalog's version after List,
+-- which may bring the index up to date.
+local function BestRows(choice, order)
+    if not BUILT then
+        shownCatalogVersion = nil
+        return CountRows()
+    end
+    local rows, state = BestCatches.List(BestCatches.Bucket(choice), order)
+    shownCatalogVersion = order == "rarity" and ns.Catalog.GetVersion() or nil
+    return rows, state
+end
+
+-- The grey line of the list: one line instead of the rows (FR-006, FR-012).
+local function GreyText(text)
+    return "|cff888888" .. text .. "|r"
+end
+
+-- The Best catches list: its title and buttons, then a line per row as Layout gave room, or one grey line (an empty
+-- bucket, or the catalog's index still building under Rarity).
+local function FillList()
+    local choice = BUILT and BestCatches.GetBucket() or "total"
+    local order = BUILT and BestCatches.GetOrder() or "quality"
+    frame.itemsHeader:SetText(BUILT and BestCatches.Title(choice) or L["Best catches (all time)"])
+    if BUILT then
+        frame.orderButton:SetText((L["Sort: %s"]):format(BestCatches.OrderText(order)))
+        frame.bucketButton:SetText(BestCatches.BucketText(choice))
+    end
+    local rows, state = BestRows(choice, order)
+    local grey
+    if state == "building" then
+        grey = L["Counting the catch..."]
+    elseif #rows == 0 then
+        grey = choice == "session" and L["Nothing caught this session yet."] or L["You have not caught anything yet."]
+    end
+    for i, line in ipairs(frame.itemLines) do
+        local row = not grey and i <= frame.listCount and rows[i] or nil
+        line.row, line.itemID = row, row and row.itemID
+        if row then
+            local text, icon = ns.ItemDisplay(row.itemID)
+            line.icon:SetTexture(icon)
+            line.name:SetText(text)
+            line.count:SetText("x" .. row.count)
+            if order == "rarity" then
+                line.value:SetText(ns.Catalog.ChanceText(row.chance, row.littleData, row.players))
+            else
+                -- the price per piece when caught (spec 035); "-" for a catch that had no price
+                line.value:SetText(row.value > 0 and ns.FormatMoney(row.perPiece) or "-")
+            end
+            line:Show()
+        elseif grey and i == 1 then
+            line.icon:SetTexture(nil)
+            line.name:SetText(GreyText(grey))
+            line.count:SetText("")
+            line.value:SetText("")
+            line:Show()
+        else
+            line:Hide()
+        end
+    end
 end
 
 -- The "Next rank" line (FR-021) and its pin button (FR-022, only with a place the game allows a pin on).
@@ -665,23 +942,7 @@ function StatsFrame.Refresh()
     end
     FillCells(false)
 
-    local items = total.items
-    local itemIDs = SortedKeys(items, function(a, b) return items[a] > items[b] end)
-    for i, line in ipairs(frame.itemLines) do
-        local itemID = i <= frame.topCount and itemIDs[i] or nil -- only the lines Layout gave room
-        line.itemID = itemID
-        if itemID then
-            local text, icon = ns.ItemDisplay(itemID)
-            line.icon:SetTexture(icon)
-            line.name:SetText(text)
-            line.count:SetText("x" .. items[itemID])
-            -- what the item's pieces were worth when they were caught (spec 035), so the lines add up to Value
-            line.value:SetText(ns.FormatMoney(ns.Stats.GetItemValue(total, itemID)))
-            line:Show()
-        else
-            line:Hide()
-        end
-    end
+    FillList()
 
     local zones = ns.Stats.GetZones()
     local zoneKeys = SortedKeys(zones, function(a, b) return zones[a].catches > zones[b].catches end)
@@ -695,15 +956,30 @@ function StatsFrame.Refresh()
                 currentZoneLine, currentZoneData = line, data
             end
         else
-            line.name:SetText(i == 1 and ("|cff888888" .. L["No catches yet."] .. "|r") or "")
+            line.name:SetText(i == 1 and GreyText(L["No catches yet."]) or "")
             line.detail:SetText("")
         end
     end
 end
 
--- Every second: the open page's tick.
+-- The compact view's full redraw: the session's numbers and its items in the Best catches order (FR-014, FR-021).
+RefreshCompact = function()
+    dirty, shownVersion = false, ns.Stats.GetVersion()
+    ns.StatsCompact.Refresh((BestRows("session", BestCatches.GetOrder())))
+    KeepOnScreen(frame) -- a number grown wider widens the window at its right edge
+end
+
+-- Every second: the compact view's tick, or the open page's.
 function StatsFrame.Tick()
     if not IsShown() then
+        return
+    end
+    if folded then
+        if Behind() then
+            RefreshCompact()
+        else
+            ns.StatsCompact.Tick()
+        end
         return
     end
     for _, page in ipairs(pages) do
@@ -715,27 +991,59 @@ end
 
 -- The statistics page's tick: a full refresh when something changed, otherwise just the time rows.
 function StatsFrame.TickStatistics()
-    if dirty or shownVersion ~= ns.Stats.GetVersion() then
+    if Behind() then
         StatsFrame.Refresh()
     else
         RefreshTime()
     end
 end
 
+-- `/okf stats` and the minimap button's click: hides a shown window; shows a hidden one in the state the player left
+-- it, folded or full (FR-020a).
 function StatsFrame.Toggle()
     frame = frame or Create()
-    frame:SetShown(not frame:IsShown())
+    if frame:IsShown() then
+        frame:Hide()
+    else
+        folded = BUILT and ns.db.statsFolded or false
+        frame:Show()
+    end
+end
+
+-- The player's fold or unfold (the fold button): saved for the account (FR-019); an unfold makes a window fishing mode
+-- opened the player's (FR-023).
+function StatsFrame.Fold(compact)
+    if not BUILT then
+        return
+    end
+    ns.db.statsFolded = compact and true or false
+    if not compact then
+        openedByMode = false
+    end
+    if frame and frame:IsShown() then
+        ShowView(compact and true or false)
+    end
+end
+
+-- Whether the compact view is shown.
+function StatsFrame.IsFolded()
+    return IsShown() and folded or false
 end
 
 -- Shows the window on the tab with this key; a closed window opens on it at once (OnShow selects the saved tab), so
--- the tab used last is never built on the way.
+-- the tab used last is never built on the way. A named tab is the player's unfold (FR-020a): a folded window, or a
+-- closed one saved folded, opens full on that tab, never the compact view first.
 local function Open(key)
     frame = frame or Create()
     ns.db.statsTab = key
-    if frame:IsShown() then
-        SelectTab(key)
-    else
+    ns.db.statsFolded, openedByMode = false, false
+    if not frame:IsShown() then
+        folded = false
         frame:Show()
+    elseif folded then
+        ShowView(false)
+    else
+        SelectTab(key)
     end
     frame:Raise() -- also when the window was already shown
 end
@@ -755,6 +1063,31 @@ end
 function StatsFrame.OpenBest()
     Open("best")
 end
+
+-- Fishing mode (research R14): with the switch on, its start opens a closed window folded without changing the
+-- player's saved state (also the resume after a /reload), and its end closes the window only when it opened it and the
+-- player has not unfolded it since. An end after a fight comes when the fight is over; a plain frame may show and hide
+-- in a fight anyway.
+ns.On("MODE_CHANGED", function(active)
+    if not BUILT then
+        return
+    end
+    if not ns.db.settings.compactWithMode then
+        -- Switched off while the mode's window was open: it is the player's now, so a later end never closes it.
+        openedByMode = false
+        return
+    end
+    if active then
+        if not IsShown() then
+            frame = frame or Create()
+            folded = true
+            frame:Show()
+            openedByMode = true -- after Show: the window's OnShow keeps it
+        end
+    elseif openedByMode and IsShown() then
+        frame:Hide()
+    end
+end)
 
 -- Statistics changes are seen through the Stats version; these only mark the window dirty, so a burst
 -- of them costs one refresh on the next tick.

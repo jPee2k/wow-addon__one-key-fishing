@@ -25,6 +25,15 @@ test("a wrapping scan button has a row of its own: the window grows by it", func
     eq(Bottom(scan), 12, "Scan at the bottom left")
 end)
 
+-- Spec 036: Zones keep a place from the window's top and the list fills the room above them; the wrap row grows the
+-- window at the bottom only, so neither moves.
+test("the wrap row moves neither the Best catches list nor Zones", function()
+    eq(window.scanWraps, true, "wrapped")
+    eq(anchor(window.itemsHeader, "TOPLEFT")[3], -378, "the list's header (no optional row shown)")
+    eq(window.listCount, 9, "its 9 lines")
+    eq(anchor(window.zonesHeader, "TOPLEFT")[3], -570, "Zones at their place")
+end)
+
 test("with Auctionator's prices the scan button and its row go", function()
     Auctionator = auctionator
     ns.StatsFrame.Refresh()
@@ -41,13 +50,15 @@ test("without them the row comes back", function()
     eq(Bottom(resetSession), 40, "the left buttons a row up")
 end)
 
--- Review of spec 031: a height change must not move the title and the table, so the window hangs by its top edge.
-test("the window hangs by its top edge, so the wrap row grows and shrinks it at the bottom only", function()
+-- Review of spec 031: a height change must not move the title and the table, so the window hangs by its top edge; since
+-- spec 036 by its top-left corner (a fold keeps it too), where the default place put it.
+test("the window hangs by its top-left corner, so the wrap row grows and shrinks it at the bottom only", function()
     eq(anchor(window, "CENTER"), nil, "not anchored by its center, which would move the top by half the change")
-    local top = assert(anchor(window, "TOP"), "anchored by its top")
-    eq(top[2], UIParent, "to the screen")
-    eq(top[3], "CENTER", "centered as before")
-    eq(top[5], 736 / 2, "a window of 736 px sits where it did")
+    local point = assert(anchor(window, "TOPLEFT"), "anchored by its top-left corner")
+    eq(point[2], UIParent, "to the screen")
+    eq(point[3], "BOTTOMLEFT", "measured from the screen's bottom left")
+    eq(point[5], 1080 / 2 + 736 / 2, "a window of 736 px sits where it did: its top 368 px above the screen's centre")
+    eq(point[4], (1920 - window:GetWidth()) / 2, "centered")
 end)
 
 -- Review of spec 031: the scan button and the bottom row follow Auctionator also when the window opens on another tab.

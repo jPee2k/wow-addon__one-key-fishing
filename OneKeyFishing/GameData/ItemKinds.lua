@@ -227,6 +227,9 @@ GameData.ItemKinds = {
         -- Reagents of the seed of epoch 18 (2026-12-02; names and classes read in game with /okf debug)
         [8846] = "reagents", -- Gromsblood (7 / 9)
         [11174] = "reagents", -- Lesser Nether Essence (7 / 12)
+        -- Reagents of the seed of epoch 20 (2026-12-08; names and classes from the client's data on wago.tools, wowf
+        -- 1.60.1.71309, the names missing there from Wowhead Classic)
+        [11177] = "reagents", -- Small Radiant Shard (7 / 12)
         -- Other
         [6457] = "other", -- Rusted Engineering Parts (15 / 0)
         [9754] = "other", -- Nomad Cloak (4 / 1)
@@ -364,6 +367,20 @@ GameData.ItemKinds = {
         [9752] = "other", -- Nomad Bands (4 / 2)
         [9786] = "other", -- Raider's Cloak (4 / 1)
         [15928] = "other", -- Silver-thread Rod (4 / 0)
+        -- Other of the seed of epoch 20 (2026-12-08; names and classes from the client's data on wago.tools, wowf
+        -- 1.60.1.71309, the names missing there from Wowhead Classic)
+        [1725] = "other", -- Large Knapsack (1 / 0: a bag)
+        [2078] = "other", -- Northern Shortsword (2 / 7)
+        [2408] = "other", -- Pattern: Fine Leather Gloves (9 / 1)
+        [3195] = "other", -- Barbaric Battle Axe (2 / 1)
+        [4409] = "other", -- Schematic: Small Seaforium Charge (9 / 3)
+        [4677] = "other", -- Veteran Cloak (4 / 1)
+        [4699] = "other", -- Seer's Belt (4 / 1)
+        [6558] = "other", -- Bard's Belt (4 / 2)
+        [7356] = "other", -- Elder's Cloak (4 / 1)
+        [7360] = "other", -- Pattern: Dark Leather Gloves (9 / 1)
+        [7485] = "other", -- Ranger Cord (4 / 2)
+        [7528] = "other", -- Cabalist Leggings (4 / 2)
 
     },
     -- For an item not in byItem: "<classID>:<subClassID>" first, then "<classID>"; anything else is "other".

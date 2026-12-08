@@ -4,6 +4,27 @@ All notable changes to OneKeyFishing are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [1.9.0] - 2026-12-08
+
+After this update, restart the game: a `/reload` does not load the addon's new files.
+
+### Added
+
+- **The compact statistics window.** An arrow next to the statistics window's close button folds it in place into a
+  small strip of this session: fishing time, catches, value and gold per hour, and the items you caught as icons with
+  their count (the mouse wheel or the small arrows scroll them; hover for the item and its value, Shift+Click for its
+  link). The window remembers whether it was folded and where you put it, for the whole account; Escape leaves the
+  compact window open. Fishing mode opens it folded when it starts and closes it when it ends, unless you opened it
+  yourself: switch this off with **Open the compact statistics with fishing mode** in the settings.
+
+### Changed
+
+- The statistics' **Top catches** list is now **Best catches**: sorted by **Quality** (the default), by **Price** per
+  piece when caught or by **Rarity** (the catch catalog's chance), for **All time** or this **Session**, without grey
+  junk. Both choices are kept for the account. The list shows the price of one piece (hover a line for the sum), and
+  it fills the room the table leaves: up to 9 items instead of 8.
+- The bundled catch database now knows 1603 fishing places (86 new) and 18 more items, from the catches players shared.
+
 ## [1.8.4] - 2026-12-04
 
 ### Added

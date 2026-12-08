@@ -342,6 +342,9 @@ local DB_DEFAULTS = {
         missToasts = false,
         trophyToasts = true, -- the notice of a trophy new to the account (spec 034)
         sessionTimer = true,
+        -- "Open the compact statistics with fishing mode" (UI/StatsFrame.lua, spec 036): fishing mode opens a closed
+        -- statistics window folded and closes it again when it opened it.
+        compactWithMode = true,
         pauseOnAFK = true,
         skillCapWarning = true,
         campBonusWarning = true, -- the camp bonus notices: 5 minutes left and ended (Fishing/Camp.lua, spec 020)
@@ -371,6 +374,10 @@ local DB_DEFAULTS = {
         -- The order of the catalog's list (spec 017): "name", "price" or "chance"; written only by
         -- Catalog.SetSort.
         catalogSort = "name",
+        -- The Best catches list's order ("quality", "price" or "rarity") and bucket ("total" or "session"), spec 036;
+        -- written only by BestCatches.SetOrder / SetBucket.
+        bestCatchesOrder = "quality",
+        bestCatchesBucket = "total",
     },
     shareNotice = false, -- true once the one-time popup about the exchange was closed (Exchange/ShareGame.lua)
     shareNoticeChannel = false, -- true once the notice that names the public channel was closed (ShareGame.lua)
@@ -386,6 +393,10 @@ local DB_DEFAULTS = {
     fishedItems = {}, -- itemID -> true for everything ever looted from fishing
     errors = {}, -- the error log, ordered by last occurrence (ns.Safe above; data-model in specs/006-error-log)
     statsTab = "stats", -- the last open tab of the statistics window: "stats" | "here" | "catalog" | "best"
+    statsFolded = false, -- the statistics window folded by the player (its compact view, spec 036)
+    -- { "TOPLEFT", "BOTTOMLEFT", left, top }: the statistics window's top left corner (spec 036); nil: its default
+    -- place
+    statsPos = nil,
     shared = { -- the catch database (CatchDB.lua); myID is created there
         mine = {}, -- place key -> cell: this account's catches, never reset
         records = {}, -- contribution ID (own) or "<id>@<epoch>" (others) -> record

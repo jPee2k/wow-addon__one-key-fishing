@@ -121,7 +121,19 @@ bottom, **Statistics**, **What can be caught here**, **Catch catalog** and **Bes
 Shift+Click open it on the one you used last, the menu's **Statistics** and the settings' **Open statistics** on the
 Statistics tab.
 
-Shift+Click an item in the addon's lists (**What can be caught here**, the catalog, the statistics' top catches and
+**The compact window.** The arrow next to the close button, on every tab, folds the window in place into a small
+strip with this session's **Fishing time**, **Catches**, **Value** and **Gold per hour**, and under them the items
+you caught this session as icons with their count, in the order of the Best catches list (no junk). Turn the mouse
+wheel over the icons, or click the small arrows at their ends, to see the rest; hover an icon for the item, how many
+pieces you caught and what they were worth, Shift+Click it for its link. The arrow unfolds the window on the tab that
+was open. The window remembers whether it was folded and where you dragged it, for every character of the account;
+`/okf stats` opens it the way you left it, and the menu's **Statistics** (or another named tab) unfolds it. Escape
+closes the full window but leaves the compact one on the screen, so it can stay open while you play; close it with
+its **×**. With **Open the compact statistics with fishing mode** on (the default, in the settings), fishing mode
+opens the compact window when it starts and closes it when it ends, unless you opened the window yourself or
+unfolded it meanwhile.
+
+Shift+Click an item in the addon's lists (**What can be caught here**, the catalog, the statistics' Best catches and
 the two lists of the Fishing gear page) to put its link into the chat box, or at the auction house into its search
 box, as with an item in your bags. The other way works too: click into the catalog's search box, then Shift+Click an
 item in your bags or an item link in the chat, and its name goes into the search.
@@ -130,8 +142,8 @@ item in your bags or an item link in the chat, and its name goes into the search
   **Results** (casts, catches, nothing caught, cut short, catches per hour; and, once you fished with a [camp
   bonus](#camp-bonus), casts with a camp bonus and bonus catches; once the [Luremaster](#luremaster) talent brought
   an extra fish, the Luremaster extra fish) and **Money** (value, gold per hour, and the value of Luremaster's extra
-  fish). Rows that have nothing to show yet stay out and leave no gap; Top catches lists 8 items, or 5 once both
-  the camp bonus and the Luremaster rows are shown. **Nothing caught** counts the casts the game ended without loot
+  fish). Rows that have nothing to show yet stay out and leave no gap; the Best catches list below takes the room
+  they leave: 9 items, or 5 once both the camp bonus and the Luremaster rows are shown. **Nothing caught** counts the casts the game ended without loot
   (no fish hooked, or the line left until it ran out); **Cut short** the casts that ended before the game's answer: you
   ended them (a recast, a step, another spell) or a fight did (a stun, a knockback). A press before a bite answers
   "No fish are hooked.", like a press after a missed bite, so both count as Nothing caught. For the casts you
@@ -148,9 +160,16 @@ item in your bags or an item link in the chat, and its name goes into the search
   and every catch made with auction prices off are fixed at once; only an item your game client does not know yet
   is recorded without its vendor price and takes it once the game sends the item's data. The catches made before this change were valued
   once, at the prices of the day of the update.
-- **Top catches** and **zones** of all time. A Top catches line shows what the item's pieces were worth when they
-  were caught; the lines add up to the all-time Value. Items your game client does not know yet are counted too and
-  show by their number until the game knows them.
+- **Best catches**: your best items, of **All time** or of this **Session** (the button at the right of the title),
+  in the order you pick with **Sort**: **Quality** (the default: epic, rare and uncommon items first, then by price),
+  **Price** (what one piece was worth when you caught it) or **Rarity** (the lowest chance in the catch catalog
+  first; items with little data, then items the catalog has no place for, at the end). The right column shows the
+  price per piece when caught (a dash for an item that had no price), or under Rarity the catalog's chance. Hover a
+  line for the pieces you caught, their value when caught and the price per piece. Grey junk is left out. Both
+  choices are kept for every character of the account. Rarity needs the catalog: right after a login the list says
+  "Counting the catch..." for a moment and then sorts by itself. Items your game client does not know yet are
+  counted too and show by their number until the game knows them.
+- **Zones** of all time.
 - **Refresh** recomputes everything now. Otherwise the numbers change only when something happens (a cast, a
   catch, a miss, a zone change, an auction scan); only the time rows tick while you fish. The session shows
   `H:MM:SS`, the zone and all-time columns `1h 23m`.
@@ -567,6 +586,8 @@ The same entry is in the Addon Compartment (the addons button next to the minima
   - Show the action indicator and cast timer
   - Lock the indicator position (drag the indicator to move it while unlocked)
   - Show session fishing time under the indicator
+  - Open the compact statistics with fishing mode (on by default: the [compact window](#statistics) opens when
+    fishing mode starts and closes when it ends)
   - Pause the fishing timer while AFK
   - Zoom the camera while fishing (set the distance with **−** and **+**)
   - Show the minimap button

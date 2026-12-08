@@ -324,6 +324,20 @@ function Catalog.State(filter)
     return index.state == "ready" and "ready" or "building"
 end
 
+-- The numbers of an item's best place (the first in PlaceBefore order, what the catalog's row and the tooltips show;
+-- for an item with a camp bonus tag, the chance with the bonus) in the default filter's index as it stands: chance,
+-- littleData (true or false), players; nil when the index is not ready or has no place for the item. It starts and
+-- steps nothing: the reader asks Catalog.State first (Best catches' Rarity order, spec 036).
+function Catalog.BestChance(itemID)
+    local index = indexes[DEFAULT_KEY]
+    local places = index and index.state == "ready" and index.items[itemID]
+    local place = places and places[1]
+    if not place then
+        return nil
+    end
+    return place.chance, place.littleData and true or false, place.players
+end
+
 ---------------------------------------------------------------------------
 -- The list's order (specs/017-catalog-sort)
 ---------------------------------------------------------------------------
