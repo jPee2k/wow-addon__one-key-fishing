@@ -126,14 +126,14 @@ test("the catalog's list: a chat link click gives the link and does not open the
     eq(shown, 1, "a plain click opens the item")
 end)
 
-test("the statistics' top catches: a chat link click gives the link; an item not loaded gives none", function()
+test("the statistics' Best catches: a chat link click gives the link; an item not loaded gives none", function()
     for _ = 1, 3 do
         fish_cast({ { FISH, 1 } })
     end
     click(L["Statistics"], window)
     tick(window)
     local line = window.itemLines[1]
-    eq(line.itemID, FISH, "the top line")
+    eq(line.itemID, FISH, "the best line (the only item caught)")
     withLink(true, function()
         press(line)
         eq(inserted_links[1], LINK, "the link")

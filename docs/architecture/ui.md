@@ -67,10 +67,39 @@ it shows "Paused in combat" instead of the next action, with no pulse, bar or ke
   `PanelTabButtonTemplate` or plain buttons, the last one saved in `OneKeyFishingDB.statsTab`.
   `StatsFrame.OpenCatalog(arg)` shows the window on the catalog, `OpenStats` on the statistics (the minimap
   menu, the settings' "Open statistics"; `Toggle` keeps the last tab), `OpenBest` on the best places; a closed
-  window opens straight on that tab.
-- The window is made by `ns.CreateWindow` and set up by `ns.SetupWindow` (Widgets, below) and raised whenever it is
-  shown or opened on the catalog. It hangs by its top edge (centered for 736 px), and after a drag by its top-left
-  corner where it was dropped (`StopMoving`), so a change of its height moves only its bottom edge.
+  window opens straight on that tab. A named tab is the player's unfold (spec 036 FR-020a): a folded window, or a
+  closed one saved folded, opens full on that tab and saves `statsFolded = false`, never the compact view first.
+- The window is made by `ns.CreateWindow` and set up by `ns.SetupWindow` (Widgets, below; the fallback close button is
+  stored as `frame.CloseButton` like the template's) and raised whenever it is shown or opened on the catalog. It hangs
+  by its top-left corner (spec 036): the default place is that of 1.8.4 (centered, its top 368 px above the screen's
+  centre), a drag's place is saved in `OneKeyFishingDB.statsPos` (`StopMoving`, `SavePlace`), read by
+  `ns.PlaceFrame`, so a change of its height or a fold moves only its bottom and right edges. `ShowView` keeps the
+  window on the screen at the size it shows, the full window's tab row below it included, and so does the compact
+  view's redraw after a number widened it (`StatsFrame.OnScreen`: the least move that puts the rectangle on it, the
+  top-left corner first when it is larger; the new place is saved).
+- The compact view (spec 036, `UI/StatsCompact.lua`): the fold button (`f.fold`, the game's scroll arrow textures,
+  left of the close button, on the window and so on every tab) calls `StatsFrame.Fold(compact)`, which saves
+  `statsFolded` for the account; `Toggle` opens in the saved state. `ShowView(compact)` hides the tabs, the pages and
+  the bottom row and shows `f.compact` with the title "Session", or the reverse on the tab that was open; the
+  window's global name leaves `UISpecialFrames` while folded (`SetEscape`, once in the list when full), so Escape
+  closes only the full window. `StatsFrame.IsFolded()`. `StatsCompact.Create(window)` builds the content:
+  four labels and numbers (the session's Fishing time, Catches, Value, Gold per hour, `Stats.PerHour` shared with the
+  table) in columns as wide as the widest label (`StatsCompact.Width()`, at least 420 px; 110 px high), and a row of
+  30 px icons (`IconsShown(width)`, 10 at 420 px) in the Best catches order of the session (`BestCatches.List`, the
+  window's order), each with its count (`L["%dk"]` above 9999); the mouse wheel over the row or an icon and the two
+  arrows move it by one icon (`Scroll`), an arrow shows only while there is more that way, `ResetScroll` when the view
+  shows again; an icon's tooltip is the item's with "Pieces caught" and "Value when caught", its click
+  `ns.LinkItemClick`; "Nothing caught this session yet." while the session has no row. `StatsCompact.Refresh(rows)`
+  redraws all (the rate too, as the table's Gold per hour row, and widens the window when a number outgrows its
+  column, narrowing it back once the numbers fit again), `Tick()` only the fishing time; `StatsFrame.Tick` calls one of them while folded. After an update and a
+  `/reload` without a game restart the two new files of spec 036 are missing: `BUILT` in `UI/StatsFrame.lua` then
+  leaves out the fold button and the list's buttons, fishing mode opens nothing, and the list is the all-time catch
+  by count.
+- Fishing mode (spec 036 research R14): with `settings.compactWithMode` (on by default; the main page's
+  "Open the compact statistics with fishing mode") `MODE_CHANGED(true)` opens a closed window folded without writing
+  `statsFolded` and marks it the mode's (`openedByMode`, cleared by the window's hide and the player's unfold);
+  `MODE_CHANGED(false)` hides only such a window. The resume after a `/reload` fires `MODE_CHANGED(true)` too; the
+  exit after a fight comes when the fight is over, and a plain frame may show and hide in a fight anyway.
 - The statistics page has rows in `ROWS`, cells keyed by row key. "Nothing caught" shows the buckets' `misses` (since
   spec 032 the casts the game ended without loot) and the always-shown "Cut short" row after it their `cut` (0 in a
   bucket of 1.8.0), each with its tooltip. The last two rows of the "Results" block (spec
@@ -78,10 +107,22 @@ it shows "Paused in combat" instead of the next action, with no pulse, bar or ke
   missing; [catch-and-stats.md](catch-and-stats.md)); they are marked `bonusOnly` and, through `f.rowParts` (each
   row's label, hover frame and cells), hidden as a whole while the total has no bonus cast. Since spec 031 a hidden
   row keeps no place: `Layout` places the table from the shown rows only (`f.tableEntries`, made once by
-  `CreateTable`), then "Top catches" with `f.topCount = min(8, 5 + hidden rows)` lines (8 line frames; 6 before the
-  "Cut short" row of spec 032) and "Zones"
-  after them; it runs at creation and when the set of shown rows changes (`f.layoutKey`, in `ShowBonusRows`). With
-  every row shown the places are those of 1.8.0. `HEIGHT` is 736, the room of every row with 5 "Top catches" lines.
+  `CreateTable`), then the Best catches list (spec 036) with `f.listCount = StatsFrame.ListLines(listTop, ZONES_Y)`
+  lines, every line between its header and Zones, at least 5 (9 line frames: 5 with every row shown, one more per
+  hidden row), and "Zones" at a fixed `ZONES_Y` (-570, their place with every row shown, so neither a hidden row nor
+  the Scan button's wrap moves them); it runs at creation and when the set of shown rows changes (`f.layoutKey`, in
+  `ShowBonusRows`). With every row shown the places are those of 1.8.4. `HEIGHT` is 736, the room of every row with
+  5 lines.
+- The Best catches list (spec 036): its title names the bucket (`BestCatches.Title`), two buttons at the header's
+  right open the addon's radio menus (`ns.OpenRadioMenu`, so also in a fight): the order ("Sort: Quality / Price /
+  Rarity") and the bucket (All time / Session), saved through `BestCatches.SetOrder` / `SetBucket`, whose
+  `SETTINGS_CHANGED` marks the window dirty. `FillList` draws `BestCatches.List(bucket, order)`: an item, "x" and its
+  count, and on the right the price per piece when caught (`"-"` for a catch that had no price) or, under Rarity, the
+  catalog's chance text (`Catalog.ChanceText`); one grey line instead of the rows for an empty bucket ("Nothing caught
+  this session yet." / "You have not caught anything yet.") or while the catalog's index builds under Rarity
+  ("Counting the catch..."). Under Rarity the tick also redraws when `Catalog.GetVersion()` moved
+  (`shownCatalogVersion`), so the order comes by itself once the index is ready. A line's tooltip is the item's with
+  "Pieces caught", "Value when caught" (`Stats.GetItemValue`) and "Per piece"; its click `ns.LinkItemClick`.
   A row without a `tip` shows only its label on hover.
 - The bottom row (spec 031): `LayoutButtons` gives a wrapping scan button (`StatsFrame.ButtonRows`, decided once at
   creation) a row of its own, and the window 28 px more, only while the button is shown; the local
@@ -92,8 +133,8 @@ it shows "Paused in combat" instead of the next action, with no pulse, bar or ke
   arriving for the "Next rank" line, and otherwise only redraws the time rows, so nothing moves outside fishing
   mode.
 - The money (spec 035): the rows Value, Gold per hour and Luremaster value read `Stats.GetValue` /
-  `GetTalentValue`, the value recorded when the catches were made; a Top catches line shows
-  `Stats.GetItemValue(total, itemID)`, without the "few lots" mark. A row's `tip` may be a function that returns the
+  `GetTalentValue`, the value recorded when the catches were made; a Best catches line shows the price per piece of
+  that recorded value (its tooltip the sum, `Stats.GetItemValue`), without the "few lots" mark. A row's `tip` may be a function that returns the
   tooltip's lines: the Value row's gives the price rule, "Each catch keeps the price of the moment it was caught."
   and, while `Stats.OpenPieces()` is above 0, "Waiting for a fresh auction price (up to 7 days): N" (one tooltip for
   the row's three columns, so the line counts every open piece of the character).
@@ -179,7 +220,8 @@ then adds none of its own, `ns.TooltipHasTalent`; with the switch on, a row with
 adds none either). The statistics window has two rows, "Luremaster extra fish"
 after the camp rows and "Luremaster value" after "Gold per hour", shown once the total has a proc (`talentOnly`;
 a third row with the procs was dropped after the in-game check: it read the same as the extra fish); hidden, they
-leave no gap since spec 031, and Top catches lists 8 items, 6 with the camp and the Luremaster rows shown. The
+leave no gap since spec 031, and the Best catches list (spec 036) has 9 lines, 5 with the camp and the Luremaster
+rows shown. The
 toast shows `LURE_WARNING` like `CAMP_BONUS_WARNING` (red, with the warning sound); the "Notifications" page has the
 `luremasterWarning` checkbox after the camp one (spec 034).
 
@@ -274,7 +316,7 @@ The "Catch catalog" page (`specs/005-catch-catalog`, contracts/ui.md), drawn fro
   with the game's CHATLINK modifier hands the item's link to `ChatFrameUtil.InsertLink`, which puts it into the chat
   box or the auction search, `VERIFY(V103)`; true for such a click, link or not, so the row skips its own action; not
   `HandleModifiedItemClick`, which falls through to the dressing room and runs the Alt+Click hook; used by "What can
-  be caught here", the catalog's list, the statistics' top catches and both gear lists; the toasts stay
+  be caught here", the catalog's list, the statistics' Best catches and both gear lists; the toasts stay
   click-through), `ns.OpenMenu(owner, generator, name)` (spec 029: the addon's own menu frame
   `OneKeyFishingMenu`, never the game's: `generator(owner, root)` with `root:CreateButton`, `CreateRadio`,
   `CreateCheckbox` as the game's root, each function getting the entry's data, and an element's `SetEnabled` with a

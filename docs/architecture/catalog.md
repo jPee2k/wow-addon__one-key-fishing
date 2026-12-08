@@ -184,6 +184,28 @@ only" reads "all").
   setter firing `SETTINGS_CHANGED("bestPlaces")`; `GetVersion()` for the tab's tick; `Describe()` for `/okf debug`
   (its last line: Safe for me, the continent and the character's faction).
 
+## Best catches
+
+`Catalog/BestCatches.lua` (`ns.BestCatches`, spec 036), no frames: the statistics tab's list of the character's own
+catches and the compact view's icons.
+
+- The choices, account-wide: `settings.bestCatchesOrder` (`"quality"` by default, `"price"`, `"rarity"`) and
+  `settings.bestCatchesBucket` (`"total"` by default, `"session"`), read by `GetOrder` / `GetBucket` (a value that is
+  none of them reads the default and is not rewritten), written only by `SetOrder` / `SetBucket`, which fire
+  `SETTINGS_CHANGED("bestCatchesOrder")` / `("bestCatchesBucket")` when it changed. `ORDERS`, `BUCKETS`,
+  `OrderText`, `BucketText` and `Title(bucket)` give the menus' and the header's texts, looked up when drawn;
+  `Bucket(choice)` the Stats bucket (`GetTotal` / `GetSession`).
+- `List(bucket, order)` returns the rows and a state: one row per item of `bucket.items` but grey junk (quality 0;
+  an unknown quality stays), `{ itemID, count, value, perPiece, quality, name }`, value from `Stats.GetItemValue`
+  (recorded at the catch, spec 035; the Luremaster extras are in the bucket's items like any piece) and the per-piece
+  price from it. Quality: highest first, then the higher per-piece price; Price: the per-piece price; Rarity: the
+  catalog's best chance (`Catalog.BestChance`, the default index's first place of the item, the same chance the
+  catalog's row shows, a camp bonus tag's included), lowest first, places with little data after them and items with
+  no place last; ties by name (an unknown name last), then by ID.
+- The catalog is read only under Rarity: `List` asks `Catalog.State(default filter)`, which starts the index's build
+  when it is not ready; until it is, the state is `"building"` and the rows come in the Quality order. Nothing is
+  sent and no auction request is made; nothing is cached (the view tick calls `List` again after a change).
+
 ## List order
 
 `specs/017-catalog-sort`: the catalog's item list in one of three orders, chosen with the tab's Sort button.
@@ -202,10 +224,15 @@ only" reads "all").
   also on `GET_ITEM_INFO_RECEIVED` of a listed item: a vendor price may arrive after the draw, as on the other tabs).
   `Group` keeps the order inside each kind; `Find`, `Places`, `Spots` and the tooltips ignore the choice.
 
+`Catalog.BestChance(itemID)` (spec 036): `chance, littleData, players` of the item's first place in the default
+index, nil while the index is not ready or the item has no place.
+
 ## Tests
 
 `tests/catalog/bonus_test.lua` (a place's bonus numbers, the texts, the icon), `tests/catalog/sort_test.lua` (the
-saved order, by price, by chance, ties, a search, a skill filter),
+saved order, by price, by chance, ties, a search, a skill filter), `tests/catalog/best_catches_test.lua`,
+`best_catches_building_test.lua` and `best_catches_settings_test.lua` (spec 036: the orders, junk, ties, the recorded
+values, the Rarity order before and after the index, the choices),
 `tests/catalog/kinds_test.lua` (the kinds, the seed coverage, `Group`, the choice),
 `tests/catalog/index_test.lua` (items, search, order, places, spots, names, tooltips, the name queue),
 `tests/catalog/spot_pin_test.lua` (a spot's pin target and the pin button; the pin itself is tested in

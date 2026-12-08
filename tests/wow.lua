@@ -98,7 +98,13 @@
 --   texture.texture, texture.texCoord   the last SetTexture and SetTexCoord { left, right, top, bottom }
 --   frame.backdrop                      the last SetBackdrop table of a BackdropTemplate frame (read)
 --   string_widths[text] = n             a button's font string reads its text n px wide (GetUnboundedStringWidth;
---                                       nil by default: a button keeps its minimum width, ns.CreateButton)
+--                                       nil by default: a button keeps its minimum width, ns.CreateButton); a font
+--                                       string's own GetUnboundedStringWidth / GetStringWidth read it too
+--   ui_parent_size = { w, h }           UIParent:GetWidth() / GetHeight() (default 1920 x 1080; specs/036)
+--   Frame:GetLeft(), Frame:GetTop()     computed from the first recorded SetPoint: the point on the relative frame
+--                                       (UIParent from 0, 0; another frame by its own first point), the offset and
+--                                       the frame's size; nil without a point (specs/036-stats-window)
+--   frame.mouseWheel                    the last EnableMouseWheel (nil until set)
 --   MinimalSliderWithSteppersTemplate   CreateFrame gives a slider with Init, SetValue (fires OnValueChanged),
 --                                       Slider:GetValue (not on the frame, as in the game), SetEnabled /
 --                                       IsSliderEnabled, RegisterCallback
@@ -729,6 +735,60 @@ function Frame:GetPoint(index)
     end
 end
 
+-- The frame's edges from its first anchor (specs/036-stats-window): left, bottom, width, height in UIParent's
+-- coordinates, or nil without a point (or a relative frame without one).
+ui_parent_size = { 1920, 1080 }
+local function PointOffset(point, width, height)
+    local x = point:find("LEFT") and 0 or point:find("RIGHT") and width or width / 2
+    local y = point:find("TOP") and height or point:find("BOTTOM") and 0 or height / 2
+    return x, y
+end
+
+local function Rect(frame, depth)
+    if frame == UIParent then
+        return 0, 0, ui_parent_size[1], ui_parent_size[2]
+    end
+    local args = (frame.points or {})[1]
+    if not args or depth > 10 then
+        return nil
+    end
+    local point, relative, relativePoint, x, y = args[1], args[2], args[3], args[4], args[5]
+    if type(relative) ~= "table" then -- SetPoint(point, x, y): on the parent, the same point
+        relative, relativePoint, x, y = frame.parent or UIParent, point, args[2], args[3]
+    elseif type(relativePoint) ~= "string" then -- SetPoint(point, relativeTo, x, y)
+        relativePoint, x, y = point, args[3], args[4]
+    end
+    local left, bottom, width, height = Rect(relative, depth + 1)
+    if not left then
+        return nil
+    end
+    local ax, ay = PointOffset(relativePoint, width, height)
+    local ownWidth, ownHeight = frame:GetWidth(), frame:GetHeight()
+    local px, py = PointOffset(point, ownWidth, ownHeight)
+    return left + ax + (x or 0) - px, bottom + ay + (y or 0) - py, ownWidth, ownHeight
+end
+
+function Frame:GetLeft()
+    local left = Rect(self, 0)
+    return left
+end
+
+function Frame:GetTop()
+    local left, bottom, _, height = Rect(self, 0)
+    return left and bottom + height
+end
+
+-- The mouse wheel: the last EnableMouseWheel (specs/036-stats-window).
+function Frame:EnableMouseWheel(on)
+    self.mouseWheel = on and true or false
+end
+
+-- A font string's text width from string_widths (nil: unknown), as a button's font string reads it.
+function Frame:GetUnboundedStringWidth()
+    return string_widths[self.text]
+end
+Frame.GetStringWidth = Frame.GetUnboundedStringWidth
+
 -- Whether the frame takes the mouse: the last EnableMouse (false until set; spec 034).
 function Frame:EnableMouse(on)
     self.mouse = on and true or false
@@ -1123,6 +1183,12 @@ function run_item_post_calls(tooltip, itemID)
 end
 
 UIParent = CreateFrame("Frame", "UIParent")
+function UIParent:GetWidth()
+    return ui_parent_size[1]
+end
+function UIParent:GetHeight()
+    return ui_parent_size[2]
+end
 Minimap = CreateFrame("Frame", "Minimap")
 DEFAULT_CHAT_FRAME = {
     AddMessage = function(_, message)

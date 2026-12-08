@@ -5,6 +5,8 @@ local FISH = 6303
 item_prices[FISH] = 5 -- vendor price
 
 load_addon()
+-- These tests read the full window: fishing mode does not open the compact one here (specs/036-stats-window).
+ns.db.settings.compactWithMode = false
 
 -- Row keys of UI/StatsFrame.lua ROWS; columns: 1 session, 2 this zone, 3 all time.
 local TIME_FISHING, CASTS, CATCHES, MISSES = "timeFishing", "casts", "catches", "misses"
@@ -238,9 +240,9 @@ local function y(frame)
     return anchor(frame, "TOPLEFT")[3]
 end
 
--- Spec 031: the table lays out only the shown rows; "Top catches" takes the room the hidden ones free (5 to 8 lines
--- since spec 032 added the always-shown "Cut short" row).
-test("the camp bonus rows end the Results block; with only them shown Top catches has 7 lines", function()
+-- Spec 031: the table lays out only the shown rows; the Best catches list takes the room the hidden ones free (5 to 9
+-- lines since spec 036: every line above Zones, which keep their place).
+test("the camp bonus rows end the Results block; with only them shown Best catches has 7 lines", function()
     eq(window:GetHeight(), 736, "the height")
     local parts = window.rowParts
     eq(y(parts.bonusCasts.label), y(parts.catchesPerHour.label) - 18, "after Catches per hour")
@@ -248,7 +250,7 @@ test("the camp bonus rows end the Results block; with only them shown Top catche
     eq(parts.talentProcs, nil, "no procs row")
     eq(y(parts.value.label), y(parts.bonusCatches.label) - 24 - 18, "no room kept for the hidden Luremaster row")
     eq(y(window.itemsHeader), -450 + 36, "two lines higher than with every row shown")
-    eq(window.topCount, 7, "7 lines")
+    eq(window.listCount, 7, "7 lines")
     eq(y(window.zonesHeader), -570, "Zones where it is with every row shown")
 end)
 
@@ -267,14 +269,15 @@ test("the Luremaster rows show once the total has a proc", function()
     eq(window.cells.talentPieces[3].text, "1", "one extra fish")
 end)
 
-test("with every row shown the places are those of 1.8.0: Top catches lists 5", function()
+test("with every row shown the places are those of 1.8.4: Best catches lists 5", function()
     local parts = window.rowParts
     eq(y(parts.talentPieces.label), y(parts.bonusCatches.label) - 18, "the Luremaster extra fish after Bonus catches")
     eq(y(parts.talentValue.label), y(parts.goldPerHour.label) - 18, "the value after Gold per hour")
-    eq(y(window.itemsHeader), -378 - 36 - 36, "Top catches four lines lower than with the four rows hidden (-378)")
-    eq(window.topCount, 5, "5 lines")
-    assert(not window.itemLines[6]:IsShown() and not window.itemLines[7]:IsShown()
-        and not window.itemLines[8]:IsShown(), "lines 6 to 8 hidden")
+    eq(y(window.itemsHeader), -378 - 36 - 36, "Best catches four lines lower than with the four rows hidden (-378)")
+    eq(window.listCount, 5, "5 lines")
+    for i = 6, 9 do
+        assert(not window.itemLines[i]:IsShown(), "line " .. i .. " hidden")
+    end
     eq(y(window.zonesHeader), -570, "Zones in its place")
 end)
 
@@ -284,6 +287,7 @@ test("a reset hides the four rows again and lays the table out without them", fu
     local parts = window.rowParts
     assert(not parts.bonusCasts.label:IsShown() and not parts.talentValue.label:IsShown(), "hidden")
     eq(y(parts.value.label), y(parts.catchesPerHour.label) - 24 - 18, "no gap")
-    eq(y(window.itemsHeader), -378, "Top catches up again")
-    eq(window.topCount, 8, "8 lines")
+    eq(y(window.itemsHeader), -378, "Best catches up again")
+    eq(window.listCount, 9, "9 lines")
+    eq(y(window.zonesHeader), -570, "Zones in their place")
 end)
