@@ -299,7 +299,7 @@ next opening.
   SC-001 to SC-005 and the quickstart table; run the review-fix loop (real findings only, all fixed in the loop) and
   record what differs from these tasks in "As built"; then `npm run check` and the full `npm test` once, alone; compare
   with T001
-- [ ] T027 Hand `docs/checklists/auction-scan-button.md` to the author (a game restart first: new files, a TOC change),
+- [X] T027 Hand `docs/checklists/auction-scan-button.md` to the author (a game restart first: new files, a TOC change),
   one check per message; record the answers in `specs/038-auction-scan-button/verification.md` (V118-V120 confirmed or
   accepted); a marker leaves the code only then; facts confirmed go into `docs/forever-api.md`
 
@@ -388,6 +388,8 @@ What differs from the tasks above, and what the tasks did not say:
 - **Code review (high), round 2**: no bug; a comment of `CreateAuctionPage` corrected (a made tab follows the switch
   at once). Not changed: no migration for the first design's keys (never released, left unread, `core.md`); the tab
   ID written twice (`UI/AuctionTab.lua`, `Core/Debug.lua`: Debug reads no UI module), tied by the report's test.
+- **In game** (T027, 2026-12-09): the checklist passed, steps 1 to 6; V118 and V119 confirmed and their markers
+  removed (no `VERIFY` marker left in the feature's code).
 - **Counts** against T001 (84 Lua files, 161 globals; `ui/auction` 36, `ui/scan_buttons` 9, `core/report_sections` 18
   tests): 86 Lua files (the two libraries; `UI/AuctionTab.lua` replaced `UI/AuctionButton.lua`), 162 globals;
   `ui/fish_tab` 24, `ui/auction_page` 16, `ui/scan_buttons` 11, `core/report_sections` 18, `tools/libs_check` 8,

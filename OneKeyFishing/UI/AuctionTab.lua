@@ -135,9 +135,8 @@ local function Make()
     if not panel then
         CreatePanel()
     end
-    -- VERIFY(V119): LibAHTab's SetSelected (the tab's click) hides the game's views, shows this panel and sets the
-    -- title; a game tab brings its view back and hides the panel; using the tab leaves no taint (bags, selling and a
-    -- fight after a reopening raise no blocked action)
+    -- LibAHTab's SetSelected (the tab's click) hides the game's views, shows this panel and sets the title; a game tab
+    -- brings its view back and hides the panel; using the tab leaves no taint (V119, seen in game 2026-12-09)
     lib:CreateTab(TAB_ID, panel, L["Fish"], TITLE)
 end
 
@@ -154,9 +153,8 @@ ns.RegisterEvent("PLAYER_INTERACTION_MANAGER_FRAME_SHOW", function(_, kind)
         Apply()
     elseif not tried and not waiting and Wanted() then
         waiting = true
-        -- VERIFY(V118): made one frame after the interaction event, and the addon loaded after Auctionator
-        -- (OptionalDeps), "Fish" comes after Auctionator's tabs, in the same row and look; without Auctionator,
-        -- right after "Auctions"
+        -- Made one frame after the interaction event, the addon loaded after Auctionator (OptionalDeps): "Fish" comes
+        -- after Auctionator's tabs, in the same row and look (V118, seen in game 2026-12-09)
         C_Timer.After(0, MakeSafe)
     end
 end)

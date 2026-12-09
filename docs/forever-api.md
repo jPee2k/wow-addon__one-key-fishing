@@ -165,9 +165,17 @@ Facts read from the client export (build 1.60.1) and LibAHTab's source for the a
   `AuctionHouseFrame.Tabs`: a root frame anchored to the last game tab's `TOPRIGHT` holds tabs of the game's template
   chained left to right; selecting one calls `SetDisplayMode({})` and sets `displayMode = nil`, and a
   `hooksecurefunc` on `SetDisplayMode` hides its panels when a game mode is chosen. Whether this holds in Forever,
-  and the tab's place after Auctionator's, is V118 and V119 (open).
+  and the tab's place after Auctionator's, was V118 and V119: confirmed in game 2026-12-09 ("Verified in game").
 
 ## Verified in game
+
+- The auction house's Fish tab (spec 038, 2026-12-09, build 1.60.1.71346, Auctionator installed): LibAHTab-1-0 minor 5
+  works in Forever. Made one frame after `PLAYER_INTERACTION_MANAGER_FRAME_SHOW` (Auctioneer) by an addon loaded after
+  Auctionator (`OptionalDeps`), the tab lands last: Buy, Sell, Auctions, Shopping, Selling, Cancelling, Auctionator,
+  then the addon's, in the game's look on the same line. The library's `SetSelected` hides the game's views, shows the
+  panel and sets the title; a game tab brings its view back. After the tab was used, the auction house reopened on
+  Buy, an item was listed from the bags and a fight followed with nothing blocked (no "Interface action failed", no
+  `ADDON_ACTION_BLOCKED` / `FORBIDDEN` in the error log). V118, V119.
 
 - Closing a window in combat (2026-11-18): `HideUIPanel` returns at once for addon code in combat
   (`UIParentPanelManager.lua`, `CheckProtectedFunctionsAllowed`: `InCombatLockdown() and not issecure()`), with
