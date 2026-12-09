@@ -122,8 +122,9 @@ auction house: no "Fish" tab. Turn it off: the checkbox is active, and the tab f
 
 ### Edge Cases
 
-- **Auctionator's prices turned on, or Auctionator failing, with the Fish panel shown**: the tab hides and the auction
-  house goes back to "Buy".
+- **Auctionator's prices turned on, or the setting switched off, with the Fish panel shown**: the tab and its panel stay
+  until the player picks another tab or closes the window, then the tab hides (the addon never changes the window's
+  view: the game's call for it selects a game tab, which taints the bags, R3; amended in the review of 2026-12-09).
 - **A scan running when the player leaves the Fish panel**: the scan goes on; the panel shows the current progress when
   it is shown again.
 - **Auctionator not installed or turned off**: "Fish" comes right after "Auctions".

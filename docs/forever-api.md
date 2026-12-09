@@ -143,6 +143,30 @@ batch (`specs/037-simple-batch`, research R1, R4, R8, R11, R15):
   10-minute cooldown; it has no constant fishing stat (stamina and spirit only). Its targeting of the pole from
   `target-slot` is accepted without a check (V102).
 
+Facts read from the client export (build 1.60.1) and LibAHTab's source for the auction house's Fish tab
+(`specs/038-auction-scan-button`, research R2-R4):
+
+- `WOW_PROJECT_CAMELOT = 18` (`Blizzard_ProjectConstants/Camelot/ProjectConstants.lua`) is Forever's project ID;
+  `WOW_PROJECT_MAINLINE = 1`. `Enum.PlayerInteractionType.Auctioneer` is 21
+  (`PlayerInteractionManagerConstantsDocumentation.lua`).
+- The auction house's Buy, Sell and Auctions tabs are `AuctionHouseFrameDisplayModeTabTemplate` buttons
+  (`Blizzard_AuctionHouseUI/Mainline/`, from `PanelTabButtonTemplate`, whose `parentArray="Tabs"` fills
+  `AuctionHouseFrame.Tabs`), Buy at the window's `BOTTOMLEFT` 20, -28, the others chained to the previous one.
+  `AuctionHouseFrameMixin:SetDisplayMode(mode)` (`Blizzard_AuctionHouseFrame.lua`) takes a list of the window's
+  subframes (`AuctionHouseFrameDisplayMode.Buy` = CategoriesList, SearchBar, BrowseResultsFrame), returns early when
+  the mode is the current one (by table identity), hides every other mode's subframes, shows the mode's, selects
+  the tab mapped to the mode (`PanelTemplates_SetTab`, so called from addon code it is the tab trap below; a mode with
+  no tab, as LibAHTab's `{}`, selects none) and sets the title; `OnShow` always sets the Buy mode. None of
+  these is protected; the protected auction calls run from Blizzard's own buttons and dialogs. There is no API or
+  event for addon tabs.
+- Adding a tab through `PanelTemplates_SetNumTabs` / `SetTab` on that window taints the player's bags on the next
+  opening of the auction house when the tab was selected, into a fight after leaving it (LibAHTab's README and its
+  wiki page "The Issue"). LibAHTab-1-0 (minor 5, which knows `WOW_PROJECT_CAMELOT`) keeps its tabs out of
+  `AuctionHouseFrame.Tabs`: a root frame anchored to the last game tab's `TOPRIGHT` holds tabs of the game's template
+  chained left to right; selecting one calls `SetDisplayMode({})` and sets `displayMode = nil`, and a
+  `hooksecurefunc` on `SetDisplayMode` hides its panels when a game mode is chosen. Whether this holds in Forever,
+  and the tab's place after Auctionator's, is V118 and V119 (open).
+
 ## Verified in game
 
 - Closing a window in combat (2026-11-18): `HideUIPanel` returns at once for addon code in combat

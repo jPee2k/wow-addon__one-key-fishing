@@ -1,6 +1,7 @@
 -- UI/Settings.lua: the "Auction prices" page (specs/019-auctionator-prices, User Story 3, FR-015 to FR-018): the
 -- auction price switch moved here, the nested Auctionator switch, the source in use and the counts of the own
--- catches. The addon is loaded without Auctionator; the stub is set afterwards (its presence is read at runtime).
+-- catches; the checkbox of the auction house's Fish tab (specs/038-auction-scan-button). The addon is loaded without
+-- Auctionator; the stub is set afterwards (its presence is read at runtime).
 
 local PRICED, UNPRICED = 6291, 6303
 item_prices[UNPRICED] = 10
@@ -16,9 +17,8 @@ local FAILED = L["Auctionator failed this session: the addon's own scan is in us
 local FROM_AUCTIONATOR = L["Prices come from Auctionator."]
 local OFF = L["Auction prices are off: catch values use vendor prices."]
 local page = settings_pages[L["Auction prices"]]
-local SHOW_BUTTON = L["Show the scan button on the auction house"]
+local SHOW_TAB = L["Show the Fish tab on the auction house"]
 local ELSEWHERE = L["The scan stays in the statistics window, the minimap menu and /okf scan."]
-local RESET = L["Reset position"]
 
 ns.Stats.GetTotal().items[PRICED] = 2
 ns.Stats.GetTotal().items[UNPRICED] = 5
@@ -72,38 +72,32 @@ test("without Auctionator: its switch is inactive with a note, the source is the
     ns.db.prices[PRICED] = nil
 end)
 
--- Spec 038: the auction house's scan button (User Stories 1 and 2).
-test("the scan button's switch: on by default, written at once; the line only while it is off", function()
+-- Spec 038: the auction house's Fish tab (User Story 2, FR-005 to FR-007).
+test("the Fish tab's checkbox: on by default, written at once; the line only while it is off", function()
     reopen()
-    local box = checkbox_of(SHOW_BUTTON)
+    local box = checkbox_of(SHOW_TAB)
     eq(box:GetChecked(), true, "on by default")
     eq(box:IsEnabled(), true, "usable without Auctionator")
     eq(shows(ELSEWHERE), false, "no line while on")
     local changed
     ns.On("SETTINGS_CHANGED", function(key) changed = key end)
     click(box, false)
-    eq(ns.db.settings.auctionButton, false, "written")
-    eq(changed, "auctionButton", "SETTINGS_CHANGED with its key")
+    eq(ns.db.settings.auctionTab, false, "written")
+    eq(changed, "auctionTab", "SETTINGS_CHANGED with its key")
     eq(shows(ELSEWHERE), true, "the line says where the scan is")
     ns.db.settings.minimapButton = false
     reopen()
     eq(shows(ELSEWHERE), true, "the same line without the minimap button (the Addon Compartment opens its menu)")
     ns.db.settings.minimapButton = true
     click(box, true)
-    eq(ns.db.settings.auctionButton, true, "on again")
+    eq(ns.db.settings.auctionTab, true, "on again")
     eq(shows(ELSEWHERE), false, "the line goes")
 end)
 
-test("Reset position: active only with a saved place; it forgets the place and goes inactive", function()
-    local reset = assert(find_frame(RESET, page), "the button")
+test("the first design's controls are gone: no Reset position, no scan button switch", function()
     reopen()
-    eq(reset:IsEnabled(), false, "nothing to reset")
-    ns.db.auctionButtonPos = { -300, 10 }
-    reopen()
-    eq(reset:IsEnabled(), true, "a place is saved")
-    reset.scripts.OnClick(reset, "LeftButton")
-    eq(ns.db.auctionButtonPos, nil, "the place forgotten")
-    eq(reset:IsEnabled(), false, "inactive at once")
+    eq(find_frame("Reset position", page), nil, "no Reset position")
+    eq(find_frame("Show the scan button on the auction house", page), nil, "no scan button switch")
 end)
 
 -- Spec 031 FR-009: a loaded Auctionator of another shape is not "not installed".
@@ -140,27 +134,24 @@ test("with Auctionator: both switches usable, the source and the four counts", f
     eq(shows(counts_text()), true, "the counts line")
 end)
 
--- Spec 038 User Story 3: with Auctionator's prices the button is hidden anyway; its two controls rest and keep values.
-test("with Auctionator's prices the switch and the reset are inactive and keep their values", function()
-    ns.db.settings.auctionButton = false
-    ns.db.auctionButtonPos = { -300, 10 }
+-- Spec 038 User Story 3 (FR-009): with Auctionator's prices the tab is hidden anyway; its checkbox rests and keeps its
+-- value.
+test("with Auctionator's prices the checkbox is inactive and keeps its value", function()
+    ns.db.settings.auctionTab = false
     reopen()
-    local box = checkbox_of(SHOW_BUTTON)
-    local reset = find_frame(RESET, page)
-    eq(box:IsEnabled(), false, "the switch inactive")
+    local box = checkbox_of(SHOW_TAB)
+    eq(box:IsEnabled(), false, "the checkbox inactive")
     eq(box:GetChecked(), false, "showing its saved value")
     eq(box.label.fontObject, "GameFontDisable", "its label grey")
-    eq(reset:IsEnabled(), false, "the reset inactive")
     eq(shows(ELSEWHERE), false, "no line: there is no scan with Auctionator's prices")
     Prices.SetAuctionator(false)
-    eq(box:IsEnabled(), true, "active once Auctionator's prices are off")
+    eq(box:IsEnabled(), true, "active at once when Auctionator's prices are off")
     eq(box.label.fontObject, "GameFontHighlight", "its label bright")
-    eq(reset:IsEnabled(), true, "the reset active")
-    eq(shows(ELSEWHERE), true, "the line, the switch being off")
+    eq(shows(ELSEWHERE), true, "the line, the checkbox being off")
+    eq(ns.db.settings.auctionTab, false, "its value kept")
     Prices.SetAuctionator(true)
     eq(box:IsEnabled(), false, "inactive again")
-    ns.db.settings.auctionButton = true
-    ns.db.auctionButtonPos = nil
+    ns.db.settings.auctionTab = true
     reopen()
     eq(box:GetChecked(), true, "on")
 end)
@@ -209,6 +200,9 @@ test("after a failing call the page says that Auctionator failed, not that it is
     eq(shows(FAILED), true, "the failure note")
     eq(shows(NOT_INSTALLED), false, "not the other note")
     eq(shows(L["Prices come from the addon's own scan (no scan yet)."]), true, "the own scan is the source")
+    local box = checkbox_of(SHOW_TAB)
+    eq(box:IsEnabled(), true, "the Fish tab's checkbox active at once (spec 038 FR-009)")
+    eq(box.label.fontObject, "GameFontHighlight", "its label bright")
 end)
 
 -- Spec 031 FR-006 and FR-007: while shown, the page follows the statistics and the item data of the catches.
@@ -281,4 +275,19 @@ test("a page whose settings panel is closed counts nothing on new prices or item
     Prices.CountSources = count
     page.parent = nil
     eq(calls, 0, "no count while the panel is closed")
+end)
+
+-- Spec 038 FR-006: an update from a version without the Fish tab, or with the first design's (never released) keys,
+-- starts with the checkbox on; the first design's keys are left unread.
+test("after an update the Fish tab's checkbox is on", function()
+    local db = OneKeyFishingDB
+    db.settings.auctionTab = nil
+    db.settings.auctionButton = false
+    db.auctionButtonPos = { -300, 10 }
+    login_with(db, OneKeyFishingCharDB, true, false)
+    eq(ns.db.settings.auctionTab, true, "on")
+    local updated = settings_pages[ns.L["Auction prices"]]
+    updated:Hide()
+    updated:Show()
+    eq(assert(find_frame(SHOW_TAB, updated), "the checkbox").parent:GetChecked(), true, "the checkbox shows it")
 end)

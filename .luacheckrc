@@ -1,7 +1,8 @@
 std = "lua51"
 max_line_length = 120
 self = false
-exclude_files = { ".git/", "static/" }
+-- The third-party libraries are unchanged copies (constitution 1.8.0, OneKeyFishing/Libs/README.md).
+exclude_files = { ".git/", "static/", "OneKeyFishing/Libs/" }
 
 -- Unused arguments are common in WoW event callbacks.
 unused_args = false
@@ -46,6 +47,8 @@ read_globals = {
 
     -- Other addons (optional; only their public API is read: Catch/Prices.lua)
     "Auctionator",
+    -- The third-party libraries' stub (OneKeyFishing/Libs/, loaded first; spec 038: UI/AuctionTab.lua, Core/Debug.lua)
+    "LibStub",
 
     -- Global API
     "GetAddOnMetadata", "GetBuildInfo", "GetLocale", "InCombatLockdown", "UnitAffectingCombat", "IsPlayerSpell",

@@ -9,7 +9,8 @@ The addon lives in `OneKeyFishing/`: exactly what goes into `Interface/AddOns` (
 manual `README.md`, and the Lua files in one folder per area of `docs/architecture/`: `Core/`, `Locales/`,
 `GameData/` (the game data model, data only: [game-data.md](architecture/game-data.md)), `Fishing/`, `Catch/`,
 `CatchDB/`, `Exchange/`, `Catalog/`, `UI/`; `Bindings.xml` stays at the root, the client loads it by name), plus
-`Media/` for the sound files (`.ogg` only, no code; constitution 1.5.4, spec 013). The TOC
+`Media/` for the sound files (`.ogg` only, no code; constitution 1.5.4, spec 013), and `Libs/` for third-party
+libraries (constitution 1.8.0, spec 038; below). The TOC
 lists the files with their folder (`Core\Core.lua`), grouped by area, in load order; the folders the tools name
 (`Locales/enUS.lua`, `CatchDB/SeedData.lua`, `Core/Commands.lua`) are constants of `tools/addon.mjs`.
 
@@ -17,6 +18,14 @@ lists the files with their folder (`Core\Core.lua`), grouped by area, in load or
   one role stays whole. The files of one module share its internals through `<Module>.private` (`CatchDB/`, the
   `Comm*.lua` and `Share*.lua` files of `Exchange/`), and the TOC lists them so that a file reads at load time only
   what earlier files defined. Helpers several files of an area need go into one file of that area, not copies.
+- **Third-party libraries (`Libs/`).** One folder per library, `Libs/<Library>/`, holding unchanged copies of its Lua
+  files from the library's own repository (never from another addon's files) and its license file (a library whose
+  license is stated in its Lua file's header, as LibStub's public domain notice, has none); `Libs/README.md` names
+  each library, its source, commit and license. The files are kept byte for byte (`.gitattributes` turns off the
+  line-ending conversion under `Libs/*/`); an update copies the new files whole and changes the commit in the
+  README. The TOC lists their Lua files first, before every area folder; the license files and the README are packaged
+  without a TOC line (`tools/addon.mjs` `libsExtras`). The addon uses a library only through its public functions,
+  every call that can raise an error guarded. Today: LibStub and LibAHTab-1-0 (the auction house's Fish tab).
 - **Private tables.** What only the tests need (a value or function no addon file calls) lives in the module's
   private table, not in its public table, so the public functions are the ones the addon uses.
   `npm run check` reports a file of another folder that reads `<Module>.private`.
@@ -30,7 +39,12 @@ The tools need Node.js 18+ (`npm install` once).
 Run it after every change. It checks:
 
 - the addon folder holds only packaged files (TOC-listed + `Bindings.xml` + the manual `README.md` + `.ogg` files
-  under `Media/`);
+  under `Media/` + the libraries' license files and `Libs/README.md`);
+- `Libs/` (`libsProblems`): its TOC lines name a Lua file of one library's folder and come before every area
+  folder's; nothing else is there but the TOC's Lua files, the license files and the README, which must exist. Of the
+  code rules below, the libraries' files keep only the packager keyword rule: the syntax, globals, line length,
+  ASCII, font, layer, `CreateFrame`, private table and locale checks skip them (`.luacheckrc` excludes them too), as
+  unchanged copies;
 - Lua 5.1 syntax;
 - undeclared **and unused** globals against `.luacheckrc` (a new WoW API global goes into `read_globals`);
 - lines up to 120 characters;
@@ -143,7 +157,8 @@ Code built on an assumption that only the game can confirm (while the game canno
 `-- VERIFY(<id>): <what>`. The assumption, its fallback and the way to check it are in the feature's
 `verification.md`. `npm run check` lists the open markers and `npm run build` refuses them; a marker is removed
 only after the author confirms the behaviour in game, or when the author accepts the assumption without a check
-(its row then says "Accepted", with what happens if it is wrong).
+(its row then says "Accepted", with what happens if it is wrong). A marker whose code is removed is withdrawn: its
+`verification.md` row says "Withdrawn" and why (V116 and V117 of spec 038, the first design's drag).
 
 `npm run build -- --force` is the author's way to release with markers still open: the markers ship, listed as a
 warning, and every other refusal of the build stays (uncommitted changes, the checks, the tests). The release

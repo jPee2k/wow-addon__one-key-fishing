@@ -198,6 +198,17 @@ local function BuildReport()
         for _, line in ipairs(ns.Auction.Describe()) do
             add("%s", line)
         end
+        -- The auction house's Fish tab (specs/038-auction-scan-button): on, off, or hidden by Auctionator's prices,
+        -- and "made" once LibAHTab made it this session. The libraries lie below every layer (Libs/README.md), so the
+        -- report asks the library, not UI/AuctionTab.lua; its call guarded like every library call.
+        local tab = ns.Prices.UsesAuctionator() and "hidden (Auctionator)"
+            or (ns.db.settings.auctionTab == true and "on" or "off")
+        local lib = LibStub and LibStub("LibAHTab-1-0", true)
+        local ok, made = false, false
+        if lib then
+            ok, made = pcall(lib.DoesIDExist, lib, "OneKeyFishing")
+        end
+        add("auction tab: %s%s", tab, (ok and made) and ", made" or "")
     end)
 
     -- Counts and times only, never an item name (specs/005-catch-catalog, V39).
@@ -301,12 +312,6 @@ local function BuildReport()
                 tostring(place[4]))
         end
         add("toasts place: %s", place == nil and "default" or tostring(place))
-        -- The auction house scan button's place (spec 038), the same way: an offset { x, y } from the window's corner.
-        place = ns.db.auctionButtonPos
-        if type(place) == "table" then
-            place = ("%s %s"):format(tostring(place[1]), tostring(place[2]))
-        end
-        add("auction button place: %s", place == nil and "default" or tostring(place))
     end)
 
     -- Sections added by other files (Debug.AddSection), before the errors, which stay last.

@@ -54,7 +54,7 @@ TOC change: one game restart for the author
 **Scale/Scope**: new: `Libs/LibStub/LibStub.lua`, `Libs/LibAHTab/LibAHTab.lua` (+ their license files),
 `UI/AuctionTab.lua` (replaces `UI/AuctionButton.lua`); changed: `OneKeyFishing.toc`, `UI/Settings.lua` (the page),
 `UI/Widgets.lua` (the first design's hint removed), `Core/Core.lua` (defaults), `Core/Debug.lua` (one line), ten locale
-files, `tools/check.mjs` / `tools/addon.mjs`, `.luacheckrc`; tests: `tests/ui/auction_tab_test.lua` (new) replacing the
+files, `tools/check.mjs` / `tools/addon.mjs`, `.luacheckrc`; tests: `tests/ui/fish_tab_test.lua` (new; first planned as `auction_tab_test.lua`) replacing the
 two `auction_scan_button*_test.lua`, `tests/ui/auction_page_test.lua`, `tests/ui/scan_buttons_test.lua`,
 `tests/core/report_sections_test.lua`, `tests/ui/catalog_link_search_test.lua` (its `hooksecurefunc` moves to
 `tests/wow.lua`), `tests/wow.lua`; docs and a new checklist
@@ -68,7 +68,7 @@ two `auction_scan_button*_test.lua`, `tests/ui/auction_page_test.lua`, `tests/ui
 | I. Policy | The scan still starts only on the player's click and keeps its one-request pace; a tab and a panel are the addon's own frames, not a game action; no new server request; the tab is never selected by the addon (FR-004) | Pass |
 | II. Language-independent data | No game data read; new texts through `ns.L` with nine translations, none looked up at load; the title is the addon's name | Pass |
 | III. Safe, restorable state | No CVar, gear or camera change; one new saved key with a default; the dropped keys were never released, so no released data is reshaped | Pass |
-| IV. Verified Forever API | The auction house's tab code and LibAHTab read from the client export and the library's source ([research.md](research.md) R2-R4); what only the game shows carries V118-V120 ([verification.md](verification.md)) with a checklist | Pass |
+| IV. Verified Forever API | The auction house's tab code and LibAHTab read from the client export and the library's source ([research.md](research.md) R2-R4); what only the game shows carries V118 and V119 (V120 withdrawn in the review) ([verification.md](verification.md)) with a checklist | Pass |
 | V. Checked and tested | Tests for the tab (made, last, hidden by the setting and by Auctionator), the panel (selected, the title, the button, the status, the summary, back to the game's tabs), the page's checkbox and line, the statistics window's button unchanged, the debug line ([quickstart.md](quickstart.md)); the full suite once at the end | Pass |
 | VI. Simple boundaries | The tab and panel in `UI/` (layer 3); the libraries in `Libs/` (constitution 1.8.0: below layer 0, unchanged copies from their own repositories with their licenses, used only through their public functions, every call that can raise an error guarded), used only by `UI/AuctionTab.lua`; the summary texts shared from one UI helper instead of two copies; `SETTINGS_CHANGED` with a new key, no new message | Pass |
 | Technical Constraints | `Libs/` files ship with their license files and `Libs/README.md`, and are exempt from the ASCII and 120-character rule as unchanged copies (constitution 1.8.0; `LibAHTab.lua` and `LibStub.lua` have lines over 120 characters); no packager keyword in them (the library's `.toc` with `@project-version@` is not copied) | Pass |
@@ -89,7 +89,7 @@ specs/038-auction-scan-button/
 ├── data-model.md                # Phase 1: the saved key, the tab's states
 ├── contracts/auction-tab.md     # Phase 1: ns.AuctionTab, the shared texts, the page's rows, the libraries
 ├── quickstart.md                # Phase 1: what the tests prove, the in-game steps
-├── verification.md              # V116, V117 withdrawn; V118-V120 (open)
+├── verification.md              # V116, V117, V120 withdrawn; V118, V119 (open)
 ├── checklists/requirements.md
 └── tasks.md                     # /speckit-tasks (the first design's tasks and "As built" kept)
 ```
@@ -101,7 +101,7 @@ OneKeyFishing/
 ├── OneKeyFishing.toc      # ## OptionalDeps: Auctionator; Libs/ first; UI/AuctionTab.lua instead of UI/AuctionButton.lua
 ├── Libs/LibStub/          # LibStub.lua + its license note (public domain)
 ├── Libs/LibAHTab/         # LibAHTab.lua + LICENSE (MIT), from the library's repository
-├── UI/AuctionTab.lua      # the tab, the panel, its redraw (R4-R7; VERIFY V118-V120)
+├── UI/AuctionTab.lua      # the tab, the panel, its redraw (R4-R7; VERIFY V118, V119)
 ├── UI/AuctionButton.lua   # removed
 ├── UI/Settings.lua        # the page: the checkbox and the line (R8); the summary texts shared (R6)
 ├── UI/Widgets.lua         # the first design's hint removed from ns.ShowReasonOnHover (R9)
@@ -109,7 +109,7 @@ OneKeyFishing/
 ├── Core/Debug.lua         # "auction tab: on/off/hidden (Auctionator)"
 └── Locales/*.lua          # the first design's texts out, the tab's in (R10)
 tests/
-├── ui/auction_tab_test.lua                 # new; replaces ui/auction_scan_button_test.lua and _saved_test.lua
+├── ui/fish_tab_test.lua                    # new; replaces ui/auction_scan_button_test.lua and _saved_test.lua
 ├── ui/auction_page_test.lua, ui/scan_buttons_test.lua, core/report_sections_test.lua   # changed
 └── wow.lua                # the auction house tab stubs; the first design's drag stubs removed
 tools/check.mjs, tools/addon.mjs, .luacheckrc   # the Libs/ folder

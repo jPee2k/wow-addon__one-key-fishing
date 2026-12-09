@@ -221,8 +221,8 @@ export const MEDIA_DIR = "Media";
 export const SOUNDS_DIR = "Media/Sounds";
 export const VOLUME_STEPS = [10, 20, 30, 40, 50, 60, 70, 80, 90];
 
-// Every file under OneKeyFishing/Media/, as a forward-slash path relative to the addon folder, sorted.
-export function mediaFiles(addonDir = ADDON_DIR) {
+// Every file under a folder of the addon folder, as forward-slash paths relative to the addon folder, sorted.
+function filesUnder(addonDir, folder) {
   const out = [];
   const walk = (dir, prefix) => {
     if (!fs.existsSync(dir)) {
@@ -237,8 +237,13 @@ export function mediaFiles(addonDir = ADDON_DIR) {
       }
     }
   };
-  walk(path.join(addonDir, MEDIA_DIR), MEDIA_DIR);
+  walk(path.join(addonDir, folder), folder);
   return out.sort();
+}
+
+// Every file under OneKeyFishing/Media/, as a forward-slash path relative to the addon folder, sorted.
+export function mediaFiles(addonDir = ADDON_DIR) {
+  return filesUnder(addonDir, MEDIA_DIR);
 }
 
 // The rules for Media/ (npm run check): only .ogg files; a master in Media/Sounds/ has all its volume steps; a step
@@ -279,10 +284,66 @@ export function mediaProblems(files) {
   return problems;
 }
 
+// Third-party libraries (constitution 1.8.0): unchanged copies under Libs/<Library>/, loaded first in the TOC, below
+// the addon's layers. The folder holds only the Lua files the TOC lists, each library's license file (a library whose
+// license is stated in its Lua file's header, as LibStub's, has none) and Libs/README.md, which names each library,
+// its source, commit and license; the license files and the README are packaged without a TOC line. npm run check
+// skips their style, layer, ASCII, line-length and localization rules, and keeps the packager keyword rule.
+export const LIBS_DIR = "Libs";
+export const LIBS_README = `${LIBS_DIR}/README.md`;
+const LIBS_LICENSE = new RegExp(`^${LIBS_DIR}/[^/]+/(?:LICEN[CS]E|COPYING)(?:\\.(?:md|txt))?$`, "i");
+const LIBS_LUA = new RegExp(`^${LIBS_DIR}/[^/]+/[^/]+\\.lua$`);
+
+// Whether a path relative to the addon folder (forward slashes) is under Libs/.
+export function isLibsFile(file) {
+  return file.startsWith(`${LIBS_DIR}/`);
+}
+
+// Every file under OneKeyFishing/Libs/, as forward-slash paths relative to the addon folder, sorted.
+export function libsFiles(addonDir = ADDON_DIR) {
+  return filesUnder(addonDir, LIBS_DIR);
+}
+
+// The files under Libs/ packaged without a TOC line: the license files and Libs/README.md.
+export function libsExtras(files) {
+  return files.filter((file) => file === LIBS_README || LIBS_LICENSE.test(file));
+}
+
+// The rules for Libs/ (npm run check). tocFiles: the TOC's files in order; files: every file under Libs/ (forward
+// slashes, relative to the addon folder). A TOC line under Libs/ names a Lua file of one library's folder and comes
+// before every line of the addon's own folders; nothing else is under Libs/ but the TOC's Lua files, the license
+// files and the README, which must exist once a library does. Returns [{ file, message }].
+export function libsProblems(tocFiles, files) {
+  const problems = [];
+  const listed = new Set(tocFiles);
+  let ownSeen = null; // the first TOC line of the addon's own folders
+  for (const file of tocFiles) {
+    if (!isLibsFile(file)) {
+      ownSeen = ownSeen ?? file;
+    } else if (!LIBS_LUA.test(file)) {
+      problems.push({ file, message: `a TOC line under ${LIBS_DIR}/ names a Lua file of one library's folder ` +
+        `(${LIBS_DIR}/<Library>/<file>.lua)` });
+    } else if (ownSeen) {
+      problems.push({ file, message: `the libraries load first: listed after "${ownSeen}" in the TOC` });
+    }
+  }
+  const extras = new Set(libsExtras(files));
+  for (const file of files) {
+    if (!listed.has(file) && !extras.has(file)) {
+      problems.push({ file, message: `${LIBS_DIR}/ holds only the Lua files the TOC lists, each library's ` +
+        `license file and ${LIBS_README}` });
+    }
+  }
+  if ((files.length > 0 || tocFiles.some(isLibsFile)) && !files.includes(LIBS_README)) {
+    problems.push({ file: LIBS_README, message: "missing (it names each library, its source, commit and license)" });
+  }
+  return problems;
+}
+
 // Every packaged file: `from` is relative to the repository root, `to` to the addon folder in the package.
-export function packageEntries(tocText, media = mediaFiles()) {
+export function packageEntries(tocText, media = mediaFiles(), libs = libsFiles()) {
   const addonFiles = [TOC, ...parseToc(tocText).files, ...ADDON_EXTRAS,
-    ...media.filter((file) => file.toLowerCase().endsWith(".ogg"))];
+    ...media.filter((file) => file.toLowerCase().endsWith(".ogg")), ...libsExtras(libs)];
   return [
     ...addonFiles.map((file) => ({ from: `${ADDON}/${file}`, to: file })),
     ...ROOT_EXTRAS.map((file) => ({ from: file, to: file })),

@@ -7,9 +7,9 @@
 No public function: the file listens to `PLAYER_INTERACTION_MANAGER_FRAME_SHOW` (Auctioneer), `SETTINGS_CHANGED`,
 `PRICES_CHANGED` and `AUCTION_STATE`. It uses `LibStub("LibAHTab-1-0", true)` (nil: no tab): `CreateTab(id, panel,
 L["Fish"], "OneKeyFishing")` once, through `ns.Safe` (the library asserts; an error goes to the error log of
-`/okf debug` and leaves no tab), `GetButton(id)` to show or hide the tab, `DoesIDExist(id)`; and
-`AuctionHouseFrame:SetDisplayMode(AuctionHouseFrameDisplayMode.Buy)` when the tab hides while selected. It writes
-nothing into `AuctionHouseFrame.Tabs` and calls no `PanelTemplates_SetNumTabs` / `SetTab` (R3).
+`/okf debug` and leaves no tab), `GetButton(id)` to show or hide the tab, `DoesIDExist(id)`. A tab that must hide while selected stays until its panel hides (R7). It writes nothing into
+`AuctionHouseFrame.Tabs`, calls no `PanelTemplates_SetNumTabs` / `SetTab` and never `AuctionHouseFrame:SetDisplayMode`
+(which runs `SetTab`, R3).
 
 ## `UI/Widgets.lua`
 

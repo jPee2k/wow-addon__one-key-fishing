@@ -5,19 +5,6 @@
 local FISH, HIDDEN = 6291, 99301
 item_names[FISH] = "Deviate Fish"
 
--- The game's hooksecurefunc, both forms: (name, hook) for a global, (table, name, hook) for a table's function.
-function hooksecurefunc(target, name, hook)
-    if type(target) == "string" then
-        target, name, hook = _G, target, name
-    end
-    local original = rawget(target, name) or function() end
-    target[name] = function(...)
-        local result = original(...)
-        hook(...)
-        return result
-    end
-end
-
 load_addon()
 local L = ns.L
 ns.StatsFrame.Toggle()

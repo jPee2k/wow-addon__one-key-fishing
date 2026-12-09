@@ -6,13 +6,17 @@ All notable changes to OneKeyFishing are listed here. The format follows
 
 ## [Unreleased]
 
-### Added
+After this update, restart the game: a `/reload` does not load the addon's new files.
 
-- **The scan button on the auction house can be hidden or moved.** When another auction addon puts its own controls
-  where the **Scan fish prices** button sits, untick **Show the scan button on the auction house** on the **Auction
-  prices** settings page: the button goes at once, and the scan stays in the statistics window, the minimap menu and
-  `/okf scan`. Or hold Shift and drag the button elsewhere: a plain click still scans, the place is kept for the whole
-  account and moves with the auction house window, and **Reset position** on the same page puts it back.
+### Changed
+
+- **The auction scan moved into a "Fish" tab of the auction house.** The **Scan fish prices** button no longer sits
+  above the auction house window, where it could cover another addon's controls. The auction house's tab row (Buy,
+  Sell, Auctions, and Auctionator's tabs when it is installed) now ends with a **Fish** tab: click it to see when the
+  fish prices were last scanned and how many of your catches have a price, and to start a scan; the panel shows its
+  progress. The auction house still opens on Buy. Untick **Show the Fish tab on the auction house** on the **Auction
+  prices** settings page to remove the tab (the scan stays in the statistics window, the minimap menu and
+  `/okf scan`); while Auctionator's prices are in use there is no tab.
 
 ## [1.9.0] - 2026-12-08
 

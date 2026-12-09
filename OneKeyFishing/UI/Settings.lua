@@ -760,13 +760,6 @@ end
 ---------------------------------------------------------------------------
 -- Auction prices page (specs/019-auctionator-prices)
 ---------------------------------------------------------------------------
--- The counts of the character's own catches by the source of their auction price (Prices.CountSources).
-local function CatchCountsText(counts)
-    return string.format(
-        L["Your catches: %d priced by Auctionator, %d by the addon's scan, %d at vendor price, %d without a price."],
-        counts.auctionator, counts.own, counts.vendor, counts.none)
-end
-
 -- Why the Auctionator switch is inactive (spec 031: a loaded Auctionator of another shape is not "not installed"),
 -- or "" while it is ready.
 local function AuctionatorNote(status)
@@ -780,25 +773,9 @@ local function AuctionatorNote(status)
     return ""
 end
 
--- The source of the auction prices in use, as one line.
-local function PriceSourceText()
-    local source = ns.Prices.GetSource()
-    if source == "auctionator" then
-        return L["Prices come from Auctionator."]
-    elseif source == "off" then
-        return L["Auction prices are off: catch values use vendor prices."]
-    end
-    local lastScan = ns.Prices.GetLastScanTime()
-    if lastScan then
-        return (L["Prices come from the addon's own scan (last scan %s)."]):format(ns.FormatDateTime(lastScan))
-    end
-    return L["Prices come from the addon's own scan (no scan yet)."]
-end
-
 -- Top to bottom: the auction price switch (moved here from the main page), the Auctionator switch nested under it,
--- the source in use and the counts; then the auction house's scan button: shown or not, where the scan is without it,
--- and its default place back (specs/038-auction-scan-button). No scan button: opening the settings closes the auction
--- house window.
+-- the source in use and the counts; then the auction house's Fish tab: shown or not, and where the scan is without it
+-- (specs/038-auction-scan-button). No scan button: opening the settings closes the auction house window.
 local function CreateAuctionPage()
     local page = CreateFrame("Frame")
 
@@ -829,33 +806,27 @@ local function CreateAuctionPage()
     counts:SetPoint("TOPLEFT", status, "BOTTOMLEFT", 0, -8)
     counts:SetWidth(540)
 
-    -- The auction house's scan button (spec 038): only that button follows the switch; with Auctionator's prices it is
-    -- hidden anyway, so the switch and the reset are inactive and keep their values.
-    local buttonBox = CreateSettingCheckbox(page, "auctionButton", L["Show the scan button on the auction house"])
-    buttonBox:SetPoint("TOPLEFT", counts, "BOTTOMLEFT", -2, -16)
-    buttonBox.label:SetWidth(520)
+    -- The auction house's Fish tab (spec 038, UI/AuctionTab.lua): only the tab follows the switch (a made tab through
+    -- SETTINGS_CHANGED at once, or when its shown panel hides; one not made yet at the next opening, since opening
+    -- the settings closes the auction house); with Auctionator's prices it is hidden anyway, so the switch is
+    -- inactive and keeps its value.
+    local tabBox = CreateSettingCheckbox(page, "auctionTab", L["Show the Fish tab on the auction house"])
+    tabBox:SetPoint("TOPLEFT", counts, "BOTTOMLEFT", -2, -16)
+    tabBox.label:SetWidth(520)
     -- The minimap menu is there without the minimap button too: the Addon Compartment opens it (UI/Minimap.lua).
     local elsewhere = CreateText(page, "GameFontDisableSmall",
         L["The scan stays in the statistics window, the minimap menu and /okf scan."])
-    elsewhere:SetPoint("TOPLEFT", buttonBox.label, "BOTTOMLEFT", 0, -4)
+    elsewhere:SetPoint("TOPLEFT", tabBox.label, "BOTTOMLEFT", 0, -4)
     elsewhere:SetWidth(496)
-    local Sync -- below; the reset redraws the page (the button goes inactive: nothing left to reset)
-    local resetButton = CreateButton(page, L["Reset position"], 160, function()
-        ns.AuctionButton.ResetPosition()
-        Sync()
-    end)
-    resetButton:SetPoint("TOPLEFT", buttonBox, "BOTTOMLEFT", 2, -22)
-
-    local drawnVersion -- the statistics' version the counts were drawn from
-    local itemsArrived = false -- item data of a catch arrived since the counts were drawn
 
     -- IsVisible: a page left selected when the settings panel closes keeps its own shown flag (spec 031 review).
     -- The page gets OnShow again when the panel reopens on it (V85, seen in game 2026-11-29).
-    function Sync()
+    local CountsDrawn -- set below by ns.FollowCatchCounts
+    local function Sync()
         if not page:IsVisible() then
             return
         end
-        drawnVersion, itemsArrived = ns.Stats.GetVersion(), false
+        CountsDrawn()
         local on = ns.db.settings.auctionPrices == true
         local auctionator = ns.Prices.AuctionatorStatus()
         local installed = auctionator == "ready"
@@ -865,42 +836,26 @@ local function CreateAuctionPage()
         auctionatorBox.label:SetFontObject(on and installed and "GameFontHighlight" or "GameFontDisable")
         note:SetText(AuctionatorNote(auctionator))
         note:SetShown(not installed)
-        status:SetText(PriceSourceText())
-        counts:SetText(CatchCountsText(ns.Prices.CountSources()))
+        status:SetText(ns.PriceSourceText()) -- UI/Widgets.lua: the same lines as the auction house's Fish tab
+        counts:SetText(ns.CatchCountsText())
         local usable = not ns.Prices.UsesAuctionator()
-        local shown = ns.db.settings.auctionButton == true
-        buttonBox:SetChecked(shown)
-        buttonBox:SetEnabled(usable)
-        buttonBox.label:SetFontObject(usable and "GameFontHighlight" or "GameFontDisable")
+        local shown = ns.db.settings.auctionTab == true
+        tabBox:SetChecked(shown)
+        tabBox:SetEnabled(usable)
+        tabBox.label:SetFontObject(usable and "GameFontHighlight" or "GameFontDisable")
         elsewhere:SetShown(usable and not shown)
-        resetButton:SetEnabled(usable and ns.db.auctionButtonPos ~= nil)
     end
     -- A switch changed; prices changed (the counts), or Auctionator failed (Prices.lua sends PRICES_CHANGED).
     ns.On("SETTINGS_CHANGED", function(key)
-        if key == "auctionPrices" or key == "auctionatorPrices" or key == "auctionButton" then
+        if key == "auctionPrices" or key == "auctionatorPrices" or key == "auctionTab" then
             Sync()
         end
     end)
     ns.On("PRICES_CHANGED", Sync)
     page:SetScript("OnShow", Sync)
-    -- While shown, the counts follow the catches and a reset (the statistics' version) and the item data of a catch
-    -- the client loads later (spec 031 FR-006, FR-007), checked once a second: the data of many catches arrives in a
-    -- burst after a login, and the page counts once for it. OnUpdate runs only while the page is shown.
-    local elapsed = 0
-    page:SetScript("OnUpdate", function(_, delta)
-        elapsed = elapsed + delta
-        if elapsed >= 1 then
-            elapsed = 0
-            if itemsArrived or drawnVersion ~= ns.Stats.GetVersion() then
-                Sync()
-            end
-        end
-    end)
-    ns.RegisterEvent("GET_ITEM_INFO_RECEIVED", function(_, itemID, success)
-        if success and page:IsVisible() and ns.Stats.GetTotal().items[itemID] then -- visible: after the login
-            itemsArrived = true
-        end
-    end)
+    -- While shown, the counts follow the catches, a reset and the item data of a catch the client loads later
+    -- (spec 031 FR-006, FR-007; UI/Widgets.lua).
+    CountsDrawn = ns.FollowCatchCounts(page, Sync)
     return page
 end
 

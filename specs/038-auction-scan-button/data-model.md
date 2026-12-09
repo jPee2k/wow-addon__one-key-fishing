@@ -17,7 +17,7 @@ One new key with a default, filled by `ApplyDefaults`; no `DB_SCHEMA` bump. The 
 | State | Meaning | Set | Cleared |
 |---|---|---|---|
 | made | the library's tab and the panel exist (`LibAHTab:DoesIDExist`) | the first opening of the auction house with the tab wanted, one frame after the interaction event | never (the session) |
-| shown | `settings.auctionTab` and not `Prices.UsesAuctionator()` | each opening; `SETTINGS_CHANGED`, `PRICES_CHANGED` | the same; hidden while selected: the auction house goes back to Buy (R7) |
+| shown | `settings.auctionTab` and not `Prices.UsesAuctionator()` | each opening; `SETTINGS_CHANGED`, `PRICES_CHANGED` | the same; while selected it stays until the panel hides (another tab picked, the window closed: the panel's `OnHide`), R7 |
 | selected | the panel shows (the library's `SetSelected`, from the tab's click) | a click on "Fish" | a click on another tab, the window closing, the tab hidden |
 
 ```text

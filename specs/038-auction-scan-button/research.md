@@ -107,8 +107,12 @@ source and documentation.
 
 - **Decision**: the tab shows while `settings.auctionTab` is on and `Prices.UsesAuctionator()` is false, checked on each
   opening and on `SETTINGS_CHANGED` / `PRICES_CHANGED` (Auctionator's failure turns it off mid-session [Addon]). Hidden
-  by `LibAHTab:GetButton(id):Hide()`. When it must hide while selected, the addon calls
-  `AuctionHouseFrame:SetDisplayMode(AuctionHouseFrameDisplayMode.Buy)` (the library's hook hides the panel). VERIFY V120.
+  by `LibAHTab:GetButton(id):Hide()`. When it must hide while selected, it stays until its panel hides (the player
+  picks another tab or closes the window; the panel's `OnHide` applies the rule again). First planned: the addon calls
+  `AuctionHouseFrame:SetDisplayMode(AuctionHouseFrameDisplayMode.Buy)` (VERIFY V120); rejected in the review of
+  2026-12-09: that function runs `PanelTemplates_SetTab(self, tab)` for a mode with a tab (the client export,
+  `Shared/Blizzard_AuctionHouseFrame.lua`), the R3 trap from addon code. LibAHTab itself calls it only with `{}`, a mode
+  with no tab. V120 is withdrawn.
 - **Why**: FR-001, FR-009, the spec's edge case; opening the settings closes the auction house, so a switch of the
   checkbox takes effect at the next opening (FR-006).
 

@@ -3,3 +3,6 @@
 
 # Sound files are binary
 *.ogg binary
+
+# Third-party libraries (constitution 1.8.0): unchanged copies, byte for byte (their own line endings: LibStub.lua is CRLF)
+OneKeyFishing/Libs/*/** -text

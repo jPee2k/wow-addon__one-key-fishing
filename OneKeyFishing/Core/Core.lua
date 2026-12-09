@@ -353,9 +353,9 @@ local DB_DEFAULTS = {
         -- Take auction prices from Auctionator when it is installed (Catch/Prices.lua); written only by
         -- Prices.SetAuctionator. auctionPrices above is written only by Prices.SetAuctionPrices.
         auctionatorPrices = true,
-        -- Show the scan button above the auction house window (UI/AuctionButton.lua, spec 038); written by the "Auction
-        -- prices" page's checkbox. The other scan routes (the statistics window, the minimap menu, /okf scan) stay.
-        auctionButton = true,
+        -- Show the Fish tab on the auction house (UI/AuctionTab.lua, spec 038); written by the "Auction prices" page's
+        -- checkbox. The other scan routes (the statistics window, the minimap menu, /okf scan) stay.
+        auctionTab = true,
         camera = true,
         cameraDistance = 10,
         minimapButton = true,
@@ -393,9 +393,6 @@ local DB_DEFAULTS = {
     minimapAngle = 220,
     indicatorPos = nil, -- { point, relativePoint, x, y }
     toastPos = nil, -- { point, relativePoint, x, y } of the notices (UI/Toast.lua, spec 034); nil: the default place
-    -- { x, y }: the auction house scan button's BOTTOMRIGHT from the auction house window's TOPRIGHT
-    -- (UI/AuctionButton.lua, spec 038); nil: the default place
-    auctionButtonPos = nil,
     fishedItems = {}, -- itemID -> true for everything ever looted from fishing
     errors = {}, -- the error log, ordered by last occurrence (ns.Safe above; data-model in specs/006-error-log)
     statsTab = "stats", -- the last open tab of the statistics window: "stats" | "here" | "catalog" | "best"
