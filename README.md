@@ -47,7 +47,8 @@ The tools need [Node.js](https://nodejs.org/) 18 or newer and work on Windows, m
 
 Run `npm run check` after every change. Run the full `npm test` once, when the work is done (after the final review
 and its fixes) and before every commit; in between, only the test files you added, edited or saw fail
-(`npm test -- <filter>`), one run at a time. A change a player can see also updates `CHANGELOG.md`
+(`npm test -- <filter>`), one run at a time; a commit of documentation only (`*.md`) runs `npm run check` and no
+test. A change a player can see also updates `CHANGELOG.md`
 (under `[Unreleased]`) and the manual `OneKeyFishing/README.md` in the same commit; `npm run check` fails when
 a slash command is missing from the manual.
 

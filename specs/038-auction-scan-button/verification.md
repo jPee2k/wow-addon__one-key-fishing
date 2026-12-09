@@ -1,4 +1,4 @@
-# Verification: The Scan Button on the Auction House
+# Verification: The "Fish" Tab on the Auction House
 
 The assumptions only the game can confirm; the code carries a `-- VERIFY(<id>)` marker for each until the author
 confirms it in game or accepts it without a check. Steps: [quickstart.md](quickstart.md), "In game", and
@@ -6,5 +6,8 @@ confirms it in game or accepts it without a check. Steps: [quickstart.md](quicks
 
 | ID | Where | Assumption | How to check | Status |
 |---|---|---|---|---|
-| V116 | `UI/AuctionButton.lua`, the drag | The drag registered in a press's own `OnMouseDown` (only with Shift, read once at that press: a Shift let go before the mouse moves still drags) applies to that press, and a plain click that moves the mouse a little still clicks; dropped over the item list the button stays in front (frame level +100; the auction house's dialogs, at 1000 and more, stay above it). A Shift drag of the button (a child of `AuctionHouseFrame`, made movable) moves it with the mouse; the click that may follow the release is swallowed by the press's own Shift (`shiftPress`, read again at the next left press), so no scan starts and the next plain click scans; after `StopMovingOrSizing` the re-anchor to the window's top right corner keeps it where it was released; the button is not left drawn pressed after the drag (the game sends `OnMouseUp` after `StartMoving`); noted, not relied on: whether a disabled button (a scan running) can be dragged, which is why the tooltip names the drag only while the button is usable | checklist step 3 | Open |
-| V117 | `UI/AuctionButton.lua`, the clamp | With `SetClampedToScreen(true)` (set only at a chosen place and while dragging; the default place is not clamped, as in 1.9.0), a saved offset that would put the button off a smaller screen or UI scale leaves it on the screen | checklist step 6 | Open |
+| V116 | the first design's Shift drag | (see `tasks.md`, "As built") | checklist of the first design, step 3 | Withdrawn: the drag failed in game on 2026-12-09 (after a plain press released outside the button, Shift drags stopped until the auction house closed); the design was replaced by the tab and the code removed |
+| V117 | the first design's clamp | (see `tasks.md`, "As built") | not checked | Withdrawn with the first design |
+| V118 | `UI/AuctionTab.lua`, making the tab | With `## OptionalDeps: Auctionator` and the tab made one frame after `PLAYER_INTERACTION_MANAGER_FRAME_SHOW` (Auctioneer), "Fish" comes after Auctionator's tabs, in the same row and look; without Auctionator, right after "Auctions" | checklist step 1 | Open |
+| V119 | `UI/AuctionTab.lua`, the panel | LibAHTab's `SetSelected` (from the tab's click) hides the game's views, shows the panel and sets the title; a game tab brings its view back and hides the panel; using the tab leaves no taint: after a reopening, the bags, selling and a fight raise no blocked action | checklist steps 2 and 4 | Open |
+| V120 | `UI/AuctionTab.lua`, hiding while selected | `AuctionHouseFrame:SetDisplayMode(AuctionHouseFrameDisplayMode.Buy)` from addon code shows the Buy view and, through the library's hook, hides the panel, without a blocked action (checked by a `/run` of the same call: Auctionator's prices can only be switched with the auction house closed) | checklist step 6 | Open |

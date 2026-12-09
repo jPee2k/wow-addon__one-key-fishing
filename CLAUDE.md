@@ -62,7 +62,8 @@ such as `Core/Core.lua` or `Locales/enUS.lua` are inside `OneKeyFishing/`, which
   feature or change is done: after the final review round and its fixes, and it must pass before every commit. In
   between, run only the test files a change added or edited, or that failed (`npm test -- <filter>`), never the whole
   suite; one test run at a time, never beside another run or a review agent, and a review does not run the full
-  suite (constitution Principle V). A new WoW API global goes
+  suite; a commit of documentation only (`*.md` and nothing else) runs `npm run check` (the documentation's checks)
+  and no test (constitution Principle V). A new WoW API global goes
   into `.luacheckrc` `read_globals`. Add or extend a test when changing logic that can run without the game; a new
   test file goes into the folder of its area under `tests/` (one per architecture document, layout and naming in
   [docs/development.md](docs/development.md)).
@@ -155,6 +156,10 @@ Cross-module rules:
   character's `bestPlaces` (they fire `SETTINGS_CHANGED("bestPlaces")`).
   The auction prices by `Prices.SetAuctionPrices` and `Prices.SetAuctionator`, never by a write of
   `settings.auctionPrices` / `settings.auctionatorPrices` (they fire `SETTINGS_CHANGED`).
+- Third-party libraries (constitution 1.8.0) live in `Libs/`, below layer 0, loaded first in the TOC and outside the
+  layer rule: unchanged copies from the library's own repository under a license that allows redistribution (never
+  from another addon's files), with their license files and `Libs/README.md`, exempt from the ASCII and line-length
+  rule; the addon uses a library only through its public functions, every call that can raise an error guarded.
 - Auctionator is optional and used only through its public `Auctionator.API.v1`, every call in `pcall`, its presence
   read at runtime (`Prices.HasAuctionator`); nothing of its data is kept, none of its code is copied. The one
   exception (spec 035): an open catch of the receipt keeps Auctionator's age and price of its item as they were at

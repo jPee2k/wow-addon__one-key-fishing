@@ -1,7 +1,7 @@
-# Specification Quality Checklist: The Scan Button on the Auction House
+# Specification Quality Checklist: The "Fish" Tab on the Auction House
 
 **Purpose**: Validate specification completeness and quality before proceeding to planning
-**Created**: 2026-12-09
+**Created**: 2026-12-09 (redesign the same day)
 **Feature**: [spec.md](../spec.md)
 
 ## Content Quality
@@ -31,8 +31,9 @@
 
 ## Notes
 
-- Every decision comes from the author's quiz of 2026-12-09 (research section 13, on the branch
-  `025-fishing-extravaganza`), repeated in the spec because that research is not on `develop` yet.
-- Filled in as assumptions (to confirm with `/speckit-clarify` if wanted): the place is measured from the auction house
-  window's top right corner, so a window moved by another addon takes the button along; a damaged saved place reads as
-  the default; the button is kept on the screen.
+- Every decision comes from the author's quiz of 2026-12-09 (a tab instead of the movable button), written in the spec.
+- FR-010 names a constraint, not a technique: the bag taint of the game's tab functions is a fact players see
+  ("Interface action failed"), so the requirement stays in the spec; the library is named only in the decisions and
+  the plan.
+- Filled in as assumptions: the tab's name is the existing translated "Fish"; a switch of the checkbox takes effect at
+  the next opening (opening the settings closes the auction house).

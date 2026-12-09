@@ -1,203 +1,307 @@
 ---
 
-description: "Task list for spec 038: the scan button on the auction house"
+description: "Task list for spec 038: the Fish tab on the auction house (the first design, a movable button, superseded)"
 ---
 
-# Tasks: The Scan Button on the Auction House
+# Tasks: The "Fish" Tab on the Auction House
 
-**Input**: `specs/038-auction-scan-button/` (spec, plan, research R1-R9, data-model, contracts/scan-button.md,
-quickstart, verification V116-V117); the author's decisions of 2026-12-09 repeated in the spec
+**Input**: `specs/038-auction-scan-button/` (spec, plan, research R1-R10, data-model, contracts/auction-tab.md,
+quickstart, verification V116-V120); the author's quiz of 2026-12-09 in the spec
 
-**Tests**: included (CLAUDE.md, constitution V: a change of logic that runs without the game gets a test; each new
-behaviour test fails on the code of 1.9.0). Tests run in fengari (Lua 5.3); the addon stays free of 5.1/5.3
-differences.
+**Tests**: included (CLAUDE.md, constitution V: a change of logic that runs without the game gets a test). Tests run in
+fengari (Lua 5.3); the addon stays free of 5.1/5.3 differences. While building, only the test files a task adds or
+edits, or that fail, are run (`npm test -- <filter>`); the full `npm test` runs once, after the final review (T026).
 
 **Paths**: addon files under `OneKeyFishing/`, tests under `tests/<area>/`, documents in the repository root.
+
+## First design (superseded)
+
+Built and committed on 2026-12-09 (`f833266`, its tasks T001-T024 done, T025 the in-game run): a checkbox "Show the scan
+button on the auction house", a Shift drag of the button with its place kept for the account as an offset from the
+window's top right corner (`db.auctionButtonPos`), "Reset position" on the "Auction prices" page, a "Shift + drag to
+move" hint in the tooltip, VERIFY V116 (the drag) and V117 (the clamp). Its review rounds also gave lasting results kept
+by the redesign: `ns.SetReason` shows the tooltip of a resting pointer's scan button when a reason appears, asking
+`IsMouseMotionFocus()`; `tests/wow.lua` has an `AuctionHouseFrame` frame and `IsVisible` / `IsInside` stop at a parent
+that is not a stub frame; the test runner has time and memory limits per Lua file; eight test files were renamed after
+their subject.
+
+**Rejected** in the in-game check of 2026-12-09 (step 3.2): after a plain press released outside the button, Shift drags
+stopped working until the auction house closed. The drag was registered in each press's own `OnMouseDown`, and its
+clearing call `RegisterForDrag()` without a button has a non-nilable argument in the client's documentation (research
+R1). The author chose a tab in the auction house's own row instead, which cannot cover another addon's controls at all;
+V116 and V117 are withdrawn and the code goes (T011).
 
 ## Format: `[ID] [P?] [Story] Description`
 
 - **[P]**: can run in parallel (different files, no dependency on an unfinished task)
-- **[Story]**: US1 hide the button, US2 move the button, US3 Auctionator's prices
+- **[Story]**: US1 scan from the Fish tab, US2 switch the tab off, US3 Auctionator's prices
 
 ## Architecture rules for this change (CLAUDE.md, constitution I to VI)
 
-- **All in `UI/`** (research R1): `UI/AuctionButton.lua` (the setting, the drag, the place, `ns.AuctionButton`),
-  `UI/Settings.lua` (`CreateAuctionPage`), `UI/Widgets.lua` (the hint line). `ns.UpdateScanButton`,
-  `Auction.IsOffered`, `Auction.CanScan` stay as they are: the statistics window's scan button, the minimap menu's scan
-  entry and `/okf scan` must not change (FR-004).
-- **Saved keys** (data-model.md, verbatim): `settings.auctionButton` boolean, default `true`, written by "the "Auction
-  prices" page's checkbox (`CreateSettingCheckbox`: fires `SETTINGS_CHANGED("auctionButton")`)";
-  `auctionButtonPos` "`{ x, y }`: the offset of the button's `BOTTOMRIGHT` from `AuctionHouseFrame`'s `TOPRIGHT`, whole
-  pixels", default nil ("the default offset `-24, 2`"); "A place that is not a table of two finite numbers reads as nil"
-  (the bound of 4000 first planned here was dropped in review: a wide UI has larger offsets). Both account-wide (`OneKeyFishingDB`); no `DB_SCHEMA` bump, no migration.
-- **Nothing protected**: the button is the addon's own frame, a child of the auction house window.
-- **Texts**: `"Show the scan button on the auction house"`, `"The scan stays in the statistics window, the minimap menu
-  and /okf scan."`, `"Reset position"`, `"Shift + drag to move"`, each with its nine translations in the same change as
-  its use; no `L[...]` while the files load.
-- **No new message, command or file**: `SETTINGS_CHANGED` gets the key `"auctionButton"`; a `/reload` is enough after the
-  update.
-- **VERIFY markers**: `-- VERIFY(V116): <what>` at the drag's start and end, `-- VERIFY(V117): <what>` at
-  `SetClampedToScreen` (verification.md).
+- **The feature in `UI/`**: `UI/AuctionTab.lua` (the tab, the panel), `UI/Settings.lua` (`CreateAuctionPage`),
+  `UI/Widgets.lua` (the shared texts). `Auction.IsOffered`, `Auction.CanScan`, `Auction.Scan` stay as they are: the
+  statistics window's scan button, the minimap menu's scan entry and `/okf scan` must not change (FR-008).
+- **Third-party code in `Libs/`** (research R3; constitution 1.8.0, Principle VI and Technical Constraints): LibStub
+  and LibAHTab-1-0, unchanged copies from `github.com/Auctionator/LibAHTab` with their licenses and `Libs/README.md`,
+  loaded first in the TOC, below layer 0 and outside the layer rule, exempt from the ASCII and 120-character rule, not
+  from the packager keyword rule; only `UI/AuctionTab.lua` uses LibAHTab, through its public functions, every call that
+  can raise an error guarded. Nothing is taken from Auctionator's own files (its license is "All Rights
+  Reserved").
+- **No game tab functions on the window**: no `PanelTemplates_SetNumTabs` / `PanelTemplates_SetTab` on
+  `AuctionHouseFrame`, nothing written into `AuctionHouseFrame.Tabs` by the addon (bag taint, R3). The addon never
+  selects its tab (FR-004).
+- **Saved key** (data-model.md, verbatim): `settings.auctionTab` "boolean", default "`true`", written by "the "Auction
+  prices" page's checkbox (`CreateSettingCheckbox`: fires `SETTINGS_CHANGED("auctionTab")`)", account-wide; no
+  `DB_SCHEMA` bump. The first design's `settings.auctionButton` and `auctionButtonPos` leave the defaults without a
+  migration (never released).
+- **Texts**: new `"Show the Fish tab on the auction house"` with its nine translations in the same change as its use;
+  the tab's name is the existing `L["Fish"]`; the title `"OneKeyFishing"` is the addon's name, not translated; out:
+  `"Show the scan button on the auction house"`, `"Reset position"`, `"Shift + drag to move"`. No `L[...]` while the
+  files load.
+- **No new message or command**: `SETTINGS_CHANGED` gets the key `"auctionTab"`. New files and a TOC change: the author
+  restarts the game after the update.
+- **VERIFY markers**: `-- VERIFY(V118): <what>` where the tab is made, `-- VERIFY(V119): <what>` at `CreateTab` (the
+  panel shown by the library, no taint), `-- VERIFY(V120): <what>` at the `SetDisplayMode(... .Buy)` call
+  (verification.md).
 
 ---
 
 ## Phase 1: Setup
 
-- [X] T001 Run `npm run check` and `npm test` on `038-auction-scan-button` before any code change and note the counts
-  (Lua files, declared globals, tests passed) for T024
+- [ ] T001 Record the baseline: `npm run check` (its counts of Lua files and globals) and the test counts of
+  `npm test -- ui/auction`, `npm test -- ui/scan_buttons` and `npm test -- core/report_sections` (no full run,
+  constitution V)
+- [ ] T002 [P] Copy the libraries from `github.com/Auctionator/LibAHTab` at commit `2ddbec5` (2026-10-02,
+  `LibAHTab-1-0` minor 5, which knows `WOW_PROJECT_CAMELOT`, Forever's project ID 18) unchanged:
+  `LibAHTab.lua` to `OneKeyFishing/Libs/LibAHTab/LibAHTab.lua`, `LICENSE` (MIT) to
+  `OneKeyFishing/Libs/LibAHTab/LICENSE`, `LibStub/LibStub.lua` to `OneKeyFishing/Libs/LibStub/LibStub.lua` (public
+  domain, stated in its own header: no separate license file exists, so `Libs/README.md` records it); add `OneKeyFishing/Libs/README.md` naming each library, its source, commit and license.
+  Not the library's `.toc` (it holds `@project-version@`) or `.xml`
+- [ ] T003 Edit `OneKeyFishing/OneKeyFishing.toc`: `## OptionalDeps: Auctionator`; `Libs\LibStub\LibStub.lua` and
+  `Libs\LibAHTab\LibAHTab.lua` first, before `Core/Localization.lua` (the same TOC path style as the other lines);
+  `UI\AuctionButton.lua` stays until T011, and T012 puts `UI\AuctionTab.lua` in its place
+- [ ] T004 Teach the tools the `Libs/` folder in `tools/addon.mjs` and `tools/check.mjs` (constitution 1.8.0): a TOC
+  line under `Libs/` is allowed (first, before every area folder); files under `Libs/` are skipped by the ASCII and
+  line-length rules, the style, layer, `CreateFrame`, `GameData` and localization rules, and keep the packager keyword
+  rule; the only files allowed under `Libs/` are the Lua files the TOC lists, each library's license file (a library
+  whose license is stated in its Lua file's header, as LibStub's, has none) and `Libs/README.md`; the packaged addon includes `Libs/` with the
+  license files (check `ADDON_EXTRAS` / `.pkgmeta`); `.luacheckrc` excludes `OneKeyFishing/Libs/` and adds `LibStub`
+  to `read_globals`; extend the test of the changed tool function in `tests/tools/` with a `Libs/` case
+
+**Checkpoint**: `npm run check` passes with the libraries in the TOC.
 
 ---
 
-## Phase 2: Foundational (saved keys, stubs)
+## Phase 2: Foundational (stubs and the shared texts: additions only)
 
-**⚠️ CRITICAL**: no user story work begins before this phase is done.
+- [ ] T005 Stub the auction house's tabs in `tests/wow.lua` (documented in its header list, "spec 038"):
+  `hooksecurefunc` in both of the game's forms, `(name, hook)` for a global and `(table, name, hook)` for a table's
+  function, running the hook after the original with the same arguments; the original read with a plain
+  `target[name]` (not `rawget`: a stub frame's methods live in its metatable, so `rawget` would replace
+  `AuctionHouseFrame:SetDisplayMode` with an empty function); none exists in `tests/wow.lua` today, so this moves the
+  copy of `tests/ui/catalog_link_search_test.lua` (lines 8-19) into `tests/wow.lua` and removes it there (no
+  duplicate); `tests/core/blocked_test.lua` and `tests/ui/alt_click_test.lua` keep their own, which override it. The
+  real stub now also wraps the addon's global hooks in every test file (`UI/ItemHooks.lua` on
+  `HandleModifiedItemClick`; `Core/Core.lua` skips its hook while `DisplayInterfaceActionBlockedMessage` is not a
+  function): run `npm test -- ui/alt_click ui/catalog_link_search core/blocked` and every test file that calls
+  `HandleModifiedItemClick` (grep), and fix what the hook changes;
+  `AuctionHouseFrame.Tabs` holding three buttons (Buy, Sell, Auctions) of `AuctionHouseFrameDisplayModeTabTemplate`;
+  `AuctionHouseFrameDisplayMode` with `Buy`, `ItemSell`, `Auctions` lists; `AuctionHouseFrame:SetDisplayMode(mode)`
+  recording `displayMode` and `modesSet` (each call), hiding the panel frames of no mode; `AuctionHouseFrame:SetTitle`
+  (`title`); `PanelTemplates_TabResize`, `PanelTemplates_SelectTab` / `DeselectTab` (`tab.selected`),
+  `PanelTemplates_SetNumTabs` / `SetTab` recording a call (a test asserts none); `Frame:SetHitRectInsets`,
+  `Frame:IsObjectType("Frame")`; `WOW_PROJECT_ID`, `WOW_PROJECT_MAINLINE` (1), `WOW_PROJECT_CAMELOT` (18);
+  `Enum.PlayerInteractionType.Auctioneer`; a helper `open_auction_house()` firing
+  `PLAYER_INTERACTION_MANAGER_FRAME_SHOW` (Auctioneer) and `AUCTION_HOUSE_SHOW`, showing `AuctionHouseFrame` and setting
+  the Buy mode as the game's `OnShow` does, and `close_auction_house()`. Only additions here: the
+  first design's stubs and the reset of the auction house per load go with its tests (T011)
+- [ ] T006 [P] Move `PriceSourceText()` and `CatchCountsText(counts)` from `OneKeyFishing/UI/Settings.lua` to
+  `OneKeyFishing/UI/Widgets.lua` as `ns.PriceSourceText()` and `ns.CatchCountsText()` (the counts from
+  `ns.Prices.CountSources()` inside it); the "Auction prices" page calls them; `tests/ui/auction_page_test.lua` still
+  passes unchanged for those lines
 
-- [X] T002 In `OneKeyFishing/Core/Core.lua` add the defaults: in `settings`, after `auctionatorPrices`,
-  `auctionButton = true` with a comment ("Show the scan button on the auction house (spec 038); written by the "Auction
-  prices" page's checkbox"); at the top level, after `toastPos`, `auctionButtonPos = nil` ("{ x, y }: the scan button's
-  BOTTOMRIGHT from the auction house window's TOPRIGHT (UI/AuctionButton.lua, spec 038); nil: the default place")
-- [X] T003 [P] In `tests/wow.lua` add, each documented in the header list: `IsShiftKeyDown()` from a settable
-  `shift_down` flag; a frame made with `UIPanelButtonTemplate` gets the template's own `OnMouseDown` / `OnMouseUp`
-  (each marks the frame when run), so a test sees whether the addon kept them; `Frame:RegisterForDrag` recorded; `Frame:SetMovable`, `SetClampedToScreen` recorded;
-  `StartMoving` / `StopMovingOrSizing` recorded (a moved frame takes a settable `moved_to = { right, bottom }`);
-  `GetRight` / `GetBottom` / `GetTop` of a frame anchored to another by `BOTTOMRIGHT` / `TOPRIGHT`, nil while a test
-  says the frame has no valid rectangle; an
-  `AuctionHouseFrame` with a size (800 x 538) and a place; a helper that runs a frame's `OnDragStart`, `OnDragStop`,
-  `OnMouseDown`, `OnClick`, `OnEnter` scripts
-
-**Checkpoint**: `npm run check` and `npm test` pass with the counts of T001.
-
----
-
-## Phase 3: User Story 1 - Hide the button that covers another addon (Priority: P1) 🎯 MVP
-
-**Goal**: one checkbox hides the auction house's scan button at once and for good; the other scan routes stay.
-
-**Independent Test**: open the auction house, untick the checkbox: the button disappears at once; reopen: still hidden;
-the statistics window's scan button still scans (spec, story 1).
-
-### Tests for User Story 1 (write first; they fail on 1.9.0)
-
-- [X] T004 [P] [US1] Write `tests/ui/auction_scan_button_test.lua` (visibility part): the button shows by default at the
-  first `AUCTION_HOUSE_SHOW`; `settings.auctionButton = false` plus `SETTINGS_CHANGED("auctionButton")` hides it at once
-  with the auction house open; `true` again shows it with its current text (ready, "Scanning %d/%d", "Auction house not
-  answering"); the setting off at the next opening: hidden; a scan started by `ns.Auction.Scan` runs with the button
-  hidden
-- [X] T005 [P] [US1] Extend `tests/ui/scan_buttons_test.lua`: with `settings.auctionButton = false` the statistics
-  window's scan button is still shown, enabled by `Auction.CanScan` and has no hint (FR-004)
-- [X] T006 [P] [US1] Extend `tests/ui/auction_page_test.lua`: the page has the checkbox "Show the scan button on the
-  auction house" checked by default; a click writes `settings.auctionButton` and fires
-  `SETTINGS_CHANGED("auctionButton")`; the line "The scan stays in the statistics window, the minimap menu and /okf
-  scan." shows only with the checkbox off
-
-### Implementation for User Story 1
-
-- [X] T007 [US1] In `OneKeyFishing/UI/AuctionButton.lua` create the module table `ns.AuctionButton` (its one function,
-  `ResetPosition`, comes in T014) and, in `Update`, hide the button after `ns.UpdateScanButton(button)` when
-  `ns.db.settings.auctionButton ~= true` (research R1, R2); update the file's header comment
-- [X] T008 [US1] In `OneKeyFishing/UI/Settings.lua` `CreateAuctionPage` add under `counts` the checkbox by
-  `CreateSettingCheckbox(page, "auctionButton", L["Show the scan button on the auction house"])` and the grey line; in
-  `Sync` show the line while the checkbox is off and `not ns.Prices.UsesAuctionator()`; make `Sync` run on
-  `SETTINGS_CHANGED("auctionButton")` too (research R7)
-- [X] T009 [US1] Add `"Show the scan button on the auction house"` and `"The scan stays in the statistics window, the
-  minimap menu and /okf scan."` to `OneKeyFishing/Locales/enUS.lua` and the nine translations
-
-**Checkpoint**: US1 answers the player's request on its own.
+**Checkpoint**: `npm run check` passes; `npm test -- ui/auction_page ui/auction_scan_button` pass (the first design still
+in place; nothing removed yet).
 
 ---
 
-## Phase 4: User Story 2 - Move the button to a free spot (Priority: P2)
+## Phase 3: User Story 1 - Scan from the Fish tab (Priority: P1) 🎯 MVP
 
-**Goal**: Shift + drag moves the button; the place is kept for the account relative to the window; "Reset position"
-restores it; the tooltip says how.
+**Goal**: a "Fish" tab at the end of the auction house's tab row shows the addon's panel with the scan button, the
+status, the last scan time and the counts; the button above the window is gone.
 
-**Independent Test**: Shift-drag the button to the window's left side; reopen, `/reload`, another character: same place;
-plain click scans; "Reset position" puts it back (spec, story 2).
+**Independent Test**: open the auction house: Buy shows, the last tab is "Fish"; click it: title "OneKeyFishing", the
+panel; scan: the status follows the progress; click Buy: the game's view back.
 
-### Tests for User Story 2 (write first; they fail on 1.9.0)
+### Tests for User Story 1 (write first; they fail before T012)
 
-- [X] T010 [P] [US2] Extend `tests/ui/auction_scan_button_test.lua` (drag part): with Shift held, `OnDragStart` calls
-  `StartMoving`; `OnDragStop` calls `StopMovingOrSizing`, saves `auctionButtonPos` as whole pixels from the window's
-  `TOPRIGHT` to the button's `BOTTOMRIGHT` and re-anchors the button to the window by that offset; no scan starts (the
-  click of the drag's press is swallowed); a drag followed by no click, then a plain press and click, scans (the flag is
-  cleared by the new press, SC-003); without Shift `OnDragStart` does not move it; a plain click scans; a Shift click
-  without a drag does nothing; `OnHide` during a drag ends it and saves the place; an `OnDragStop` after it does nothing; with the window's edges nil
-  the drag ends without an error, `auctionButtonPos` is unchanged and the button is at the last saved place; a drag
-  without Shift writes no `auctionButtonPos`; `SetClampedToScreen(true)` is set; a press still runs the template's own
-  `OnMouseDown` (the addon hooked it, did not replace it)
-- [X] T011 [P] [US2] Extend `tests/ui/auction_scan_button_test.lua` (place part): a saved `{ x, y }` places the button at the
-  next opening with `SetPoint("BOTTOMRIGHT", AuctionHouseFrame, "TOPRIGHT", x, y)`; nil, a string, a table with one
-  number, `{ 0/0, 0 }`, `{ 5000, 0 }` read as the default `(-24, 2)`; `AuctionButton.ResetPosition()` clears the key and
-  re-anchors at once with the auction house open, and works with it never opened
-- [X] T012 [P] [US2] Extend `tests/ui/auction_scan_button_test.lua` (tooltip part) and `tests/ui/scan_buttons_test.lua`:
-  hovering the auction house button shows "Shift + drag to move" (grey) and, when a scan cannot start, the reason
-  (white) first; `ns.SetReason` while hovered keeps the hint; the statistics window's button shows only its reason
-- [X] T013 [P] [US2] Extend `tests/ui/auction_page_test.lua`: the page has "Reset position", which calls
-  `ns.AuctionButton.ResetPosition()`
+- [ ] T007 [US1] In a new `tests/ui/auction_tab_test.lua`: the real LibAHTab is loaded (`LibStub("LibAHTab-1-0")`); no
+  tab before the first opening; `open_auction_house()` then one frame: the tab `"Fish"` exists, anchored after the
+  game's last tab, its panel hidden; a stand-in tab another addon makes with the same library inside its own handler of
+  the interaction event lands before "Fish"; a second opening makes no second tab; `PanelTemplates_SetNumTabs` /
+  `SetTab` never called and `#AuctionHouseFrame.Tabs` still 3; a `CreateTab` that raises an error (the library
+  replaced by one that asserts) leaves an entry in the error log, no tab, no error out of the handler, and the
+  statistics window's scan button still scans; two loads in one file (`load_addon`, then `login_with`): the second
+  starts with no tab, as after a `/reload` (FR-001, FR-010; spec edge case "The tab cannot be made")
+- [ ] T008 [US1] Same file: a click on the tab hides the game's views (`SetDisplayMode({})`), shows the panel, marks the
+  tab selected, the game's tabs deselected, the title `"OneKeyFishing"`; `SetDisplayMode(AuctionHouseFrameDisplayMode.Buy)`
+  hides the panel and deselects the tab; a reopening shows Buy with the panel hidden; the addon calls `SetSelected` on
+  no event (FR-002, FR-004)
+- [ ] T009 [US1] Same file: the panel's button reads "Scan fish prices" and a click runs `ns.Auction.Scan` (a spy); it is
+  disabled with the reason on hover while `Auction.CanScan()` is false; the status line reads `"Scanning %d/%d"` while a
+  scan runs, `"Auction house not answering"` while stalled, `Auction.WhyNot()` otherwise, empty when ready; the source
+  and counts lines equal `ns.PriceSourceText()` and `ns.CatchCountsText()`; `AUCTION_STATE` and `PRICES_CHANGED` redraw
+  it while shown; a panel shown again shows the current state (FR-003)
+
+
+### Implementation for User Story 1 (T010, T011, T012: one change, the button replaced by the tab)
+
+- [ ] T010 [US1] In `OneKeyFishing/Core/Core.lua` defaults (one change with T011 and T012): `settings.auctionTab = true` ("boolean", default "`true`");
+  remove `settings.auctionButton` and `auctionButtonPos`; no `DB_SCHEMA` bump, no migration
+- [ ] T011 [US1] Remove the first design (one change with T010 and T012): delete `OneKeyFishing/UI/AuctionButton.lua` (and its TOC line), `tests/ui/auction_scan_button_test.lua`,
+  `tests/ui/auction_scan_button_saved_test.lua`; in `OneKeyFishing/UI/Widgets.lua` drop `button.hint` and the title
+  line from `ns.ShowReasonOnHover`, and the `hidden` argument of `ns.UpdateScanButton`; keep `ns.SetReason`'s
+  motion-focus branch and move its tests (a resting pointer gets the tooltip; a frame over the button keeps its own)
+  into `tests/ui/scan_buttons_test.lua` on the statistics window's button; in `CreateAuctionPage` of
+  `OneKeyFishing/UI/Settings.lua` replace the first design's checkbox with `"Show the Fish tab on the auction house"`
+  (`CreateSettingCheckbox`, key `auctionTab`), keep the line under it, remove the "Reset position" row, and let `Sync`
+  run on `SETTINGS_CHANGED("auctionTab")` in place of `"auctionButton"`; add `L["Show the Fish tab on the auction
+  house"]` to `OneKeyFishing/Locales/enUS.lua` and its nine translations to `deDE`, `esES`, `esMX`, `frFR`, `koKR`,
+  `ptBR`, `ukUA`, `zhCN`, `zhTW` (the tab named as each file names `L["Fish"]`); remove `"Show the scan button on the
+  auction house"`, `"Reset position"`, `"Shift + drag to move"` from the ten locale files (grep: no other use); remove
+  the auction button place line from `OneKeyFishing/Core/Debug.lua` (T023 adds the tab's); the first design's tests of
+  the page in `tests/ui/auction_page_test.lua` follow the new key (T014 completes them); remove the first design's
+  stubs of `tests/wow.lua` nothing else uses (`RegisterForDrag`, `StartMoving`, `StopMovingOrSizing`, `moved_to`,
+  `SetMovable`, `SetClampedToScreen`, `no_rect`, `pressedLook`, `shift_down` / `IsShiftKeyDown` if
+  `tests/ui/alt_click_test.lua` keeps its own; grep first); and make every load of the addon in a test
+  (`LoadAndEnter`: `load_addon`, `login_with`) start as a `/reload` does in the game: `LibStub` cleared, so the
+  libraries load anew with no tab, and a fresh `AuctionHouseFrame` with its three tabs (one Lua state serves a whole
+  test file, and `NewLibrary` of the same minor would keep the old state). This waits for this step because the first
+  design's tests set the window's size and place before `load_addon()` (`tests/ui/auction_scan_button_test.lua:5-7`,
+  `auction_scan_button_saved_test.lua:4-6`), which a fresh frame would lose; with them gone, remove the now needless
+  `AuctionHouseFrame = CreateFrame(...)` of `tests/ui/scan_buttons_test.lua:5`. T010, T011 and T012 land as one change: the button's file
+  is the only reader of `L["Scan fish prices"]`, `L["Scanning %d/%d"]` and of the global `AuctionHouseFrame`, which
+  `npm run check` would report unused between them, and no step may leave a key or a setting the code still reads
+
+- [ ] T012 [US1] Create `OneKeyFishing/UI/AuctionTab.lua` and put its line `UI\AuctionTab.lua` in the TOC where
+  `UI\AuctionButton.lua` was:
+  - **The panel**: a child of `AuctionHouseFrame` on the Auctions view's area (`LEFT` 5, `RIGHT` 0, `TOP` -42, `BOTTOM`
+    27 above the money frame, research R2), laid out from the top left with the settings pages' padding: the button
+    (`ns.CreateButton`, `ns.ShowReasonOnHover`, `ns.UpdateScanButton`, a click `ns.Auction.Scan()`), the status line,
+    the source line, the counts line (`ns.CreateText`); `Update()` on `OnShow` and, while shown, on `AUCTION_STATE`,
+    `PRICES_CHANGED`, `SETTINGS_CHANGED`; no `L[...]` at load.
+  - **The tab**: on `PLAYER_INTERACTION_MANAGER_FRAME_SHOW` with `Enum.PlayerInteractionType.Auctioneer`, while the tab
+    is wanted and not made, `C_Timer.After(0, ...)`, then the library from `LibStub("LibAHTab-1-0", true)` (nil: no
+    tab) and, unless `DoesIDExist("OneKeyFishing")`, `CreateTab("OneKeyFishing", panel, L["Fish"], "OneKeyFishing")`
+    called through `ns.Safe` (the `C_Timer.After` callback runs outside the message bus' guard; the library asserts),
+    so a library error goes to the error log and nothing else breaks; markers V118 (where the tab is made) and V119
+    (at `CreateTab`).
+  - **Globals**: `AuctionHouseFrameDisplayMode` and any other new WoW global the file reads in `.luacheckrc`
+    `read_globals` (constitution IV).
+- [ ] T013 [US1] Run `npm test -- ui/auction_tab` until T007-T009 pass; `npm run check`
+
+
+**Checkpoint**: the tab, the panel and the scan from it work; US1 is the MVP.
+
+---
+
+## Phase 4: User Story 2 - Switch the tab off (Priority: P2)
+
+**Goal**: a checkbox on the "Auction prices" page shows or hides the tab; with it off, a line names the other ways to
+scan.
+
+**Independent Test**: untick the checkbox: the line shows; open the auction house: no tab; the statistics window's button
+scans; tick: the tab at the next opening.
+
+### Tests for User Story 2 (write first)
+
+- [ ] T014 [P] [US2] In `tests/ui/auction_page_test.lua`: the checkbox `"Show the Fish tab on the auction house"` is on
+  for a new account and after an update; a click writes `settings.auctionTab` and fires
+  `SETTINGS_CHANGED("auctionTab")`; the line `"The scan stays in the statistics window, the minimap menu and /okf
+  scan."` shows only with the checkbox off and the prices not from Auctionator; the page has no `"Reset position"`
+  (FR-005, FR-006, FR-007)
+- [ ] T015 [P] [US2] In `tests/ui/auction_tab_test.lua`: with `settings.auctionTab = false` the first opening makes no
+  tab; a made tab is hidden at the next opening after the setting goes off, and shown again after it goes on; a
+  `login_with` saved data holding `auctionTab = false` makes no tab; with the auction house open, `SETTINGS_CHANGED
+  ("auctionTab")` hides or shows the made tab at once (the checkbox is out of reach then, but a `/run` or another
+  addon can switch it; FR-006 asks only for the next opening); a `SETTINGS_CHANGED("auctionTab")` or a
+  `PRICES_CHANGED` before any tab of any addon exists raises no error (the library's `GetButton` fails while it has
+  made no tab) (FR-001, FR-006, SC-003)
+- [ ] T016 [P] [US2] In `tests/ui/scan_buttons_test.lua`: with `settings.auctionTab = false` the statistics window's
+  scan button, the minimap menu's scan entry and `/okf scan` start a scan as before (FR-008)
 
 ### Implementation for User Story 2
 
-- [X] T014 [US2] In `OneKeyFishing/UI/AuctionButton.lua` read the saved place (research R3: the validity rule of
-  data-model.md) and place the button by it in `Ensure`; add `AuctionButton.ResetPosition()` (research R5)
-- [X] T015 [US2] In `OneKeyFishing/UI/AuctionButton.lua` add the Shift drag (research R4): `SetMovable(true)`,
-  `SetClampedToScreen(true)` with `-- VERIFY(V117): a saved offset off a smaller screen stays on the screen`,
-  `RegisterForDrag("LeftButton")`, and by `HookScript` (never `SetScript`: the template's own `OnMouseDown` /
-  `OnMouseUp` draw the pressed look, research R4) `OnMouseDown` (clears `swallowClick`), `OnDragStart` (Shift only; sets `dragging` and `swallowClick`), `OnDragStop` and `OnHide`
-  (only while `dragging`, which the first of them clears: stop, save the offset from `GetRight` / `GetBottom` against
-  the window's `GetRight` / `GetTop`, re-anchor; when any of the four is nil, write nothing and re-anchor at the last
-  saved place), with
-  `-- VERIFY(V116): a Shift drag of a child of AuctionHouseFrame moves it; the click after it is swallowed; the
-  re-anchor keeps it where released; it is not left drawn pressed`; replace the button's `OnClick` by one that scans only without Shift and when
-  `swallowClick` is not set
-- [X] T016 [US2] In `OneKeyFishing/UI/Widgets.lua` let `ns.ShowReasonOnHover` show `button.hint` (grey) after
-  `button.reason` (white) when either is set, and `ns.SetReason` keep the hint when it re-shows the tooltip (research
-  R6); set `button.hint = L["Shift + drag to move"]` in `OneKeyFishing/UI/AuctionButton.lua`'s `Ensure`
-- [X] T017 [US2] In `OneKeyFishing/UI/Settings.lua` `CreateAuctionPage` add the "Reset position" button under the line
-  (`CreateButton`, calls `ns.AuctionButton.ResetPosition()`)
-- [X] T018 [US2] Add `"Reset position"` and `"Shift + drag to move"` to `OneKeyFishing/Locales/enUS.lua` and the nine
-  translations
+- [ ] T017 [US2] In `CreateAuctionPage` of `OneKeyFishing/UI/Settings.lua`: make the rows T011 put there pass T014
+  (the line shown only with the checkbox off and the prices not from Auctionator, `Sync` on
+  `SETTINGS_CHANGED("auctionTab")`); no new text
+- [ ] T018 [US2] In `OneKeyFishing/UI/AuctionTab.lua`: `Wanted()` = `settings.auctionTab` and not
+  `Prices.UsesAuctionator()`; the made tab's button shown or hidden on each opening and on
+  `SETTINGS_CHANGED("auctionTab")`, taken by `GetButton("OneKeyFishing")` only after `DoesIDExist("OneKeyFishing")`
+  (constitution VI: `GetButton` raises an error while the library has made no tab); not made while not wanted (R4)
+- [ ] T019 [US2] Run `npm test -- ui/auction_page ui/auction_tab ui/scan_buttons`; `npm run check`
+
+**Checkpoint**: US1 and US2 work on their own.
 
 ---
 
 ## Phase 5: User Story 3 - Auctionator's prices (Priority: P3)
 
-**Goal**: with Auctionator's prices the two controls are disabled and keep their values; they come back at once.
+**Goal**: with Auctionator's prices there is no tab and the checkbox is disabled, keeping its value.
 
-**Independent Test**: turn "Take prices from Auctionator" on: the checkbox and "Reset position" grey out and keep their
-state; off: active, the button follows the checkbox (spec, story 3).
+**Independent Test**: Auctionator's prices on: no tab, the checkbox grey with its value; off: active, the tab back at the
+next opening.
 
-### Tests for User Story 3 (write first; they fail on 1.9.0)
+### Tests for User Story 3 (write first)
 
-- [X] T019 [P] [US3] Extend `tests/ui/auction_page_test.lua`: with `ns.Prices.UsesAuctionator()` true the checkbox and
-  "Reset position" are disabled, the checkbox shows its saved value, the label is grey, the line is hidden; after
-  `PRICES_CHANGED` with Auctionator off (or `SETTINGS_CHANGED("auctionatorPrices")`) both are active again; and in
-  `tests/ui/auction_scan_button_test.lua`: the button hidden with Auctionator's prices whatever `settings.auctionButton`, and
-  shown by it again once they are off
+- [ ] T020 [P] [US3] In `tests/ui/auction_tab_test.lua`: with `Prices.UsesAuctionator()` true no tab is made, a made tab
+  is hidden; `PRICES_CHANGED` after Auctionator fails shows it again; the tab hidden while selected calls
+  `AuctionHouseFrame:SetDisplayMode(AuctionHouseFrameDisplayMode.Buy)`, the panel hides and Buy shows (FR-009, the
+  spec's first edge case)
+- [ ] T021 [P] [US3] In `tests/ui/auction_page_test.lua`: with Auctionator's prices the checkbox is disabled, shows its
+  saved value and the line is hidden; turned off (or failed, `PRICES_CHANGED`), the checkbox is active at once (FR-009)
 
 ### Implementation for User Story 3
 
-- [X] T020 [US3] In `OneKeyFishing/UI/Settings.lua` `Sync` set the checkbox's and "Reset position"'s enabled state and the
-  label's font from `ns.Prices.UsesAuctionator()` (research R7), as the Auctionator switch is greyed today
+- [ ] T022 [US3] In `OneKeyFishing/UI/AuctionTab.lua`: `PRICES_CHANGED` re-applies `Wanted()`; hiding the tab while its
+  panel shows calls `AuctionHouseFrame:SetDisplayMode(AuctionHouseFrameDisplayMode.Buy)` (marker V120); in
+  `CreateAuctionPage` `Sync` disables the checkbox while `UsesAuctionator()` (its label grey, its value kept); run
+  `npm test -- ui/auction_tab ui/auction_page`
 
 ---
 
 ## Phase 6: Documents and polish
 
-- [X] T021 [P] Update `docs/architecture/ui.md` (the auction house button: the setting, the Shift drag, the saved place,
-  `ns.AuctionButton`, the hint line of `ns.ShowReasonOnHover`), `docs/architecture/core.md` (the two saved keys),
-  `CLAUDE.md` (038 in the list of features with a `verification.md`; the UI row's job of `UI/AuctionButton.lua`) and the
-  `CHANGELOG.md` `[Unreleased]` and `OneKeyFishing/README.md` (the switch, the Shift drag, "Reset position")
-- [X] T022 [P] Create `docs/checklists/auction-scan-button.md` from the template of `docs/checklists/README.md` with the
-  seven steps of quickstart.md (V116 at step 3, V117 at step 6) and add its row to the table of
-  `docs/checklists/README.md`; `docs/ROADMAP.md` and `docs/release-plan.md` do not list 038 and stay as they are
-- [X] T023 Look for dead code and duplicates (a second tooltip owner on the button, a place rule written twice); make
-  sure both `VERIFY` markers are in the code; before any commit, grep the repository for the names the author keeps out
-  of it (zero matches); review against FR-001 to FR-010 and SC-001 to SC-005 and the quickstart table; run the review-fix
-  loop (real findings only, all fixed in the loop) and record what differs from these tasks in an "As built" section
-- [X] T024 Run `npm run check` and `npm test`; compare with the counts of T001 (new test file, no test lost)
-- [ ] T025 Hand `docs/checklists/auction-scan-button.md` to the author for the in-game run, one check per message, and
-  record the answers in `specs/038-auction-scan-button/verification.md` (V116, V117: confirmed or accepted); a marker
-  leaves the code only then; facts confirmed go into `docs/forever-api.md`
+- [ ] T023 [P] `/okf debug` in `OneKeyFishing/Core/Debug.lua`: one line `auction tab: on` / `off` / `hidden
+  (Auctionator)` (plus `made` once the library's tab exists), from `ns.db.settings`, `ns.Prices` and the library
+  (`LibStub("LibAHTab-1-0", true)`, nil-checked, then `DoesIDExist("OneKeyFishing")`; `Libs/` is below layer 0, so Core
+  may read it) only (Debug reads no UI module); its test in `tests/core/report_sections_test.lua` in place of the first design's
+- [ ] T024 [P] Documents: `docs/architecture/ui.md` (the Fish tab and its panel in place of the button; the shared texts;
+  `ns.ShowReasonOnHover` without the hint), `docs/architecture/core.md` (`settings.auctionTab` in the saved fields; the
+  first design's two gone; `Libs/` in "Layers" as third-party code below layer 0, outside the layer rule),
+  `docs/development.md` (the `Libs/` folder: unchanged copies with their licenses, what `npm run check` skips),
+  `docs/forever-api.md` (the auction house's tabs and display modes, `WOW_PROJECT_CAMELOT = 18`, from the client
+  export), `CLAUDE.md` (the UI row: `UI/AuctionTab.lua`; the layer table and the architecture: `Libs/` as in constitution
+  1.8.0; the third-party rule: unchanged copies, only through their public functions, every call that can raise an error
+  guarded, nothing of Auctionator's files; the Workflow's ASCII and packaging notes; 038 still listed with a
+  `verification.md`; and, beside the VERIFY rule, one sentence: a marker whose code is removed is withdrawn, its
+  `verification.md` row says "Withdrawn" and why, as V116 and V117 here; the same sentence in `docs/development.md`),
+  `README.md` (the layout: `Libs/`, the third-party licenses), `CHANGELOG.md` `[Unreleased]` and
+  `OneKeyFishing/README.md` (the Fish tab and its checkbox; the first design's lines rewritten, never released); check
+  `docs/checklists/fishing-mode.md` and `docs/research/notifications-settings-research.md` for references to the first
+  design (history stays as it is)
+- [ ] T025 [P] Rewrite `docs/checklists/auction-scan-button.md` from the template of `docs/checklists/README.md` with the
+  six steps of quickstart.md, "In game" (V118 at step 1, V119 at steps 2 and 4, V120 at step 6), every `/run` counted
+  to at most 255 characters; its row in `docs/checklists/README.md`
+- [ ] T026 Look for dead code and duplicates (a first-design remnant: `auctionButton`, `AuctionButton`, `hint`, the
+  drag stubs; a second copy of the summary texts); make sure the three `VERIFY` markers are in the code and V116 / V117
+  in none; grep the repository for the names the author keeps out of it (zero matches); review against FR-001 to FR-011,
+  SC-001 to SC-005 and the quickstart table; run the review-fix loop (real findings only, all fixed in the loop) and
+  record what differs from these tasks in "As built"; then `npm run check` and the full `npm test` once, alone; compare
+  with T001
+- [ ] T027 Hand `docs/checklists/auction-scan-button.md` to the author (a game restart first: new files, a TOC change),
+  one check per message; record the answers in `specs/038-auction-scan-button/verification.md` (V118-V120 confirmed or
+  accepted); a marker leaves the code only then; facts confirmed go into `docs/forever-api.md`
 
 ---
 
@@ -205,114 +309,46 @@ state; off: active, the button follows the checkbox (spec, story 3).
 
 ### Phase Dependencies
 
-- **Setup (Phase 1)** → **Foundational (Phase 2)** → the stories.
-- **US1 (Phase 3)**: after Phase 2.
-- **US2 (Phase 4)**: after US1 (both change `Update` / `Ensure` of `UI/AuctionButton.lua` and the page's block).
-- **US3 (Phase 5)**: after US1 and US2 (it greys the controls they add).
-- **Polish (Phase 6)**: after the stories; T025 last.
+- Setup (T001-T004): T002 before T003 (the files the TOC names); T004 with T003.
+- Foundational (T005-T006): after Setup; T005 before every test task.
+- US1 (T007-T013) after Foundational, with T010, T011 and T012 as one change (`npm run check` between them would
+  fail); US2 (T014-T019) and US3 (T020-T022) after US1 (they change `UI/AuctionTab.lua`).
+- Polish (T023-T027) after the stories; T026 then T027 last.
 
 ### Within Each User Story
 
-- Tests first; they fail before the implementation.
-- `UI/AuctionButton.lua` before `UI/Settings.lua` where the page calls `ns.AuctionButton`.
-- Each story's texts in the same change as their use, with the nine translations.
+- Tests first, failing; then the implementation; then the story's own test files.
 
 ### Parallel Opportunities
 
-- T003 beside T002.
-- US1 tests T004-T006 together (three files).
-- US2 tests T010-T013 (T010-T012 share `auction_scan_button_test.lua`: write them in one go; T013 beside); T016
-  (`UI/Widgets.lua`) beside T014-T015 (`UI/AuctionButton.lua`).
-- Polish T021-T022 together.
-
-### Parallel Example: User Story 1
-
-```text
-Task: "T004 Write tests/ui/auction_scan_button_test.lua (visibility)"
-Task: "T005 Extend tests/ui/scan_buttons_test.lua"
-Task: "T006 Extend tests/ui/auction_page_test.lua"
-```
+- T002 beside T001; T006 beside T005; T007, T008, T009 in one file, one after another; T014,
+  T015, T016 beside each other; T018 beside T017; T020 beside T021; T023, T024, T025 beside each other.
 
 ### Parallel Example: User Story 2
 
 ```text
-Task: "T014-T015 the place and the drag in OneKeyFishing/UI/AuctionButton.lua"
-Task: "T016 the hint line in OneKeyFishing/UI/Widgets.lua"
+T014 tests/ui/auction_page_test.lua   T015 tests/ui/auction_tab_test.lua   T016 tests/ui/scan_buttons_test.lua
+then T017 UI/Settings.lua beside T018 UI/AuctionTab.lua
 ```
-
----
 
 ## Implementation Strategy
 
 ### MVP First
 
-User Story 1 alone answers the player's request: the button can be hidden. It could ship as 1.9.1 by itself.
+Setup, Foundational, then US1: the tab and its panel answer the request (nothing over the window). Stop and check the
+tab's place and the panel in game if wanted (V118, V119).
 
 ### Incremental Delivery
 
-1. Phases 1 and 2: the keys and the stubs.
-2. US1: the switch and its line.
-3. US2: the Shift drag, the place, the reset, the hint.
-4. US3: the controls greyed with Auctionator.
-5. Phase 6, the review loop, then the in-game checklist; release 1.9.1.
+US2 (the checkbox) and US3 (Auctionator) are small additions to the same file and the page; the documents and the
+checklist follow; one review-fix loop and one full test run at the end.
 
 ## Notes
 
-- One commit for the feature when the author asks (no commit or push without the author's word).
-- No new file in the TOC: a `/reload` is enough after the update.
-- Spec 025 comes after this; its verification IDs are V107-V115, this spec's V116-V117.
+- One commit for the redesign on top of `f833266` when the author asks (no commit or push without the author's word).
+- New files and a TOC change: a game restart, not `/reload`.
+- Spec 025's verification IDs are V107-V115; this spec's V116-V117 (withdrawn) and V118-V120.
 
 ## As built
 
-- `IsShiftKeyDown`, `GetRight`, `GetBottom`, the drag calls and `SetFontObject` got stubs in `tests/wow.lua`; the
-  `UIPanelButtonTemplate` stub carries the template's own `OnMouseDown` / `OnMouseUp` (`frame.pressedLook`).
-- A second test file, `tests/ui/auction_scan_button_saved_test.lua`, covers the saved place and the switch at the first
-  opening and "Reset position" before it (the button is made once per load). The damaged values of T011 are checked
-  through a drag over a window without a rectangle, which re-places the button by the saved value.
-- The validity check first used `ipairs({ x, y })`, which stops at a nil: `{ 5 }` passed as a place. The test of T011
-  caught it; each coordinate is now checked on its own (`IsOffset`).
-- The page's switch shows its saved value through `Sync` (as the other two switches), and `Sync` also follows
-  `SETTINGS_CHANGED("auctionButton")`.
-- Review: the hint is set only while a scan can start (whether the game lets a disabled button be dragged is not known,
-  V116); `ns.UpdateScanButton(button, hidden)` takes the switch, so a redraw no longer shows the button and hides it
-  again; a saved offset has no size bound (a wide UI's offset in the thousands was read as damaged).
-- Review: the clamp is on only at a chosen place and while dragging (the default place behaves as in 1.9.0: clamped, a
-  window at the screen's top pushed the button over its close button); a tooltip without a reason starts with the
-  button's text as its title, so the hint is not drawn in the title's font.
-- Review: a Shift drag starts only while the button is enabled, and `Update` ends a drag when the button is disabled
-  mid-drag (whether a disabled button gets the drag's end is not known); a drag dropped back at the default place
-  saves no place; "Reset position" is active only while a place is saved. A Shift click without a drag still does
-  nothing (FR-005, a decision).
-- Review: the drag is registered only by a press with Shift (in `OnMouseDown`), so a plain click that moves a little
-  keeps its click; the button sits 100 frame levels above the window (in front of its panels when dropped over them);
-  `ns.SetReason` also shows the tooltip of a hovered button that showed nothing; `/okf debug` shows the auction button
-  place.
-- Final review: `ns.SetReason` asks `IsMouseMotionFocus()`, not `IsMouseOver()` (the rectangle alone would take the
-  tooltip of another addon's frame lying over the button; the `tests/wow.lua` stub renamed, a test for a pointer in the
-  rectangle without the focus); a press is decided by Shift held at its `OnMouseDown` (`shiftPress`), which
-  `OnDragStart` and `OnClick` read instead of `IsShiftKeyDown()` again: a Shift let go before the mouse moves still
-  drags and never scans. Rejected: the frame level +100 does not cover the auction house's dialogs (they are at 1000 and
-  more, its `DialogOverlay` at 1000; research R4). The two test files were named
-  `auction_button_test.lua` and `auction_button_saved_test.lua`, `<module>_test` once `_` is dropped, as six earlier
-  test files were; the author chose to rename all eight after their subject (`ui/auction_scan_button_test.lua`,
-  `ui/auction_scan_button_saved_test.lua`, `catalog/best_catches_orders_test.lua`, `catalog/best_places_ranking_test.lua`,
-  `gamedata/camp_bonus_list_test.lua`, `ui/alt_click_test.lua`, `ui/stats_compact_fold_test.lua`,
-  `ui/import_export_page_test.lua`), and `testNameProblem` (`tools/addon.mjs`) now drops `_` before it compares.
-- The full `npm test` ran out of memory in `catch/auction_list_test.lua` (and would have in the other
-  `catch/auction_*` files): those tests open the auction house with no `AuctionHouseFrame`, so the button was made on
-  the permissive stub of `tests/wow.lua`, and the stub `IsVisible` (called by the new branch of `ns.SetReason`) walked
-  its endless chain of `parent` stubs. `tests/wow.lua` now has an `AuctionHouseFrame` frame, and `IsVisible` and
-  `IsInside` stop at a parent that is not a frame of the stubs. The runner got limits per Lua test file (time, and the
-  process's resident memory, which also counts fengari's strings outside V8's heap; `tests/lua.mjs` `setLimits`,
-  `tests/tools/test_limits_test.mjs`, docs/development.md). Full run: 1998 passed, 0 failed, peak 1470 to 2762 MB (the memory limit is 4096 MB).
-- Review of 2026-12-09: the `swallowClick` flag was dropped (a drag starts only from a Shift press, so `shiftPress`
-  alone ignores the drag's click; the flag never changed the outcome), and `OnMouseDown` now reads only the left
-  button's press: a right press during a drag with Shift already let go reset `shiftPress` and turned the drag's click
-  into a scan (a test in `ui/auction_scan_button_test.lua`).
-- Review rounds 2 and 3 and the final review of 2026-12-09: the runner's memory-limit message says the other Lua
-  files are skipped (the Node tests still run), the summary prints "no time limit" for a simulation, and a loop around
-  a pcall that swallows the limit's error stops too (the hook runs at every instruction after its second raise; a test
-  in `tools/test_limits_test.mjs`); a limit failure is counted once per file. The contract and ui.md describe
-  `ns.UpdateScanButton(button, hidden)`, the new `ns.SetReason` branch and the drag ended by a disable; `/okf scan`
-  with the switch off is checked in `ui/scan_buttons_test.lua`. Left as decided: "Reset position" active on a damaged
-  saved value (it clears it); the tooltip during a drag is an observation in the checklist's step 3.
+(Filled in by T026.)

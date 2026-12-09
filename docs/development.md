@@ -68,7 +68,9 @@ It also lists the open `VERIFY` markers.
 When to run it (constitution Principle V): the full suite once, when a feature or change is done, after the final
 review round and its fixes, and it must pass before every commit. In between, only the test files a change added or
 edited, or that failed: `npm test -- <filter>` (below). One test run at a time: never a full run beside another run
-or a review agent, and a review does not run the full suite.
+or a review agent, and a review does not run the full suite. A commit that changes only documentation (Markdown
+files, `*.md`, and nothing else) runs `npm run check`, which holds the documentation's checks (no Cyrillic, every
+slash command in the manual, the version in `CHANGELOG.md`), and no test: no test reads a Markdown file.
 
 Runs the Lua tests (every `*_test.lua` under `tests/`, any depth) and the Node tests (every `*_test.mjs`; they
 export `tests`, a list of `{ name, fn }`; used for `tools/harvest.mjs`). `npm test -- lures` runs only the files
@@ -212,8 +214,8 @@ release.
 
 A change is done when:
 
-- `npm run check` passes, the full `npm test` passes after the final review and its fixes, and logic that runs
-  without the game has a test;
+- `npm run check` passes, the full `npm test` passes after the final review and its fixes (not for a change of
+  documentation only), and logic that runs without the game has a test;
 - a change a player can see or use is in `CHANGELOG.md` under `[Unreleased]` and in the player manual
   `OneKeyFishing/README.md`, in the same commit (fixes of an unreleased feature need no changelog line);
 - a new message, module, saved field or cross-module rule is in `CLAUDE.md` and in the area document of

@@ -1,124 +1,142 @@
-# Research: The Scan Button on the Auction House
+# Research: The "Fish" Tab on the Auction House
 
-**Feature**: [spec.md](spec.md) | **Plan**: [plan.md](plan.md) | **Decisions of the author**: section 13 ("038: the
-scan button on the auction house") of `docs/research/extravaganza-research.md` on the branch `025-fishing-extravaganza`,
-repeated in the spec
+**Feature**: [spec.md](spec.md) | **Plan**: [plan.md](plan.md) | **Decisions of the author**: the quiz of 2026-12-09,
+in the spec
 
-Each entry: the decision, why, what else was weighed. [Addon] marks a fact read from the code of 1.9.0.
+Each entry: the decision, why, what else was weighed. [Addon] marks a fact read from the addon's code; [Client] from the
+client export (`D:\Games\World of Warcraft\_forever_\BlizzardInterfaceCode\Interface\AddOns\`); [Lib] from LibAHTab's
+source and documentation.
 
-## R1. Where the change lives: `UI/AuctionButton.lua`, the "Auction prices" page, one helper of `UI/Widgets.lua`
+## R1. The first design is superseded
 
-- **Decision**: the button's visibility, drag and place stay in `UI/AuctionButton.lua`, which gains a small module
-  table `ns.AuctionButton` (`ResetPosition`, the page's one call); the page's new rows go into `CreateAuctionPage` of
-  `UI/Settings.lua`; the tooltip's hint line goes into `ns.ShowReasonOnHover` (`UI/Widgets.lua`, R6). No module below
-  the UI changes: `Auction.IsOffered`, `Auction.CanScan`, `ns.UpdateScanButton` stay as they are, so the statistics
-  window's scan button, the minimap menu and `/okf scan` are untouched (FR-004).
-- **Why**: §12 of the research: `ns.UpdateScanButton` and `Auction.IsOffered` also drive the statistics window's button
-  [Addon]; the new rule belongs to the one button only. Everything is a frame of the addon: layer 3.
-- **Alternatives**: a new `Auction.IsButtonShown` in layer 1 (a UI choice in the game layer); a check inside
-  `ns.UpdateScanButton` (it would hide the statistics window's button too).
+- **Decision**: the movable button above the window (a switch, the Shift drag, `db.auctionButtonPos`, "Reset position",
+  the "Shift + drag to move" hint; commit `f833266`) is removed, not kept beside the tab.
+- **Why**: the in-game check of 2026-12-09: after a plain press released outside the button, Shift drags stopped working
+  until the auction house closed (the drag was registered in each press's own `OnMouseDown`, and the clearing call
+  `RegisterForDrag()` with no button is not in the client's documentation: its `buttons` argument is not nilable, and
+  no Blizzard code calls it without one [Client, `Blizzard_APIDocumentationGenerated/SimpleFrameAPIDocumentation.lua`]).
+  A tab in the auction house's own row cannot cover another addon's controls at all, which is what the player asked.
+- **Alternatives**: fixing the drag (the overlap would stay possible); keeping the button beside the tab (two places for
+  one action).
 
-## R2. The visibility setting: `settings.auctionButton`
+## R2. How the auction house's tabs work
 
-- **Decision**: `OneKeyFishingDB.settings.auctionButton`, boolean, default `true`, written by the page's checkbox
-  through `CreateSettingCheckbox` (writes the key, fires `SETTINGS_CHANGED("auctionButton")` [Addon]).
-  `AuctionButton.lua` already redraws on `SETTINGS_CHANGED` [Addon]; its `Update` calls `ns.UpdateScanButton(button)`
-  and then hides the button when the setting is off. A new key with a default: `ApplyDefaults` fills it, no
-  `DB_SCHEMA` bump.
-- **Why**: FR-001, FR-002; the pattern of the main page's toggles; one key, account-wide like the other price settings.
-- **Alternatives**: a setter of its own (no other module must react beyond the redraw `SETTINGS_CHANGED` gives).
+- **Facts** [Client, `Blizzard_AuctionHouseUI/Shared/Blizzard_AuctionHouseFrame.xml` 44-67, `.lua` 374-651;
+  `Blizzard_AuctionHouseUI/Mainline/Blizzard_AuctionHouseTab.xml`; `Blizzard_SharedXML/Mainline/SharedUIPanelTemplates`]:
+  the Buy, Sell and Auctions tabs are `AuctionHouseFrameDisplayModeTabTemplate` buttons (from `PanelTabButtonTemplate`,
+  whose `parentArray="Tabs"` fills `AuctionHouseFrame.Tabs`), anchored under the window's bottom left (Buy at
+  `BOTTOMLEFT` 20, -28; the others to the previous one, x = -15). A click calls `AuctionHouseFrame:SetDisplayMode(mode)`,
+  where a mode is a list of the window's subframes to show (`AuctionHouseFrameDisplayMode.Buy` = CategoriesList,
+  SearchBar, BrowseResultsFrame; ...); it hides every other mode's subframes, selects the tab mapped to the mode, sets
+  the title, and returns early when the mode is the current one (by table identity). `OnShow` always sets the Buy mode.
+  None of these functions is protected; the protected auction calls (`PlaceBid`, `PostItem`, `PostCommodity`,
+  `CancelAuction`, `StartCommoditiesPurchase`) run from Blizzard's own buttons and dialogs. There is no API or event
+  for addon tabs.
+- **Use**: the panel's area is the window's inside below the title, as the Auctions view uses it (`LEFT` 5, `RIGHT` 0,
+  `TOP` -42, the bottom just above the money frame at 27); `OnShow` choosing Buy is why the auction house keeps opening
+  on Buy without the addon doing anything (FR-004).
 
-## R3. The place: `db.auctionButtonPos`, an offset from the auction house window's top right corner
+## R3. LibAHTab, not the game's tab functions
 
-- **Decision**: `OneKeyFishingDB.auctionButtonPos = { x, y }`: the offset of the button's `BOTTOMRIGHT` from
-  `AuctionHouseFrame`'s `TOPRIGHT`, in the button's coordinates; nil means the default `(-24, 2)` [Addon]. Placed by
-  `button:SetPoint("BOTTOMRIGHT", AuctionHouseFrame, "TOPRIGHT", x, y)` whenever the button is made and after a reset.
-  A saved value that is not a table of two finite numbers reads as nil (the spec's "damaged" edge case; review: no
-  bound on the size, since a wide UI has offsets in the thousands and the clamp keeps the button on the screen). Account-wide, at the top level beside `toastPos` and `statsPos` [Addon].
-- **Why**: FR-006: relative to the window, so a window another addon moves takes the button along; the default anchor
-  of 1.9.0 is the same kind, so nil is exactly the old place.
-- **Alternatives**: a place on `UIParent` (`ns.FramePosition`, as the indicator and the toasts [Addon]): the button
-  would stay behind when the window moves or another addon rescales it.
+- **Decision**: the tab is made with LibAHTab-1-0 (MIT, its own repository `github.com/Auctionator/LibAHTab`), embedded
+  with LibStub (public domain) in `OneKeyFishing/Libs/`, each with its license file. The addon writes nothing into
+  `AuctionHouseFrame.Tabs` and calls no `PanelTemplates_SetNumTabs` / `SetTab` on the window.
+- **Why** [Lib]: adding a tab through the standard `PanelTemplates_` functions taints the player's bags on the next
+  opening of the auction house if the tab was selected, and the taint lasts into a fight after leaving the auction house
+  (the library's README and its wiki page "The Issue", with a reproduction around `PanelTemplates_SetNumTabs`). The
+  library keeps its tabs out of `AuctionHouseFrame.Tabs`: its own root frame, anchored once to the last game tab's
+  `TOPRIGHT`, holds tabs of the game's template chained left to right (+3), and selecting one calls
+  `AuctionHouseFrame:SetDisplayMode({})` (hides every game view), sets `AuctionHouseFrame.displayMode = nil` (so the
+  next game tab's mode applies in full), deselects the game's tabs, selects its own, sets the title and shows the tab's
+  frame; a `hooksecurefunc` on `SetDisplayMode` hides the library's frames and deselects its tabs when a game mode is
+  chosen. API: `CreateTab(id, frame, text, header)`, `GetButton(id)`, `DoesIDExist(id)`, `SetSelected(id)`.
+- **Why embedded and shared**: LibStub gives one instance per library name to every addon that loads it; with
+  Auctionator loaded, the addon's tab joins the same row after Auctionator's tabs instead of a second root frame on the
+  same spot. Auctionator's own copy is under its "All Rights Reserved" license, so the copy comes from the library's
+  repository (FR-010).
+- **Forever** [Lib, Client]: the library's minor 5 (commit `2ddbec5`, 2026-10-02) uses the Mainline tab offset (+3)
+  for `WOW_PROJECT_MAINLINE` and `WOW_PROJECT_CAMELOT`; the client export defines `WOW_PROJECT_CAMELOT = 18`
+  (`Blizzard_ProjectConstants/Camelot/ProjectConstants.lua`), Forever's project ID, and has the tab template in
+  `Blizzard_AuctionHouseUI/Mainline/`. With Auctionator loaded first and holding the same minor, LibStub keeps its
+  instance and the addon's copy returns at once: the two share one row either way; a newer minor in either replaces the
+  older one in place.
+- **Alternatives**: own code of the same technique (more code; landing after Auctionator's tabs would mean finding its
+  private frames); the game's `PanelTemplates` path (bag taint).
 
-## R4. The Shift drag
+## R4. When the tab is made, and that it lands last
 
-- **Decision**: `button:SetMovable(true)`, `SetClampedToScreen(true)`, `RegisterForDrag("LeftButton")`. Shift is read
-  once, at the press: the `OnMouseDown` hook keeps `shiftPress = IsShiftKeyDown()` and registers the drag only then.
-  `OnDragStart` starts `StartMoving()` only for a `shiftPress` (and while the button is enabled), and marks `dragging`;
-  a Shift let go after the press and before the mouse moves still drags. `OnDragStop` (and `OnHide`, so a hide or
-  a closed auction house mid-drag ends it) runs `StopMovingOrSizing()`, reads the button's `GetRight()` / `GetBottom()`
-  against `AuctionHouseFrame:GetRight()` / `GetTop()` (both in the same coordinates: the button is the window's child
-  with no scale of its own), saves `{ x, y }` rounded to whole pixels, and re-anchors the button to the window by R3, so
-  the game's own anchor to `UIParent` after a move is replaced. Released Shift during the drag changes nothing (the drag
-  goes on to the mouse's release). Both ends act only while `dragging`, and the first of them clears it: a drag without
-  Shift (nothing moved) writes no place, and an `OnDragStop` that follows an `OnHide` does nothing. When any of the four
-  edges reads nil (the window hiding as the auction house closes may have no valid rectangle), the drag still ends
-  but nothing is written and the button goes back to the last saved place.
-- **The click**: the button's `OnClick` scans only when the press that ends in it started no drag and was not a Shift
-  press (`shiftPress`, read at the press, so a Shift let go before the release still scans nothing, and a Shift
-  pressed only after a plain press does not stop its scan). A drag starts only from a Shift press, so `shiftPress` alone ignores the click of the same press as the drag: when
-  the game sends a click after the drag it starts no scan, and when it sends none the next press reads Shift again,
-  so the player's next plain click is never lost (SC-003). Only the left button's `OnMouseDown` counts: another
-  button pressed while the left one is held does not reset the press (final review; a separate `swallowClick` flag
-  was dropped as it never changed the outcome). A Shift click
-  that never started a drag does nothing (no accidental scan from a too short Shift drag; spec FR-005). V116 checks
-  whether the game sends the click after a drag at all; the guard is right either way.
-- **Hooks, not scripts**: the button is a `UIPanelButtonTemplate`, whose `OnMouseDown` / `OnMouseUp` draw the pressed
-  look and whose `OnShow`, `OnDisable`, `OnEnable`, `OnEnter`, `OnLeave` are the template's too (client export,
-  `Blizzard_SharedXML/SecureUIPanelTemplates.xml` and `Mainline/SharedUIPanelTemplates.xml`). `OnMouseDown`, `OnHide`,
-  `OnDragStart` and `OnDragStop` are added with `HookScript`, as `ns.ShowReasonOnHover` already adds `OnEnter`; only
-  `OnClick` (the addon's own, set by `ns.CreateButton`) is replaced with `SetScript`. V116 also checks that the button
-  does not stay drawn pressed after a drag (that the game sends `OnMouseUp` after `StartMoving`).
-- **The frame level**: the button sits 100 levels above `AuctionHouseFrame`, in front of the window's own panels (the
-  item list, the categories) when dropped over them. It does not cover the auction house's dialogs: in the client
-  export (`Blizzard_AuctionHouseUI/Shared/`) the buy dialogs are at `frameLevel` 1000 and more
-  (`Blizzard_AuctionHouseBuyDialog.xml`), `DialogOverlay`, which covers the window while one is up, at 1000
-  (`Blizzard_AuctionHouseFrame.xml`), and the sell controls at 350 (`Blizzard_AuctionHouseSellFrame.xml`,
-  `Blizzard_AuctionHouseItemSellFrame.xml`). A review claim that +100 puts the button over those dialogs was rejected
-  on these facts.
-- **The tooltip of a resting pointer**: `ns.SetReason` shows the tooltip of a button that showed nothing only while
-  the button is the mouse motion focus (`IsMouseMotionFocus`, client export
-  `SimpleScriptRegionAPIDocumentation.lua`), not merely under the pointer's rectangle (`IsMouseOver`): another
-  addon's frame over the button keeps its own tooltip.
-- **Why**: FR-005, SC-003 (a plain click stays a scan); the drag code of the indicator and the toasts set the pattern
-  [Addon].
-- **Alternatives**: a drag without Shift (every click near a drag would risk a move; the author chose Shift); a lock
-  checkbox (one more control for the same job).
+- **Decision**: the TOC gets `## OptionalDeps: Auctionator` (the addon loads after it when both are on); `UI/AuctionTab.lua`
+  listens to `PLAYER_INTERACTION_MANAGER_FRAME_SHOW` with `Enum.PlayerInteractionType.Auctioneer` and makes the tab one
+  frame later (`C_Timer.After(0)`), once, the first time the tab is to be shown (setting on, prices not from
+  Auctionator). Never made while not wanted, so no hidden tab sits in the chain before another addon's.
+- **Why** [Lib; Auctionator's installed copy read for facts only, nothing taken]: Auctionator's handler of the same
+  event (`Source_Mainline/Initialize/Main.lua`, `AuctionHouseShown`) creates its frame `AuctionatorAHFrame` on the
+  auction house window the first time; that frame's `OnShow` (`Source_ModernAH/Core/Mixin.lua`) makes its tabs through
+  LibAHTab (`Source_ModernAH/Tabs/Mixins/TabContainer.lua`, sorted by its own tab order). LibAHTab chains each new tab
+  to the last one that exists, so a tab made after that lands after Auctionator's. Event order between addons is not
+  guaranteed by the game: the load order and the one-frame wait make it certain in practice. Auctionator's `OnShow`
+  waits, retrying every frame, while `AuctionHouseFrame:GetScale()` is under 0.5 (its comment: a workaround for another
+  auction addon that hides the window by scaling it down); then "Fish" comes before Auctionator's tabs, an edge the
+  spec accepts. Auctionator's copy of LibAHTab is the same minor 5 (`Libs_ModernAH/LibAHTab/LibAHTab.lua`). VERIFY
+  V118.
+- **Alternatives**: `AUCTION_HOUSE_SHOW` (the event the button used; fires for the same opening, but the library's own
+  example and Auctionator use the interaction event, whose handler order the load order follows); making it at login
+  (the auction house UI is load-on-demand: `AuctionHouseFrame` does not exist before the first opening).
 
-## R5. "Reset position"
+## R5. The panel
 
-- **Decision**: a button "Reset position" on the page calls `AuctionButton.ResetPosition()`: `db.auctionButtonPos = nil`
-  and, when the button exists, its anchor back to the default at once (FR-007). It works with the auction house closed
-  (the next opening uses the default).
-- **Why**: FR-007; the toasts' page has the same kind of reset (`Toasts.ResetPosition` [Addon]).
+- **Decision**: one frame, the tab's attached frame, child of `AuctionHouseFrame`, placed by R2's area, hidden by the
+  library until the tab is selected. From the top left, with the settings pages' padding: the button "Scan fish prices"
+  (`ns.CreateButton`, a click runs `Auction.Scan`, its state by `ns.UpdateScanButton`: enabled by `Auction.CanScan`, the
+  reason on hover); a status line: "Scanning n/m" while a scan runs, "Auction house not answering" while stalled, else
+  `Auction.WhyNot()` or nothing; then the price source line with the last scan time and the catch's counts (R6). It
+  redraws on `AUCTION_STATE`, `PRICES_CHANGED` and `SETTINGS_CHANGED` while shown, and on `OnShow`. The window's title
+  while the tab is selected is "OneKeyFishing" (the library's `header` argument).
+- **Why**: FR-003; the quiz (laid out from the left like the settings pages); one redraw path for the events the button
+  already followed.
 
-## R6. The tooltip's Shift hint
+## R6. The summary texts are shared, not copied
 
-- **Decision**: `ns.ShowReasonOnHover` shows `button.hint` (a grey line) after `button.reason` when either is set, so
-  the auction house button has a tooltip with "Shift + drag to move" while it is usable and, when a scan cannot start,
-  the reason as today (review: whether the game lets a disabled button be dragged is not known, so the hint is set
-  only while `Auction.CanScan()`). `ns.SetReason` keeps re-showing it while hovered. The statistics window's button sets no hint: unchanged.
-- **Why**: FR-008; one tooltip function for both lines, no second `OnEnter` that could fight the first.
-- **Alternatives**: a hook of its own in `AuctionButton.lua` (two owners of one tooltip, `SetReason` would drop the
-  hint).
+- **Decision**: `PriceSourceText()` and `CatchCountsText(counts)` move from `UI/Settings.lua` to `UI/Widgets.lua` as
+  `ns.PriceSourceText()` and `ns.CatchCountsText()` (the counts from `Prices.CountSources` inside it); the "Auction
+  prices" page and the panel both call them.
+- **Why**: FR-003 asks for the summary "as the Auction prices page shows them"; one place keeps the two in step.
+  `UI/Widgets.lua` loads before both files [Addon, TOC].
 
-## R7. The page: the checkbox, the line, the reset, and Auctionator
+## R7. Shown or not, and back to Buy
 
-- **Decision**: under the counts of the "Auction prices" page: the checkbox "Show the scan button on the auction house";
-  under it a grey line "The scan stays in the statistics window, the minimap menu and /okf scan." shown while the
-  checkbox is off and the prices do not come from Auctionator (there is no scan at all then); then "Reset position".
-  The page's `Sync` [Addon] sets both controls' state: disabled while `ns.Prices.UsesAuctionator()` (the checkbox keeps
-  its saved value shown, its label grey); `Sync` runs on `SETTINGS_CHANGED` of `auctionPrices`, `auctionatorPrices`,
-  `auctionButton` and on `PRICES_CHANGED` (Auctionator's failure turns it off for the session [Addon]), FR-009.
-- **Why**: §13; the page already greys the Auctionator switch the same way [Addon].
+- **Decision**: the tab shows while `settings.auctionTab` is on and `Prices.UsesAuctionator()` is false, checked on each
+  opening and on `SETTINGS_CHANGED` / `PRICES_CHANGED` (Auctionator's failure turns it off mid-session [Addon]). Hidden
+  by `LibAHTab:GetButton(id):Hide()`. When it must hide while selected, the addon calls
+  `AuctionHouseFrame:SetDisplayMode(AuctionHouseFrameDisplayMode.Buy)` (the library's hook hides the panel). VERIFY V120.
+- **Why**: FR-001, FR-009, the spec's edge case; opening the settings closes the auction house, so a switch of the
+  checkbox takes effect at the next opening (FR-006).
 
-## R8. Texts
+## R8. The page: the checkbox and the line
 
-`"Show the scan button on the auction house"`, `"The scan stays in the statistics window, the minimap menu and /okf
-scan."`, `"Reset position"` (a new key: the existing ones are "Reset indicator position" on the main page and "Reset" on the
-"Notifications" page's sample; a bare "Reset" under the checkbox would not say what it resets), `"Shift + drag to move"`, each with its nine
-translations; `/okf scan` stays a literal command in the text (commands are not localized).
+- **Decision**: on the "Auction prices" page, under the counts: the checkbox "Show the Fish tab on the auction house"
+  (`settings.auctionTab`, `CreateSettingCheckbox`, `SETTINGS_CHANGED("auctionTab")`), disabled while
+  `Prices.UsesAuctionator()` (keeps its value); under it the grey line "The scan stays in the statistics window, the
+  minimap menu and /okf scan." while the checkbox is off and the prices are not from Auctionator. "Reset position"
+  goes. `Sync` runs on `SETTINGS_CHANGED` of `auctionPrices`, `auctionatorPrices`, `auctionTab` and on
+  `PRICES_CHANGED`, as in the first design.
+- **Why**: FR-006, FR-007, FR-009.
 
-## R9. What is not built
+## R9. Removed with the first design
 
-Moving the statistics window's scan button, a button inside the auction house's search row, any change of the scan.
+- **Decision**: `UI/AuctionButton.lua` and `ns.AuctionButton`; `db.auctionButtonPos`, `settings.auctionButton`; the
+  `hint` line and the title line of `ns.ShowReasonOnHover` (no other button sets a hint); the `hidden` argument of
+  `ns.UpdateScanButton` (the panel's button is hidden with its panel); the drag stubs of `tests/wow.lua` that nothing
+  else uses; the two `auction_scan_button*_test.lua` files. Kept: `ns.SetReason`'s branch that shows the tooltip of a
+  resting pointer's button when a reason appears (`IsMouseMotionFocus`; it serves every scan button) and its test,
+  moved to `ui/scan_buttons_test.lua`; `Frame:GetBottom` and the other stubs that other tests use.
+- **Why**: no dead code (the definition of done); the saved keys were never released, so no migration.
+
+## R10. Texts
+
+- Out: "Show the scan button on the auction house", "Reset position", "Shift + drag to move".
+- In: "Show the Fish tab on the auction house" (nine translations).
+- Kept: "The scan stays in the statistics window, the minimap menu and /okf scan.", "Scan fish prices", "Scanning
+  %d/%d", "Auction house not answering", the `Auction.WhyNot` texts, the page's source and count texts.
+- The tab's name is the existing key `L["Fish"]` (the item kind, already in all languages); the title "OneKeyFishing"
+  is the addon's name, not translated.
