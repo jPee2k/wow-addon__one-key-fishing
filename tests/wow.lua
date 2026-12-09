@@ -95,6 +95,7 @@
 --                                       point) is the recorded point named `point` ("TOPLEFT", "LEFT", ...), or
 --                                       the first one without it
 --   frame.alpha                         the last SetAlpha of a frame or texture (GetAlpha: 1 until set)
+--   frame.fontObject                    the last SetFontObject of a font string (nil until set; spec 038)
 --   texture.texture, texture.texCoord   the last SetTexture and SetTexCoord { left, right, top, bottom }
 --   frame.backdrop                      the last SetBackdrop table of a BackdropTemplate frame (read)
 --   string_widths[text] = n             a button's font string reads its text n px wide (GetUnboundedStringWidth;
@@ -105,6 +106,19 @@
 --                                       (UIParent from 0, 0; another frame by its own first point), the offset and
 --                                       the frame's size; nil without a point (specs/036-stats-window)
 --   frame.mouseWheel                    the last EnableMouseWheel (nil until set)
+--   Frame:GetRight(), Frame:GetBottom() the other two edges from the same anchors (specs/038-auction-scan-button)
+--   frame.no_rect = true                a frame whose rectangle is not valid: its edges, and those of the frames
+--                                       anchored to it, read nil (a window hiding as it closes; spec 038)
+--   frame.movable, frame.clamped        the last SetMovable / SetClampedToScreen (nil until set); frame.dragButtons
+--                                       the RegisterForDrag buttons; frame.moving while StartMoving runs (spec 038)
+--   frame.moved_to = { right, bottom }  where the mouse left a moved frame: StopMovingOrSizing anchors its
+--                                       BOTTOMRIGHT there on UIParent, as the game anchors a moved frame (spec 038)
+--   shift_down = true                   IsShiftKeyDown() answers true (false by default; spec 038)
+--   frame.frameLevel, frame.mouse_over  the last SetFrameLevel (GetFrameLevel: 1 until set); IsMouseMotionFocus()
+--                                       answers frame.mouse_over == true: the frame under the pointer that gets its
+--                                       motion scripts (spec 038)
+--   UIPanelButtonTemplate               CreateFrame gives the template's own OnMouseDown / OnMouseUp, which set
+--                                       frame.pressedLook true / false (spec 038: the addon must hook, not replace)
 --   MinimalSliderWithSteppersTemplate   CreateFrame gives a slider with Init, SetValue (fires OnValueChanged),
 --                                       Slider:GetValue (not on the frame, as in the game), SetEnabled /
 --                                       IsSliderEnabled, RegisterCallback
@@ -576,6 +590,21 @@ function Frame:SetFrameStrata(strata)
     self.strata = strata
 end
 
+-- A frame's level (spec 038): the last SetFrameLevel, 1 until set.
+function Frame:SetFrameLevel(level)
+    self.frameLevel = level
+end
+
+function Frame:GetFrameLevel()
+    return self.frameLevel or 1
+end
+
+-- Whether the frame is the mouse motion focus (the pointer on it, no frame above it taking the motion):
+-- frame.mouse_over, set by a test (spec 038).
+function Frame:IsMouseMotionFocus()
+    return self.mouse_over == true
+end
+
 function Frame:SetToplevel(toplevel)
     self.toplevel = toplevel and true or false
 end
@@ -752,7 +781,7 @@ local function Rect(frame, depth)
         return 0, 0, ui_parent_size[1], ui_parent_size[2]
     end
     local args = (frame.points or {})[1]
-    if not args or depth > 10 then
+    if not args or depth > 10 or frame.no_rect then
         return nil
     end
     local point, relative, relativePoint, x, y = args[1], args[2], args[3], args[4], args[5]
@@ -781,6 +810,41 @@ function Frame:GetTop()
     return left and bottom + height
 end
 
+function Frame:GetRight()
+    local left, _, width = Rect(self, 0)
+    return left and left + width
+end
+
+function Frame:GetBottom()
+    local left, bottom = Rect(self, 0)
+    return left and bottom
+end
+
+-- Moving a frame by the mouse (specs/038-auction-scan-button): StartMoving marks it; StopMovingOrSizing anchors it
+-- where the test left the mouse (frame.moved_to), on UIParent, as the game does after a move.
+function Frame:SetMovable(on)
+    self.movable = on and true or false
+end
+
+function Frame:SetClampedToScreen(on)
+    self.clamped = on and true or false
+end
+
+function Frame:RegisterForDrag(...)
+    self.dragButtons = { ... }
+end
+
+function Frame:StartMoving()
+    self.moving = true
+end
+
+function Frame:StopMovingOrSizing()
+    self.moving = false
+    if self.moved_to then
+        self.points = { { "BOTTOMRIGHT", UIParent, "BOTTOMLEFT", self.moved_to[1], self.moved_to[2] } }
+    end
+end
+
 -- The mouse wheel: the last EnableMouseWheel (specs/036-stats-window).
 function Frame:EnableMouseWheel(on)
     self.mouseWheel = on and true or false
@@ -804,6 +868,11 @@ end
 -- A font string's color: the last SetTextColor.
 function Frame:SetTextColor(r, g, b, a)
     self.textColor = { r, g, b, a }
+end
+
+-- A font string's font object: the last SetFontObject (spec 038: a greyed label).
+function Frame:SetFontObject(fontObject)
+    self.fontObject = fontObject
 end
 
 -- The recorded SetPoint arguments whose first one is `point`, or without `point` the first recorded; nil if none.
@@ -920,6 +989,10 @@ function CreateFrame(_, name, parent, template)
         frame.CloseButton.scripts.OnClick = CloseButtonOnClick
     elseif template == "UIPanelCloseButton" then
         frame.scripts.OnClick = CloseButtonOnClick
+    elseif template == "UIPanelButtonTemplate" then
+        -- The template's own pressed look (UIPanelButton_OnMouseDown / OnMouseUp in the client export).
+        frame.scripts.OnMouseDown = function(self) self.pressedLook = true end
+        frame.scripts.OnMouseUp = function(self) self.pressedLook = false end
     end
     if template == "MinimalSliderWithSteppersTemplate" then
         frame.callbacks = {}
@@ -1193,6 +1266,9 @@ function UIParent:GetHeight()
     return ui_parent_size[2]
 end
 Minimap = CreateFrame("Frame", "Minimap")
+-- The auction house window (Blizzard_AuctionHouseUI): a frame, so that a test opening the auction house gets the
+-- scan button (UI/AuctionButton.lua) on a frame, not on a permissive stub. A test of the button gives it a place.
+AuctionHouseFrame = CreateFrame("Frame", "AuctionHouseFrame")
 DEFAULT_CHAT_FRAME = {
     AddMessage = function(_, message)
         table.insert(chat, message)
@@ -2487,6 +2563,11 @@ function GetBindingText(key)
     return (key:gsub("SHIFT%-", "Shift-"))
 end
 
+-- The Shift key (specs/038-auction-scan-button): held while the test sets shift_down.
+function IsShiftKeyDown()
+    return shift_down == true
+end
+
 function InCombatLockdown()
     return in_combat
 end
@@ -2895,7 +2976,7 @@ local stubs = {}
 local NIL_GAME_DATA = { player_map_id = true, player_map_position = true, fishing_rank = true, known_items = true,
     group_type = true, group_members = true, bn_send_result = true, user_waypoint = true, waypoint_result = true,
     profile_ms = true, profile_step = true, game_fold = true, no_scroll_templates = true,
-    no_window_template = true,
+    no_window_template = true, shift_down = true,
     channel_info = true, channel_off = true, player_full_name = true, map_at_position = true,
     player_map_positions = true, auction_key_info = true,
     -- Another addon's global: nil while that addon is not loaded, as in the game (spec 031: Prices.AuctionatorStatus).

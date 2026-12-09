@@ -441,6 +441,11 @@ L["No price"] = true
 L["Prices come from Auctionator."] = true
 L["Auction prices"] = true
 L["Take prices from Auctionator"] = true
+-- UI/AuctionButton.lua, UI/Settings.lua: the auction house scan button (spec 038)
+L["Show the scan button on the auction house"] = true
+L["The scan stays in the statistics window, the minimap menu and /okf scan."] = true
+L["Reset position"] = true
+L["Shift + drag to move"] = true
 L["Auctionator is not installed."] = true
 L["This version of Auctionator is not supported."] = true
 L["Auctionator failed this session: the addon's own scan is in use."] = true

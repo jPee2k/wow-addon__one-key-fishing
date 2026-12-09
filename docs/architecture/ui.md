@@ -54,12 +54,16 @@ it shows "Paused in combat" instead of the next action, with no pulse, bar or ke
   is not installed.", "This version of Auctionator is not supported." (spec 031) or, after a failing call,
   "Auctionator failed this session: the addon's own scan is in use."), a line with the source
   in use (`Prices.GetSource()`: Auctionator; the own scan with the time of its last scan or "no scan yet"; auction
-  prices off) and a line with the counts of `Prices.CountSources()`. The two checkboxes write through
+  prices off) and a line with the counts of `Prices.CountSources()`; then (spec 038) "Show the scan button on the
+  auction house" (`settings.auctionButton` through `CreateSettingCheckbox`), under it a grey line shown while it is
+  off saying where the scan stays (the statistics window, the minimap menu, also opened by the Addon Compartment
+  without the minimap button, and `/okf scan`), and "Reset position" (`ns.AuctionButton.ResetPosition`, active only while a place is saved); both inactive, the
+  checkbox keeping its value, while `Prices.UsesAuctionator()`, and the line hidden then. The first two checkboxes write through
   `Prices.SetAuctionPrices` / `Prices.SetAuctionator`. The page redraws on `OnShow`, on `SETTINGS_CHANGED` of the
-  two keys and on `PRICES_CHANGED`, while shown; also (spec 031) once a second when `Stats.GetVersion()` changed
+  three keys and on `PRICES_CHANGED`, while shown; also (spec 031) once a second when `Stats.GetVersion()` changed
   since it drew (its `OnUpdate`, which runs only while shown) and on `GET_ITEM_INFO_RECEIVED` of a caught item. The
   scan time uses `ns.FormatDateTime`, as the statistics window does. No scan button (opening the settings closes
-  the auction house) and no reset button.
+  the auction house).
 
 ## StatsFrame
 
@@ -331,13 +335,17 @@ The "Catch catalog" page (`specs/005-catch-catalog`, contracts/ui.md), drawn fro
   `ns.SkillFilterLabel`, `ns.SkillMenuText`, `ns.ShowSkillTooltip` (the Skill button of both catch pages, spec 021),
   `ns.PlaceFrame(frame, saved, default)` and `ns.FramePosition(frame)` (a saved place `{ point, relativePoint, x, y }`
   on `UIParent`, checked: only the nine anchor points and two numbers, else the default; the place a drag left; the
-  indicator and the toasts, spec 034), `ns.UpdateScanButton(button)`
+  indicator and the toasts, spec 034), `ns.UpdateScanButton(button, hidden)`
   (the auction scan button of the statistics window and above the auction window; the settings page has none,
   since opening the settings closes the auction house window: shown by `Auction.IsOffered()`, enabled by
   `Auction.CanScan()`, the reason
-  `Auction.WhyNot()` on hover, also while disabled) and
-  `ns.ShowReasonOnHover(button)` (a button's `reason` in the tooltip, also while disabled; `ns.SetReason(button,
-  reason)` sets it and updates a tooltip the button shows). The skill, source and water menus of the two
+  `Auction.WhyNot()` on hover, also while disabled; `hidden` true hides it whatever `Auction.IsOffered()` says, the
+  auction house button's switch, spec 038) and
+  `ns.ShowReasonOnHover(button)` (a button's `reason` in the tooltip, also while disabled, and under it the
+  button's `hint` in grey: the auction house button's "Shift + drag to move" while it is usable, under the button's
+  own text as the title when there is no reason, spec 038;
+  `ns.SetReason(button, reason)` sets the reason and updates a tooltip the button shows, or shows one when the button
+  showed nothing and is the mouse motion focus, `IsMouseMotionFocus`). The skill, source and water menus of the two
   catch pages are `CatchHere.OpenSkillMenu`, `OpenSourceMenu` and `OpenWaterMenu`; the catalog tab uses them too.
 - PlaceList (`UI/PlaceList.lua`, spec 024): the three-level list of the catalog's item page and of the best places:
   zone rows open into subzone groups and spots, groups into spots (`Catalog.GroupSpots`), an indent per level, a
@@ -388,7 +396,21 @@ The "Catch catalog" page (`specs/005-catch-catalog`, contracts/ui.md), drawn fro
   "Auction house not answering" (disabled, the reason on hover) while stalled; clicks run `Auction.Scan`. The
   minimap menu's scan entry reads the same while stalled. While the prices come from Auctionator
   (`Prices.UsesAuctionator()`, spec 019) the button is hidden (it also follows `SETTINGS_CHANGED` and
-  `PRICES_CHANGED`) and the minimap menu has no scan entry.
+  `PRICES_CHANGED`) and the minimap menu has no scan entry. Spec 038: `settings.auctionButton` off (the "Auction
+  prices" page's checkbox) hides it too, through `ns.UpdateScanButton(button, hidden)`, so the statistics window's
+  button, the minimap entry and `/okf scan` stay. Shift + drag moves it (Shift is read once, in the
+  press's `OnMouseDown`, which registers the drag only then, so a plain click that moves a little still clicks and a
+  Shift let go before the mouse moves still drags; the button sits 100 levels above the window, in front of its
+  panels, below the auction house's dialogs at 1000;
+  `OnMouseDown`, `OnDragStart`, `OnDragStop`, `OnHide` are hooked,
+  never set: the template's own `OnMouseDown` / `OnMouseUp` draw the pressed look); the click of a drag's press and a
+  Shift press scan nothing (the press's own Shift: a drag starts only from a Shift press); only the left button's
+  press decides, so another button pressed during a drag changes nothing. The end of a drag (the first
+  of `OnDragStop`, `OnHide` and the button disabled mid-drag, in `Update`) saves `db.auctionButtonPos`, the offset `{ x, y }` of the button's `BOTTOMRIGHT` from
+  the window's `TOPRIGHT` (nothing written when an edge reads nil), and anchors the button to the window again; a
+  saved value that is not two finite numbers reads as the default `(-24, 2)`. `ns.AuctionButton.ResetPosition()`
+  (the page's "Reset position") forgets the place. The button is clamped to the screen only at a chosen place and while
+  dragging; at the default place it is not, as in 1.9.0 (a window at the screen's top would push it over its close button).
 - ShareNotice: the one-time popup about the catch exchange, shown when `Share.NoticeOwed()` says one is owed
   (after entering the world, after combat, retried when the game had no free dialog frame); closing it calls
   `Share.NoticeRead()`, the Settings button opens the "Shared database" page.

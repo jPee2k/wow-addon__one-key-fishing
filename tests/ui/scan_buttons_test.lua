@@ -109,6 +109,31 @@ test("ready again: everything as before, without a reload", function()
     eq(button:IsEnabled(), true, "enabled")
 end)
 
+-- Spec 038 FR-004: the switch of the auction house button leaves the statistics window's button, the minimap entry
+-- and /okf scan as they are; only the auction house button names the Shift drag.
+test("the auction house button switched off: the other scan routes are unchanged", function()
+    ns.db.settings.auctionButton = false
+    ns.Fire("SETTINGS_CHANGED", "auctionButton")
+    eq(auctionButton():IsShown(), false, "the auction house button is hidden")
+    eq(statsScan:IsShown(), true, "the statistics button is shown")
+    eq(statsScan:IsEnabled(), true, "and usable")
+    eq(minimapEntry().text, L["Scan auction prices"], "the minimap entry")
+    eq(statsScan.hint, nil, "the statistics button has no Shift hint")
+    tooltip_lines = {}
+    ns.SetReason(statsScan, "why not")
+    statsScan.scripts.OnEnter(statsScan)
+    eq(table.concat(tooltip_lines, "|"), "why not", "its tooltip is the reason alone")
+    statsScan.scripts.OnLeave(statsScan)
+    local scan, scans = ns.Auction.Scan, 0
+    ns.Auction.Scan = function() scans = scans + 1 end
+    SlashCmdList.ONEKEYFISHING("scan")
+    ns.Auction.Scan = scan
+    eq(scans, 1, "/okf scan still runs the scan")
+    ns.db.settings.auctionButton = true
+    ns.Fire("SETTINGS_CHANGED", "auctionButton")
+    eq(auctionButton():IsShown(), true, "the auction house button is back")
+end)
+
 -- Auctionator as the price source (specs/019-auctionator-prices, User Story 2). The stub is set after load_addon():
 -- its presence is checked at runtime, and these tests need no update notice.
 local window = assert(_G.OneKeyFishingStatsFrame, "the statistics window")

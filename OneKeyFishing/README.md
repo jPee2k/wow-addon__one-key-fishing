@@ -459,6 +459,13 @@ faction, to a player you never meet in game, or into a forum post.
 3. The addon looks up every item of the catch catalog, one at a time: first what you have caught, then the
    addon's bundled data, then items known from other players. Bound items cannot be sold and are skipped.
 
+The button sits above the auction window's top right corner. Hold **Shift** and drag it to move it elsewhere (a
+plain click still scans; its tooltip says so); the place is kept for the account and follows the auction window when
+another addon moves it. **Reset position** on the **Auction prices** settings page puts it back. If it is in the way
+of another addon, untick **Show the scan button on the auction house** on that page: the button goes at once, and the
+statistics window's button, the minimap menu and `/okf scan` still scan. While Auctionator's prices are in use the
+button is hidden anyway, and the two controls rest with their choice kept.
+
 A scan never starts by itself. A price found less than 15 minutes ago is not looked up again, so a second press
 right after a scan, or after closing the window halfway, only looks up what is left; when every price is that
 fresh, the press looks up everything again. The first scan of a visit takes about a minute.

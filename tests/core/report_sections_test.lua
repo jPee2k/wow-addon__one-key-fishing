@@ -212,6 +212,15 @@ test("the toasts' place and the notice switches (spec 034)", function()
     assert(text:find("toasts place: x", 1, true), "the saved value:\n" .. text)
 end)
 
+test("the auction house scan button's place (spec 038)", function()
+    local text = made()
+    assert(text:find("auction button place: default", 1, true), "the default place:\n" .. text)
+    ns.db.auctionButtonPos = { -300, 10 }
+    text = made()
+    ns.db.auctionButtonPos = nil
+    assert(text:find("auction button place: -300 10", 1, true), "the saved place:\n" .. text)
+end)
+
 -- The "Catch value" section (specs/035-catch-receipt, FR-019): the snapshot of the old catches and the open catches.
 local function receipt_section()
     local text = made()

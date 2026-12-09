@@ -648,14 +648,24 @@ function ns.ShowSkillTooltip(button, value)
 end
 
 local function ShowReason(button)
-    if button.reason then
+    if button.reason or button.hint then
         GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
-        GameTooltip:AddLine(button.reason, 1, 1, 1, true)
+        if button.reason then
+            GameTooltip:AddLine(button.reason, 1, 1, 1, true)
+        else
+            -- The first line is drawn as the tooltip's title: the button's own text, not the grey hint.
+            GameTooltip:AddLine(button:GetText(), 1, 1, 1)
+        end
+        if button.hint then
+            GameTooltip:AddLine(button.hint, 0.5, 0.5, 0.5, true)
+        end
         GameTooltip:Show()
     end
 end
 
--- Shows button.reason (when set) in the game tooltip on hover, also while the button is disabled. Set up once.
+-- Shows button.reason (when set) in the game tooltip on hover, also while the button is disabled, and under it
+-- button.hint in grey (a line the button always has, such as the auction house button's "Shift + drag to move",
+-- specs/038-auction-scan-button). Set up once.
 function ns.ShowReasonOnHover(button)
     if button.showsReason then
         return
@@ -671,20 +681,25 @@ function ns.ShowReasonOnHover(button)
 end
 
 -- Sets the reason ShowReasonOnHover shows; a tooltip the button owns follows it at once (the state may change
--- while the pointer rests on the button).
+-- while the pointer rests on the button), and a hovered button that showed nothing gets its tooltip.
 function ns.SetReason(button, reason)
     button.reason = reason
     if GameTooltip:GetOwner() == button then
         GameTooltip:Hide()
+        ShowReason(button)
+    elseif button.showsReason and button:IsVisible() and button:IsMouseMotionFocus() then
+        -- The pointer rests on a button that had nothing to show (a scan running): its reason or hint now shows. The
+        -- motion focus, not the rectangle: a frame of another addon over the button keeps its own tooltip.
         ShowReason(button)
     end
 end
 
 -- An auction scan button (the statistics window's, the one above the auction window): clickable while a scan can
 -- start, the reason it cannot on hover (Auction.WhyNot); hidden while the prices come from Auctionator
--- (specs/019-auctionator-prices).
-function ns.UpdateScanButton(button)
-    button:SetShown(ns.Auction.IsOffered())
+-- (specs/019-auctionator-prices), and while `hidden` (the auction house button's switch off,
+-- specs/038-auction-scan-button).
+function ns.UpdateScanButton(button, hidden)
+    button:SetShown(not hidden and ns.Auction.IsOffered())
     ns.ShowReasonOnHover(button)
     button:SetEnabled(ns.Auction.CanScan())
     ns.SetReason(button, ns.Auction.WhyNot())

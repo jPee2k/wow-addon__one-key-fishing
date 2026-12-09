@@ -301,6 +301,12 @@ local function BuildReport()
                 tostring(place[4]))
         end
         add("toasts place: %s", place == nil and "default" or tostring(place))
+        -- The auction house scan button's place (spec 038), the same way: an offset { x, y } from the window's corner.
+        place = ns.db.auctionButtonPos
+        if type(place) == "table" then
+            place = ("%s %s"):format(tostring(place[1]), tostring(place[2]))
+        end
+        add("auction button place: %s", place == nil and "default" or tostring(place))
     end)
 
     -- Sections added by other files (Debug.AddSection), before the errors, which stay last.

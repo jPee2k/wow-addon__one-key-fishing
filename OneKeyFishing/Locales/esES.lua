@@ -506,6 +506,11 @@ ns.AddTranslation("esES", "Español (EU)", function(L)
     L["Prices come from Auctionator."] = "Los precios vienen de Auctionator."
     L["Auction prices"] = "Precios de subasta"
     L["Take prices from Auctionator"] = "Tomar los precios de Auctionator"
+    L["Show the scan button on the auction house"] = "Mostrar el botón de escaneo en la casa de subastas"
+    L["The scan stays in the statistics window, the minimap menu and /okf scan."] =
+        "El escaneo sigue en la ventana de estadísticas, el menú del minimapa y /okf scan."
+    L["Reset position"] = "Restablecer posición"
+    L["Shift + drag to move"] = "Mayús + arrastrar para mover"
     L["Auctionator is not installed."] = "Auctionator no está instalado."
     L["This version of Auctionator is not supported."] = "Esta versión de Auctionator no es compatible."
     L["Auctionator failed this session: the addon's own scan is in use."] =

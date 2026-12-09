@@ -499,6 +499,11 @@ ns.AddTranslation("ukUA", "Українська", function(L)
     L["Prices come from Auctionator."] = "Ціни беруться з Auctionator."
     L["Auction prices"] = "Ціни аукціону"
     L["Take prices from Auctionator"] = "Брати ціни з Auctionator"
+    L["Show the scan button on the auction house"] = "Показувати кнопку сканування на аукціоні"
+    L["The scan stays in the statistics window, the minimap menu and /okf scan."] =
+        "Сканування лишається у вікні статистики, у меню біля мінікарти та в /okf scan."
+    L["Reset position"] = "Скинути позицію"
+    L["Shift + drag to move"] = "Shift + перетягування, щоб перемістити"
     L["Auctionator is not installed."] = "Auctionator не встановлено."
     L["This version of Auctionator is not supported."] = "Ця версія Auctionator не підтримується."
     L["Auctionator failed this session: the addon's own scan is in use."] =

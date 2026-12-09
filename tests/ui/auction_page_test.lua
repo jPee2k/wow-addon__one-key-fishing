@@ -16,6 +16,9 @@ local FAILED = L["Auctionator failed this session: the addon's own scan is in us
 local FROM_AUCTIONATOR = L["Prices come from Auctionator."]
 local OFF = L["Auction prices are off: catch values use vendor prices."]
 local page = settings_pages[L["Auction prices"]]
+local SHOW_BUTTON = L["Show the scan button on the auction house"]
+local ELSEWHERE = L["The scan stays in the statistics window, the minimap menu and /okf scan."]
+local RESET = L["Reset position"]
 
 ns.Stats.GetTotal().items[PRICED] = 2
 ns.Stats.GetTotal().items[UNPRICED] = 5
@@ -69,6 +72,40 @@ test("without Auctionator: its switch is inactive with a note, the source is the
     ns.db.prices[PRICED] = nil
 end)
 
+-- Spec 038: the auction house's scan button (User Stories 1 and 2).
+test("the scan button's switch: on by default, written at once; the line only while it is off", function()
+    reopen()
+    local box = checkbox_of(SHOW_BUTTON)
+    eq(box:GetChecked(), true, "on by default")
+    eq(box:IsEnabled(), true, "usable without Auctionator")
+    eq(shows(ELSEWHERE), false, "no line while on")
+    local changed
+    ns.On("SETTINGS_CHANGED", function(key) changed = key end)
+    click(box, false)
+    eq(ns.db.settings.auctionButton, false, "written")
+    eq(changed, "auctionButton", "SETTINGS_CHANGED with its key")
+    eq(shows(ELSEWHERE), true, "the line says where the scan is")
+    ns.db.settings.minimapButton = false
+    reopen()
+    eq(shows(ELSEWHERE), true, "the same line without the minimap button (the Addon Compartment opens its menu)")
+    ns.db.settings.minimapButton = true
+    click(box, true)
+    eq(ns.db.settings.auctionButton, true, "on again")
+    eq(shows(ELSEWHERE), false, "the line goes")
+end)
+
+test("Reset position: active only with a saved place; it forgets the place and goes inactive", function()
+    local reset = assert(find_frame(RESET, page), "the button")
+    reopen()
+    eq(reset:IsEnabled(), false, "nothing to reset")
+    ns.db.auctionButtonPos = { -300, 10 }
+    reopen()
+    eq(reset:IsEnabled(), true, "a place is saved")
+    reset.scripts.OnClick(reset, "LeftButton")
+    eq(ns.db.auctionButtonPos, nil, "the place forgotten")
+    eq(reset:IsEnabled(), false, "inactive at once")
+end)
+
 -- Spec 031 FR-009: a loaded Auctionator of another shape is not "not installed".
 test("an Auctionator without the functions the addon needs is named as not supported", function()
     Auctionator = { API = { v1 = { GetAuctionPriceByItemID = function() end } } } -- no update notice
@@ -101,6 +138,31 @@ test("with Auctionator: both switches usable, the source and the four counts", f
     local c = Prices.CountSources()
     eq(c.auctionator .. " " .. c.own .. " " .. c.vendor .. " " .. c.none, "1 0 1 0", "the counts themselves")
     eq(shows(counts_text()), true, "the counts line")
+end)
+
+-- Spec 038 User Story 3: with Auctionator's prices the button is hidden anyway; its two controls rest and keep values.
+test("with Auctionator's prices the switch and the reset are inactive and keep their values", function()
+    ns.db.settings.auctionButton = false
+    ns.db.auctionButtonPos = { -300, 10 }
+    reopen()
+    local box = checkbox_of(SHOW_BUTTON)
+    local reset = find_frame(RESET, page)
+    eq(box:IsEnabled(), false, "the switch inactive")
+    eq(box:GetChecked(), false, "showing its saved value")
+    eq(box.label.fontObject, "GameFontDisable", "its label grey")
+    eq(reset:IsEnabled(), false, "the reset inactive")
+    eq(shows(ELSEWHERE), false, "no line: there is no scan with Auctionator's prices")
+    Prices.SetAuctionator(false)
+    eq(box:IsEnabled(), true, "active once Auctionator's prices are off")
+    eq(box.label.fontObject, "GameFontHighlight", "its label bright")
+    eq(reset:IsEnabled(), true, "the reset active")
+    eq(shows(ELSEWHERE), true, "the line, the switch being off")
+    Prices.SetAuctionator(true)
+    eq(box:IsEnabled(), false, "inactive again")
+    ns.db.settings.auctionButton = true
+    ns.db.auctionButtonPos = nil
+    reopen()
+    eq(box:GetChecked(), true, "on")
 end)
 
 test("the page redraws while shown when the prices change", function()

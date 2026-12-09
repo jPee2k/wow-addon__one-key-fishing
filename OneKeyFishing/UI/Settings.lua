@@ -796,7 +796,9 @@ local function PriceSourceText()
 end
 
 -- Top to bottom: the auction price switch (moved here from the main page), the Auctionator switch nested under it,
--- the source in use and the counts. No scan button: opening the settings closes the auction house window.
+-- the source in use and the counts; then the auction house's scan button: shown or not, where the scan is without it,
+-- and its default place back (specs/038-auction-scan-button). No scan button: opening the settings closes the auction
+-- house window.
 local function CreateAuctionPage()
     local page = CreateFrame("Frame")
 
@@ -827,12 +829,29 @@ local function CreateAuctionPage()
     counts:SetPoint("TOPLEFT", status, "BOTTOMLEFT", 0, -8)
     counts:SetWidth(540)
 
+    -- The auction house's scan button (spec 038): only that button follows the switch; with Auctionator's prices it is
+    -- hidden anyway, so the switch and the reset are inactive and keep their values.
+    local buttonBox = CreateSettingCheckbox(page, "auctionButton", L["Show the scan button on the auction house"])
+    buttonBox:SetPoint("TOPLEFT", counts, "BOTTOMLEFT", -2, -16)
+    buttonBox.label:SetWidth(520)
+    -- The minimap menu is there without the minimap button too: the Addon Compartment opens it (UI/Minimap.lua).
+    local elsewhere = CreateText(page, "GameFontDisableSmall",
+        L["The scan stays in the statistics window, the minimap menu and /okf scan."])
+    elsewhere:SetPoint("TOPLEFT", buttonBox.label, "BOTTOMLEFT", 0, -4)
+    elsewhere:SetWidth(496)
+    local Sync -- below; the reset redraws the page (the button goes inactive: nothing left to reset)
+    local resetButton = CreateButton(page, L["Reset position"], 160, function()
+        ns.AuctionButton.ResetPosition()
+        Sync()
+    end)
+    resetButton:SetPoint("TOPLEFT", buttonBox, "BOTTOMLEFT", 2, -22)
+
     local drawnVersion -- the statistics' version the counts were drawn from
     local itemsArrived = false -- item data of a catch arrived since the counts were drawn
 
     -- IsVisible: a page left selected when the settings panel closes keeps its own shown flag (spec 031 review).
     -- The page gets OnShow again when the panel reopens on it (V85, seen in game 2026-11-29).
-    local function Sync()
+    function Sync()
         if not page:IsVisible() then
             return
         end
@@ -848,10 +867,17 @@ local function CreateAuctionPage()
         note:SetShown(not installed)
         status:SetText(PriceSourceText())
         counts:SetText(CatchCountsText(ns.Prices.CountSources()))
+        local usable = not ns.Prices.UsesAuctionator()
+        local shown = ns.db.settings.auctionButton == true
+        buttonBox:SetChecked(shown)
+        buttonBox:SetEnabled(usable)
+        buttonBox.label:SetFontObject(usable and "GameFontHighlight" or "GameFontDisable")
+        elsewhere:SetShown(usable and not shown)
+        resetButton:SetEnabled(usable and ns.db.auctionButtonPos ~= nil)
     end
     -- A switch changed; prices changed (the counts), or Auctionator failed (Prices.lua sends PRICES_CHANGED).
     ns.On("SETTINGS_CHANGED", function(key)
-        if key == "auctionPrices" or key == "auctionatorPrices" then
+        if key == "auctionPrices" or key == "auctionatorPrices" or key == "auctionButton" then
             Sync()
         end
     end)
