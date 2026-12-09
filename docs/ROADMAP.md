@@ -6,20 +6,19 @@ work starts, and every feature must keep the addon's rule: every game action is 
 to the bobber by itself.
 
 The items are in two groups (the author's order, 2026-12-02): what players need most, and improvements; the third,
-what was simple to build, was built in spec 037. Within a group the most important item comes first. Items that one spec can take together are one
+what was simple to build, was built in spec 037. A statistics window the player can resize (left out of spec 036)
+was dropped by the author on 2026-12-09. Within a group the most important item comes first. Items that one spec can take together are one
 entry with its parts. An item marked "an idea, not decided" needs a decision before its spec.
 
 ## Open items
 
 ### What players need most
 
-- **A statistics window the player can resize** (an idea, not decided; left out of spec 036): its size saved, the
-  lists following it; the other tabs (What can be caught here, Catalog, Best places) and the settings pages looked at
-  for empty bands and cut texts the same way.
-- **A helper for the Stranglethorn Fishing Extravaganza** (spec 025, after 024): notices before and during the contest,
-  the Tastyfish counter, rare fish notices, a settings page, its own tab and minimap menu entry (the window's fourth tab
-  and the "Catalog" entry come with spec 024), `/okf event`. Research and the agreed decisions:
-  [research/extravaganza-research.md](research/extravaganza-research.md), section 11.
+- **A helper for the Stranglethorn Fishing Extravaganza** (spec 025, after spec 038, the auction house scan button):
+  notices before and during the contest, the Tastyfish counter with pace, rare fish and win notices, a pin on Riggle,
+  a window of its own with a guide, the catch areas on the world map and the minimap, a settings page, a minimap menu
+  entry, `/okf event`. Research and the agreed decisions:
+  [research/extravaganza-research.md](research/extravaganza-research.md), sections 11 to 17.
 - **Fishing pools** (one spec for both parts: they need the same detection, found in game first):
   - *Pool catches apart from open water*: a cell has its pool part `p` and the Water filter reads it, but no catch
     writes it: a pool's loot has the bobber as its source, like open water (V3). Pools have loot of their own (Azshara's
