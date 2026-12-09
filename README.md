@@ -16,6 +16,7 @@ OneKeyFishing/          the addon: exactly what goes into Interface/AddOns
   OneKeyFishing.toc  Bindings.xml  README.md (the player manual)
   Core/  Locales/  GameData/  Fishing/  Catch/  CatchDB/  Exchange/  Catalog/  UI/   one folder per area
   Media/                the addon's own sound files (.ogg only, no code)
+  Libs/                 third-party libraries, unchanged copies with their licenses (Libs/README.md)
 tools/                  check, build, install and link scripts (Node.js)
 tests/                  tests of the addon code, run in fengari with WoW API stubs, and Node tests; one folder per area
 seed/                   the contributions behind the bundled catch database (written by npm run harvest)
@@ -32,7 +33,7 @@ The tools need [Node.js](https://nodejs.org/) 18 or newer and work on Windows, m
 | Command | What it does |
 |---|---|
 | `npm install` | install the development tools (once) |
-| `npm run check` | Lua syntax, globals, line length, the layers, data-only `GameData/`, private tables, test names, locale keys, TOC, packaging, seed, docs and version checks; lists open `VERIFY` markers |
+| `npm run check` | Lua syntax, globals, line length, the layers, data-only `GameData/`, private tables, test names, locale keys, TOC, packaging (also the `Libs/` folder), seed, docs and version checks; lists open `VERIFY` markers |
 | `npm test` | run the tests in `tests/` (`npm test -- lures` runs only the matching files) |
 | `npm run sounds` | render the 10 % volume steps of the sound files in `OneKeyFishing/Media/Sounds/` (needs ffmpeg) |
 | `npm run harvest` | before a release: build the bundled catch database `OneKeyFishing/CatchDB/SeedData.lua` from the saved catch data of your accounts (and saved files given as arguments) |
@@ -45,7 +46,10 @@ The tools need [Node.js](https://nodejs.org/) 18 or newer and work on Windows, m
 `link`, `unlink`, `install-addon` and `harvest` need the path of the game's `Interface/AddOns` folder: copy
 `.env.example` to `.env` (not committed) and fill in `WOW_ADDONS_DIR`, or set the same environment variable.
 
-Run `npm run check` and `npm test` after every change. A change a player can see also updates `CHANGELOG.md`
+Run `npm run check` after every change. Run the full `npm test` once, when the work is done (after the final review
+and its fixes) and before every commit; in between, only the test files you added, edited or saw fail
+(`npm test -- <filter>`), one run at a time; a commit of documentation only (`*.md`) runs `npm run check` and no
+test. A change a player can see also updates `CHANGELOG.md`
 (under `[Unreleased]`) and the manual `OneKeyFishing/README.md` in the same commit; `npm run check` fails when
 a slash command is missing from the manual.
 
@@ -82,4 +86,6 @@ a slash command is missing from the manual.
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The third-party libraries in `OneKeyFishing/Libs/` keep their own licenses: LibAHTab (MIT,
+`OneKeyFishing/Libs/LibAHTab/LICENSE`) and LibStub (public domain); see
+[`OneKeyFishing/Libs/README.md`](OneKeyFishing/Libs/README.md).

@@ -102,7 +102,7 @@ tests/
 ├── catch/auction_price_test.lua     # Auction.IsOffered through CanScan / WhyNot
 ├── ui/minimap_menu_test.lua         # no scan entry with Auctionator's prices
 ├── core/blocked_saved_test.lua      # new: the newer stack at the attach (D8)
-├── catalog/best_places_test.lua     # with(), its own test
+├── catalog/best_places_ranking_test.lua     # with(), its own test
 ├── ui/best_tab_test.lua             # with()
 └── tools/harvest_test.mjs           # the l cases
 docs/

@@ -54,12 +54,18 @@ it shows "Paused in combat" instead of the next action, with no pulse, bar or ke
   is not installed.", "This version of Auctionator is not supported." (spec 031) or, after a failing call,
   "Auctionator failed this session: the addon's own scan is in use."), a line with the source
   in use (`Prices.GetSource()`: Auctionator; the own scan with the time of its last scan or "no scan yet"; auction
-  prices off) and a line with the counts of `Prices.CountSources()`. The two checkboxes write through
+  prices off) and a line with the counts of `Prices.CountSources()` (both lines are `ns.PriceSourceText()` and
+  `ns.CatchCountsText()` of `UI/Widgets.lua`, shared with the auction house's Fish tab, spec 038); then (spec 038)
+  "Show the Fish tab on the auction house" (`settings.auctionTab` through `CreateSettingCheckbox`; the tab follows it
+  at the next opening of the auction house), under it a grey line shown while it is off saying where the scan stays
+  (the statistics window, the minimap menu, also opened by the Addon Compartment without the minimap button, and
+  `/okf scan`); the checkbox inactive and grey, keeping its value, while `Prices.UsesAuctionator()`, and the line
+  hidden then. The first two checkboxes write through
   `Prices.SetAuctionPrices` / `Prices.SetAuctionator`. The page redraws on `OnShow`, on `SETTINGS_CHANGED` of the
-  two keys and on `PRICES_CHANGED`, while shown; also (spec 031) once a second when `Stats.GetVersion()` changed
+  three keys and on `PRICES_CHANGED`, while shown; also (spec 031) once a second when `Stats.GetVersion()` changed
   since it drew (its `OnUpdate`, which runs only while shown) and on `GET_ITEM_INFO_RECEIVED` of a caught item. The
   scan time uses `ns.FormatDateTime`, as the statistics window does. No scan button (opening the settings closes
-  the auction house) and no reset button.
+  the auction house).
 
 ## StatsFrame
 
@@ -332,12 +338,16 @@ The "Catch catalog" page (`specs/005-catch-catalog`, contracts/ui.md), drawn fro
   `ns.PlaceFrame(frame, saved, default)` and `ns.FramePosition(frame)` (a saved place `{ point, relativePoint, x, y }`
   on `UIParent`, checked: only the nine anchor points and two numbers, else the default; the place a drag left; the
   indicator and the toasts, spec 034), `ns.UpdateScanButton(button)`
-  (the auction scan button of the statistics window and above the auction window; the settings page has none,
+  (the auction scan button of the statistics window and of the auction house's Fish tab; the settings page has none,
   since opening the settings closes the auction house window: shown by `Auction.IsOffered()`, enabled by
-  `Auction.CanScan()`, the reason
-  `Auction.WhyNot()` on hover, also while disabled) and
-  `ns.ShowReasonOnHover(button)` (a button's `reason` in the tooltip, also while disabled; `ns.SetReason(button,
-  reason)` sets it and updates a tooltip the button shows). The skill, source and water menus of the two
+  `Auction.CanScan()`, the reason `Auction.WhyNot()` on hover, also while disabled),
+  `ns.ShowReasonOnHover(button)` (a button's `reason` in the tooltip, also while disabled;
+  `ns.SetReason(button, reason)` sets the reason and updates a tooltip the button shows, or shows one when the button
+  showed nothing and is the mouse motion focus, `IsMouseMotionFocus`, spec 038), and the two price summary lines
+  `ns.PriceSourceText()` (the source in use, with the last scan's time) and `ns.CatchCountsText()` (the own catch by
+  price source), shared by the "Auction prices" page and the Fish tab (spec 038), with `ns.FollowCatchCounts(frame,
+  redraw)` (the frame's `OnUpdate`: a redraw within a second of a catch, a reset or the item data of a caught item
+  arriving, one for a burst; returns the function a redraw calls when it drew the counts). The skill, source and water menus of the two
   catch pages are `CatchHere.OpenSkillMenu`, `OpenSourceMenu` and `OpenWaterMenu`; the catalog tab uses them too.
 - PlaceList (`UI/PlaceList.lua`, spec 024): the three-level list of the catalog's item page and of the best places:
   zone rows open into subzone groups and spots, groups into spots (`Catalog.GroupSpots`), an indent per level, a
@@ -383,12 +393,32 @@ The "Catch catalog" page (`specs/005-catch-catalog`, contracts/ui.md), drawn fro
 - The catalog tab's trophies (spec 023): the Trophies header reads "Trophies (n/36)" (`Catalog.TrophyCount`), and an
   item row of a trophy the account caught (`CatchDB.IsOwnItem`) shows the atlas `common-icon-checkmark` (12 px; the
   texture `ReadyCheck-Ready` on a client without it) on its icon's bottom right corner; header rows and other items hide it.
-- AuctionButton: the "Scan fish prices" button above the auction house window, made when it first opens; it
-  follows `AUCTION_STATE` through `Auction.GetState()` and `GetProgress()`: "Scanning n/m" while a scan runs,
-  "Auction house not answering" (disabled, the reason on hover) while stalled; clicks run `Auction.Scan`. The
-  minimap menu's scan entry reads the same while stalled. While the prices come from Auctionator
-  (`Prices.UsesAuctionator()`, spec 019) the button is hidden (it also follows `SETTINGS_CHANGED` and
-  `PRICES_CHANGED`) and the minimap menu has no scan entry.
+- AuctionTab (`UI/AuctionTab.lua`, spec 038; it replaced the first design's movable button above the window, which
+  never shipped): the tab "Fish" (`L["Fish"]`) at the end of the auction house's tab row, after Auctionator's tabs,
+  made with LibAHTab (`Libs/`, through `LibStub("LibAHTab-1-0", true)`; one instance shared with Auctionator, so the
+  two addons' tabs form one row). No public function. On `PLAYER_INTERACTION_MANAGER_FRAME_SHOW` with
+  `Enum.PlayerInteractionType.Auctioneer`, while the tab is wanted (`settings.auctionTab` on and not
+  `Prices.UsesAuctionator()`) and not made, it is made one frame later (`C_Timer.After(0)`), once a session, through
+  `ns.Safe` ("AuctionTab"): `CreateTab("OneKeyFishing", panel, L["Fish"], "OneKeyFishing")`; a library error goes
+  to the error log of `/okf debug`, leaves no tab and is not retried. Never made while not wanted, so no hidden tab
+  sits in the row before another addon's. The made tab is shown or hidden by the same rule at every opening and on
+  `SETTINGS_CHANGED` / `PRICES_CHANGED` (taken by `GetButton` only after `DoesIDExist`: `GetButton` raises an error
+  while the library has made no tab at all); a tab that must hide while its panel shows stays until the panel
+  hides (the player picks another tab or closes the window; the panel's `OnHide` applies the rule again a frame later, since
+  the library's own click on the tab hides every panel before it shows this one). The addon
+  never selects the tab (the game's `OnShow` opens on Buy), never changes the window's view (`SetDisplayMode` runs
+  `PanelTemplates_SetTab`), calls no `PanelTemplates_SetNumTabs` / `SetTab` on the window and writes nothing into
+  `AuctionHouseFrame.Tabs` (they taint the bags, [forever-api.md](../forever-api.md)). The panel (the tab's frame, a child of the window on the Auctions view's
+  area: `TOPLEFT` 5, -42, `BOTTOMRIGHT` 0, 27; made hidden, so a `CreateTab` that fails leaves nothing over the Buy
+  view, and shown by the library only while the tab is selected, the window's title
+  "OneKeyFishing" then, the addon's name), from the top left with the settings pages' padding: "Scan fish prices"
+  (`ns.UpdateScanButton`, a click runs `Auction.Scan`), the status line ("Scanning n/m" while a scan runs, "Auction
+  house not answering" while stalled, else `Auction.WhyNot()` or nothing; nothing with Auctionator's prices, which the
+  source line names), the source line and the counts line
+  (`ns.PriceSourceText()`, `ns.CatchCountsText()`). It redraws on `OnShow` and, while visible, on `AUCTION_STATE`,
+  `PRICES_CHANGED` and `SETTINGS_CHANGED`, and its counts follow the catches and the item data as the page's do
+  (`ns.FollowCatchCounts`). The minimap menu's scan entry reads "Auction house not answering" while
+  stalled too; with Auctionator's prices it has no scan entry.
 - ShareNotice: the one-time popup about the catch exchange, shown when `Share.NoticeOwed()` says one is owed
   (after entering the world, after combat, retried when the game had no free dialog frame); closing it calls
   `Share.NoticeRead()`, the Settings button opens the "Shared database" page.

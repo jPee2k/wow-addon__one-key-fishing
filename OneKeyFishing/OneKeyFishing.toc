@@ -31,6 +31,9 @@
 ## AddonCompartmentFuncOnEnter: OneKeyFishing_OnAddonCompartmentEnter
 ## AddonCompartmentFuncOnLeave: OneKeyFishing_OnAddonCompartmentLeave
 
+# Third-party libraries (Libs/README.md): first, below the addon's layers
+Libs\LibStub\LibStub.lua
+Libs\LibAHTab\LibAHTab.lua
 Core\Localization.lua
 # Locales: enUS.lua holds the keys, then one complete translation per language, all before Core.lua
 Locales\enUS.lua
@@ -117,7 +120,7 @@ UI\CatalogTab.lua
 UI\BestPlacesTab.lua
 UI\StatsCompact.lua
 UI\StatsFrame.lua
-UI\AuctionButton.lua
+UI\AuctionTab.lua
 UI\ShareNotice.lua
 Core\Debug.lua
 UI\Settings.lua

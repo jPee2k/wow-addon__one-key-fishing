@@ -9,6 +9,45 @@ export function newState() {
   return L;
 }
 
+// How many Lua instructions run between two checks of the limits (a check costs a clock and a memory read).
+const LIMIT_STEP = 100000;
+
+// Stops a runaway test file: every LIMIT_STEP instructions a count hook (coroutines inherit it) compares the time since
+// this call with `seconds` and the process's resident memory with `megabytes`. The resident memory also holds what
+// V8's heap limit does not count: fengari keeps Lua strings in Uint8Arrays outside the heap, so an endless loop
+// could take all the machine's memory before Node stopped it. Past a limit the hook raises a Lua error, with a
+// traceback at the loop, and raises it again at every later check, so the rest of the file fails fast. A pcall
+// catches the error (fengari's protected call catches every error), so a loop around a pcall (ns.Safe, test()) would
+// go on: from the second raise the hook runs at every instruction, and the code that caught the error stops at once.
+// Returns a function that tells which limit was passed, or null.
+export function setLimits(L, { seconds, megabytes }) {
+  const deadline = Date.now() + seconds * 1000;
+  const maxBytes = megabytes * 1024 * 1024;
+  let passed = null;
+  let raised = 0;
+  const hook = (state) => {
+    if (!passed) {
+      if (Date.now() > deadline) {
+        passed = `the file ran longer than ${seconds} s`;
+      } else if (process.memoryUsage.rss() > maxBytes) {
+        passed = `the test process grew past ${megabytes} MB`;
+      }
+    }
+    if (passed) {
+      raised += 1;
+      if (raised > 1) {
+        // The first error was caught and the code went on: every instruction raises now (a coroutine has its own
+        // hook, so the running thread and the main one both).
+        lua.lua_sethook(L, hook, lua.LUA_MASKCOUNT, 1);
+        lua.lua_sethook(state, hook, lua.LUA_MASKCOUNT, 1);
+      }
+      lauxlib.luaL_error(state, to_luastring("test limit: %s (an endless loop?)"), to_luastring(passed));
+    }
+  };
+  lua.lua_sethook(L, hook, lua.LUA_MASKCOUNT, LIMIT_STEP);
+  return () => passed;
+}
+
 // The error value on top of the stack as text, whatever its type; pops it.
 function popError(L) {
   lauxlib.luaL_tolstring(L, -1); // pushes the value converted like tostring()

@@ -468,6 +468,8 @@ ns.AddTranslation("zhTW", "繁體中文", function(L)
     L["Prices come from Auctionator."] = "價格來自 Auctionator。"
     L["Auction prices"] = "拍賣價格"
     L["Take prices from Auctionator"] = "使用 Auctionator 的價格"
+    L["Show the Fish tab on the auction house"] = "在拍賣場顯示「魚類」分頁"
+    L["The scan stays in the statistics window, the minimap menu and /okf scan."] = "掃描仍可在統計視窗、小地圖選單和 /okf scan 中進行。"
     L["Auctionator is not installed."] = "未安裝 Auctionator。"
     L["This version of Auctionator is not supported."] = "不支援此版本的 Auctionator。"
     L["Auctionator failed this session: the addon's own scan is in use."] = "Auctionator 在本次連線中發生錯誤：改用插件自己的掃描。"

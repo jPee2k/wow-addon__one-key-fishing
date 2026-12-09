@@ -9,7 +9,8 @@ The addon lives in `OneKeyFishing/`: exactly what goes into `Interface/AddOns` (
 manual `README.md`, and the Lua files in one folder per area of `docs/architecture/`: `Core/`, `Locales/`,
 `GameData/` (the game data model, data only: [game-data.md](architecture/game-data.md)), `Fishing/`, `Catch/`,
 `CatchDB/`, `Exchange/`, `Catalog/`, `UI/`; `Bindings.xml` stays at the root, the client loads it by name), plus
-`Media/` for the sound files (`.ogg` only, no code; constitution 1.5.4, spec 013). The TOC
+`Media/` for the sound files (`.ogg` only, no code; constitution 1.5.4, spec 013), and `Libs/` for third-party
+libraries (constitution 1.8.0, spec 038; below). The TOC
 lists the files with their folder (`Core\Core.lua`), grouped by area, in load order; the folders the tools name
 (`Locales/enUS.lua`, `CatchDB/SeedData.lua`, `Core/Commands.lua`) are constants of `tools/addon.mjs`.
 
@@ -17,6 +18,14 @@ lists the files with their folder (`Core\Core.lua`), grouped by area, in load or
   one role stays whole. The files of one module share its internals through `<Module>.private` (`CatchDB/`, the
   `Comm*.lua` and `Share*.lua` files of `Exchange/`), and the TOC lists them so that a file reads at load time only
   what earlier files defined. Helpers several files of an area need go into one file of that area, not copies.
+- **Third-party libraries (`Libs/`).** One folder per library, `Libs/<Library>/`, holding unchanged copies of its Lua
+  files from the library's own repository (never from another addon's files) and its license file (a library whose
+  license is stated in its Lua file's header, as LibStub's public domain notice, has none); `Libs/README.md` names
+  each library, its source, commit and license. The files are kept byte for byte (`.gitattributes` turns off the
+  line-ending conversion under `Libs/*/`); an update copies the new files whole and changes the commit in the
+  README. The TOC lists their Lua files first, before every area folder; the license files and the README are packaged
+  without a TOC line (`tools/addon.mjs` `libsExtras`). The addon uses a library only through its public functions,
+  every call that can raise an error guarded. Today: LibStub and LibAHTab-1-0 (the auction house's Fish tab).
 - **Private tables.** What only the tests need (a value or function no addon file calls) lives in the module's
   private table, not in its public table, so the public functions are the ones the addon uses.
   `npm run check` reports a file of another folder that reads `<Module>.private`.
@@ -30,7 +39,12 @@ The tools need Node.js 18+ (`npm install` once).
 Run it after every change. It checks:
 
 - the addon folder holds only packaged files (TOC-listed + `Bindings.xml` + the manual `README.md` + `.ogg` files
-  under `Media/`);
+  under `Media/` + the libraries' license files and `Libs/README.md`);
+- `Libs/` (`libsProblems`): its TOC lines name a Lua file of one library's folder and come before every area
+  folder's; nothing else is there but the TOC's Lua files, the license files and the README, which must exist. Of the
+  code rules below, the libraries' files keep only the packager keyword rule: the syntax, globals, line length,
+  ASCII, font, layer, `CreateFrame`, private table and locale checks skip them (`.luacheckrc` excludes them too), as
+  unchanged copies;
 - Lua 5.1 syntax;
 - undeclared **and unused** globals against `.luacheckrc` (a new WoW API global goes into `read_globals`);
 - lines up to 120 characters;
@@ -65,6 +79,13 @@ It also lists the open `VERIFY` markers.
 
 ## `npm test`
 
+When to run it (constitution Principle V): the full suite once, when a feature or change is done, after the final
+review round and its fixes, and it must pass before every commit. In between, only the test files a change added or
+edited, or that failed: `npm test -- <filter>` (below). One test run at a time: never a full run beside another run
+or a review agent, and a review does not run the full suite. A commit that changes only documentation (Markdown
+files, `*.md`, and nothing else) runs `npm run check`, which holds the documentation's checks (no Cyrillic, every
+slash command in the manual, the version in `CHANGELOG.md`), and no test: no test reads a Markdown file.
+
 Runs the Lua tests (every `*_test.lua` under `tests/`, any depth) and the Node tests (every `*_test.mjs`; they
 export `tests`, a list of `{ name, fn }`; used for `tools/harvest.mjs`). `npm test -- lures` runs only the files
 whose path relative to `tests/` contains the text, so `npm test -- exchange/channel` runs one folder and
@@ -73,26 +94,39 @@ that size (the global `SIM_NODES`); the default size (60 clients, about 15 s) ke
 run by hand before a release. The run time grows with the square of the size (every client hears every
 announcement), so 120 clients take about 45 s and 500 about 25 minutes.
 
+Each Lua test file runs under two limits (`setLimits` in `tests/lua.mjs`): 600 s for the file (none with
+`OKF_SIM_NODES`) and 4096 MB of the test process's resident memory (on 2026-12-09 two full runs peaked at 1470 and
+2762 MB, as the garbage collector gave memory back sooner or later, and the slowest file,
+`exchange/share/transfer_test.lua`, took 185 s). An endless loop in the tests once took all the
+machine's memory: fengari keeps Lua strings outside V8's heap, so Node's own heap limit never stopped it. A file
+past its time fails, and the limit's error comes again at every later check (each 100 000 Lua instructions), so a
+long test of it still running fails fast; once a pcall caught it and the code went on (a loop around `ns.Safe` or
+`test()`), it comes at every instruction; past the memory, the other Lua test files are skipped (the Node tests
+still run).
+`OKF_TEST_SECONDS` and `OKF_TEST_MB` set other limits, and the last line of the run gives the peak memory and the
+slowest file to set them by. Run one `npm test` at a time.
+
 The tests are grouped like `docs/architecture/`, one folder per area; the harness (`run.mjs`, `lua.mjs`, `wow.lua`)
 stays at the root of `tests/`:
 
 | Folder | Area | Examples |
 |---|---|---|
 | `core/` | [core.md](architecture/core.md): loading, migrations, locales, commands, text folding, SHA-256 | `load_test.lua`, `migrations_test.lua`, `locale_test.lua`, `proof_test.lua` |
-| `gamedata/` | [game-data.md](architecture/game-data.md): the shape of every entity, the load order | `shape_test.lua`, `load_order_test.lua`, `camp_bonuses_test.lua` |
+| `gamedata/` | [game-data.md](architecture/game-data.md): the shape of every entity, the load order | `shape_test.lua`, `load_order_test.lua`, `camp_bonus_list_test.lua` |
 | `fishing/` | [fishing-mode.md](architecture/fishing-mode.md) | `lures_test.lua`, `lure_skill_test.lua`, `cap_warning_test.lua`, `camp_state_test.lua` |
 | `catch/` | [catch-and-stats.md](architecture/catch-and-stats.md) | `auction_price_test.lua`, `caught_test.lua` |
 | `catchdb/` | [catch-db.md](architecture/catch-db.md), including the own record's version chain | `recording_test.lua`, `map_views_test.lua`, `seed_test.lua`, `proof_chain_test.lua`, `bonus_views_test.lua` |
 | `catalog/` | [catalog.md](architecture/catalog.md) | `index_test.lua`, `spot_pin_test.lua`, `load_test.lua` |
 | `exchange/comm/`, `exchange/channel/`, `exchange/share/` | [exchange.md](architecture/exchange.md), one folder per module | `comm/transport_test.lua`, `channel/joining_test.lua`, `channel/sim_test.lua`, `share/protocol_test.lua` |
 | `ui/` | [ui.md](architecture/ui.md): the statistics window and its tabs, settings, the exchange's notice, tooltips | `stats_window_test.lua`, `windows_test.lua`, `here_page_test.lua`, `catalog_list_test.lua`, `shared_page_test.lua`, `notice_test.lua` |
-| `tools/` | the Node tests of `tools/` | `harvest_test.mjs`, `gamedata_check_test.mjs`, `test_names_test.mjs` |
+| `tools/` | the Node tests of `tools/` and of the test runner's limits | `harvest_test.mjs`, `gamedata_check_test.mjs`, `test_names_test.mjs`, `test_limits_test.mjs` |
 
 A new test goes into the folder of its area. The folder names the module, so the file names only what it tests
 (`exchange/channel/lock_test.lua`, not `channel_lock_test.lua`); the same short name in two folders is fine, the
 filter takes the path. A file about the module as a whole is named after its subject (`catchdb/recording_test.lua`,
 `exchange/comm/transport_test.lua`), not `<module>_test.lua`: `npm run check` reports a test file whose name is the
-base name of a `.lua` file in its area's addon folder (`fishing/bags_test.lua` for `Fishing/Bags.lua`).
+base name of a `.lua` file in its area's addon folder, letter case and `_` aside (`fishing/bags_test.lua` for
+`Fishing/Bags.lua`, `catalog/best_places_test.lua` for `Catalog/BestPlaces.lua`).
 
 - `tests/run.mjs` runs every `*_test.lua` in a fresh fengari state (`tests/lua.mjs` is the fengari wrapper) after
   `tests/wow.lua`, and then every `*_test.mjs`; the chunk name of a test is its path (`tests/core/load_test.lua`).
@@ -123,7 +157,8 @@ Code built on an assumption that only the game can confirm (while the game canno
 `-- VERIFY(<id>): <what>`. The assumption, its fallback and the way to check it are in the feature's
 `verification.md`. `npm run check` lists the open markers and `npm run build` refuses them; a marker is removed
 only after the author confirms the behaviour in game, or when the author accepts the assumption without a check
-(its row then says "Accepted", with what happens if it is wrong).
+(its row then says "Accepted", with what happens if it is wrong). A marker whose code is removed is withdrawn: its
+`verification.md` row says "Withdrawn" and why (V116 and V117 of spec 038, the first design's drag).
 
 `npm run build -- --force` is the author's way to release with markers still open: the markers ship, listed as a
 warning, and every other refusal of the build stays (uncommitted changes, the checks, the tests). The release
@@ -179,8 +214,9 @@ release.
 
 ## Packaging
 
-- The package contains only the TOC, the files it lists, `Bindings.xml`, the player manual `README.md` and the
-  sound files (`.ogg`) under `Media/` from `OneKeyFishing/`, plus `LICENSE` and `CHANGELOG.md` from the root (`tools/addon.mjs`); the root `README.md`
+- The package contains only the TOC, the files it lists (the libraries' Lua files of `Libs/` among them),
+  `Bindings.xml`, the player manual `README.md`, the sound files (`.ogg`) under `Media/` and the libraries' license
+  files with `Libs/README.md` from `OneKeyFishing/`, plus `LICENSE` and `CHANGELOG.md` from the root (`tools/addon.mjs`); the root `README.md`
   stays out (`.pkgmeta` `ignore`).
 - `## Version: @project-version@` is filled in at build time; `package.json` holds the version. An unbuilt addon
   is recognised by the version starting with `@` and shows `dev`.
@@ -194,7 +230,8 @@ release.
 
 A change is done when:
 
-- `npm run check` and `npm test` pass, and logic that runs without the game has a test;
+- `npm run check` passes, the full `npm test` passes after the final review and its fixes (not for a change of
+  documentation only), and logic that runs without the game has a test;
 - a change a player can see or use is in `CHANGELOG.md` under `[Unreleased]` and in the player manual
   `OneKeyFishing/README.md`, in the same commit (fixes of an unreleased feature need no changelog line);
 - a new message, module, saved field or cross-module rule is in `CLAUDE.md` and in the area document of

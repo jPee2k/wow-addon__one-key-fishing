@@ -118,7 +118,7 @@ OneKeyFishing/
 tests/
 ├── exchange/share/transfer_test.lua; protocol_test.lua (the session rules, appended)
 ├── catchdb/imported_counts_test.lua
-├── ui/transfer_page_test.lua, extension_points_test.lua
+├── ui/import_export_page_test.lua, extension_points_test.lua
 └── tools/release_files_test.mjs
 
 docs/architecture/exchange.md, catch-db.md, ui.md, core.md; CLAUDE.md; OneKeyFishing/README.md; CHANGELOG.md

@@ -115,7 +115,7 @@ a Lua error context, which keeps its stack.
 
 ## R8. The faction tests (FR-011)
 
-**Today**: `tests/catalog/best_places_test.lua` sets `GameData.ZoneFactions[3010]` / `[3009]` at file level and the
+**Today**: `tests/catalog/best_places_ranking_test.lua` sets `GameData.ZoneFactions[3010]` / `[3009]` at file level and the
 test maps 3991 and 3992 in a test, and clears them in its last test; `tests/ui/best_tab_test.lua` sets
 `ZoneFactions[3301]` / `[3302]` and `ZoneLevels[3301]` and clears them at the end of the same test. `player_faction` is
 set back to `"Horde"` at the end of most tests.
@@ -125,7 +125,7 @@ the old values, writes the new ones, runs `fn` under `xpcall`, writes the old va
 raises the error again, so `test` still reports the failure. Globals such as `player_faction` and `map_types` go
 through `_G`. Each faction test wraps its body in `with`, and fires `PRICES_CHANGED` inside it and again after it (the
 rankings keep a zone's faction from when they were computed). A test of the helper (a failing body, then the values
-checked) goes into `tests/catalog/best_places_test.lua`.
+checked) goes into `tests/catalog/best_places_ranking_test.lua`.
 
 **Alternatives**: a `teardown` hook in `test` (rejected: every test file would carry state it does not need).
 

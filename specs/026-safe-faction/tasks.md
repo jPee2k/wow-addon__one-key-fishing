@@ -42,7 +42,7 @@ in fengari (Lua 5.3); the addon stays free of 5.1/5.3 differences.
 ## Phase 1: Setup
 
 - [X] T001 Read `OneKeyFishing/Catalog/BestPlaces.lua` (`ZoneLevels`, `Compute`, `Passes`, `Unsafe`, `Describe`),
-  `tests/catalog/best_places_test.lua`, `tests/ui/best_tab_test.lua`, `tests/gamedata/shape_test.lua` and
+  `tests/catalog/best_places_ranking_test.lua`, `tests/ui/best_tab_test.lua`, `tests/gamedata/shape_test.lua` and
   `docs/architecture/game-data.md` before editing; no file change
 - [X] T002 [P] In `tests/wow.lua`: a global `player_faction` (default `"Horde"`) and a `UnitFactionGroup(unit)` stub
   that returns `player_faction, player_faction` for `"player"` (nil for nil); put both in the block "The Fishing
@@ -77,7 +77,7 @@ level: a Horde character sees Horde and contested, an Alliance character Allianc
 
 ### Tests for User Story 1
 
-- [X] T007 [US1] Tests first in `tests/catalog/best_places_test.lua` (list test maps in `ns.GameData.ZoneFactions`
+- [X] T007 [US1] Tests first in `tests/catalog/best_places_ranking_test.lua` (list test maps in `ns.GameData.ZoneFactions`
   as the file does for `ZoneLevels`, e.g. one test zone `"Alliance"`, one `"Horde"`, one unlisted, all with levels
   within `player_level`; reset `player_faction` after each test):
   - `ZoneFaction`: a listed map gives its tag; a map whose parent is listed (a `C_Map.GetMapInfo` stub child) gives
@@ -123,7 +123,7 @@ zone within the level not red.
 
 ### Tests for User Story 2
 
-- [X] T013 [P] [US2] In `tests/catalog/best_places_test.lua`: Safe for me off: both faction zones listed;
+- [X] T013 [P] [US2] In `tests/catalog/best_places_ranking_test.lua`: Safe for me off: both faction zones listed;
   `Unsafe({ faction = "Alliance", levels = { min = 1 } })` true for a Horde character, false for an Alliance one;
   `Unsafe({ levels = { min = 1 } })` (contested) false; no faction: only the level decides
 - [X] T014 [P] [US2] In `tests/ui/best_tab_test.lua`: with Safe for me off and `player_faction = "Horde"`, the row of
@@ -186,7 +186,7 @@ zone within the level not red.
 ### Parallel example: User Story 2
 
 ```text
-T013 tests/catalog/best_places_test.lua (Unsafe cases)
+T013 tests/catalog/best_places_ranking_test.lua (Unsafe cases)
 T014 tests/ui/best_tab_test.lua (red Level of an enemy zone)
 ```
 

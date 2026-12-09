@@ -22,7 +22,8 @@ water where mobs can attack (for the combat steps); the auction house for the pr
 - [x] **Reports.** `/okf debug` and `/okf spike` open the copy window with the report (now built by `Core/Debug.lua`
   and shown by `Core/Commands.lua`). In game 2026-11-06: both open it.
 - [ ] **The views that moved.** Open the auction house: the "Scan fish prices" button is there and counts while
-  scanning (`UI/AuctionButton.lua`). Enter fishing mode at a capped rank: the warning shows as a toast too
+  scanning (then `UI/AuctionButton.lua`; since spec 038 the button is on the auction house's Fish tab,
+  `UI/AuctionTab.lua`, checked by [auction-scan-button.md](auction-scan-button.md)). Enter fishing mode at a capped rank: the warning shows as a toast too
   (`SKILL_WARNING`). On a fresh account the one-time popup about the exchange shows and its Settings button opens
   the "Shared database" page (`UI/ShareNotice.lua`). Partly 2026-11-06: the scan button is there and counts. Open: the toast at
   a capped rank, the popup on a fresh account.

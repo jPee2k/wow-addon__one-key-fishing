@@ -1,6 +1,6 @@
 -- Widgets: the frame helpers shared by the windows and pages of UI/: the panel button that grows to its text,
 -- font strings, an item's link and icon, the item tooltip with the auction price, radio and checkbox menus, the
--- skill range label and the auction scan button's state, and what the addon's windows share.
+-- skill range label, the auction scan button's state and the price summary lines, and what the addon's windows share.
 local _, ns = ...
 
 -- A window frame of that size under UIParent: the game's BasicFrameTemplateWithInset (title bar, close button), or
@@ -24,6 +24,60 @@ end
 -- The time of an auction scan as the statistics window and the settings page show it (spec 031: one format).
 function ns.FormatDateTime(seconds)
     return date("%Y-%m-%d %H:%M", seconds)
+end
+
+-- The source of the auction prices in use, as one line, with the last scan's time (the "Auction prices" page and the
+-- auction house's Fish tab, specs/038-auction-scan-button: one text in both).
+function ns.PriceSourceText()
+    local L = ns.L
+    local source = ns.Prices.GetSource()
+    if source == "auctionator" then
+        return L["Prices come from Auctionator."]
+    elseif source == "off" then
+        return L["Auction prices are off: catch values use vendor prices."]
+    end
+    local lastScan = ns.Prices.GetLastScanTime()
+    if lastScan then
+        return (L["Prices come from the addon's own scan (last scan %s)."]):format(ns.FormatDateTime(lastScan))
+    end
+    return L["Prices come from the addon's own scan (no scan yet)."]
+end
+
+-- The counts of the character's own catches by the source of their auction price (Prices.CountSources), as one line
+-- (the same two places).
+function ns.CatchCountsText()
+    local counts = ns.Prices.CountSources()
+    return string.format(
+        ns.L["Your catches: %d priced by Auctionator, %d by the addon's scan, %d at vendor price, %d without a price."],
+        counts.auctionator, counts.own, counts.vendor, counts.none)
+end
+
+-- Keeps a shown frame's catch counts (ns.CatchCountsText) current: they change with a catch or a reset (the
+-- statistics' version) and when the client loads the item data of a caught item (spec 031 FR-006, FR-007), checked
+-- once a second (the data of many catches arrives in a burst after a login; one redraw for it). The frame's OnUpdate
+-- (which runs only while it is shown) calls redraw then; redraw calls the returned function whenever it drew the
+-- counts. Used by the "Auction prices" page and the auction house's Fish tab (spec 038).
+function ns.FollowCatchCounts(frame, redraw)
+    local drawnVersion -- the statistics' version the counts were drawn from
+    local itemsArrived = false -- item data of a catch arrived since the counts were drawn
+    local elapsed = 0
+    frame:SetScript("OnUpdate", function(_, delta)
+        elapsed = elapsed + delta
+        if elapsed >= 1 then
+            elapsed = 0
+            if itemsArrived or drawnVersion ~= ns.Stats.GetVersion() then
+                redraw()
+            end
+        end
+    end)
+    ns.RegisterEvent("GET_ITEM_INFO_RECEIVED", function(_, itemID, success)
+        if success and frame:IsVisible() and ns.Stats.GetTotal().items[itemID] then -- visible: after the login
+            itemsArrived = true
+        end
+    end)
+    return function()
+        drawnVersion, itemsArrived = ns.Stats.GetVersion(), false
+    end
 end
 
 -- What every window of the addon shares (the statistics window, the copy window): its global name, Escape, the
@@ -671,17 +725,21 @@ function ns.ShowReasonOnHover(button)
 end
 
 -- Sets the reason ShowReasonOnHover shows; a tooltip the button owns follows it at once (the state may change
--- while the pointer rests on the button).
+-- while the pointer rests on the button), and a hovered button that showed nothing gets its tooltip.
 function ns.SetReason(button, reason)
     button.reason = reason
     if GameTooltip:GetOwner() == button then
         GameTooltip:Hide()
         ShowReason(button)
+    elseif button.showsReason and button:IsVisible() and button:IsMouseMotionFocus() then
+        -- The pointer rests on a button that had nothing to show (a scan running): its reason now shows. The motion
+        -- focus, not the rectangle: a frame of another addon over the button keeps its own tooltip.
+        ShowReason(button)
     end
 end
 
--- An auction scan button (the statistics window's, the one above the auction window): clickable while a scan can
--- start, the reason it cannot on hover (Auction.WhyNot); hidden while the prices come from Auctionator
+-- An auction scan button (the statistics window's, the auction house's Fish tab's): clickable while a scan can start,
+-- the reason it cannot on hover (Auction.WhyNot); hidden while the prices come from Auctionator
 -- (specs/019-auctionator-prices).
 function ns.UpdateScanButton(button)
     button:SetShown(ns.Auction.IsOffered())

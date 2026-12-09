@@ -212,6 +212,26 @@ test("the toasts' place and the notice switches (spec 034)", function()
     assert(text:find("toasts place: x", 1, true), "the saved value:\n" .. text)
 end)
 
+test("the auction house's Fish tab: on, off, hidden by Auctionator's prices, made (spec 038)", function()
+    local function line()
+        return assert(made():match("\n  (auction tab: [^\n]*)"), "the line in the report")
+    end
+    eq(line(), "auction tab: on", "on by default, not made before the auction house opens")
+    ns.db.settings.auctionTab = false
+    eq(line(), "auction tab: off", "off")
+    ns.db.settings.auctionTab = true
+    open_auction_house()
+    advance(0)
+    eq(line(), "auction tab: on, made", "made at the first opening")
+    local usesAuctionator = ns.Prices.UsesAuctionator
+    ns.Prices.UsesAuctionator = function() return true end
+    local text = line()
+    ns.Prices.UsesAuctionator = usesAuctionator
+    eq(text, "auction tab: hidden (Auctionator), made", "hidden by Auctionator's prices")
+    close_auction_house()
+    eq(made():find("auction button place", 1, true), nil, "no line of the first design")
+end)
+
 -- The "Catch value" section (specs/035-catch-receipt, FR-019): the snapshot of the old catches and the open catches.
 local function receipt_section()
     local text = made()

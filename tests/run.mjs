@@ -5,13 +5,16 @@
 //   npm test -- lures             only the files whose path (relative to tests/) contains "lures"
 //   npm test -- exchange/channel  one folder
 //   OKF_SIM_NODES=1000 npm test -- sim_test   the channel simulation at that size (global SIM_NODES)
-// Exits with code 1 when a test fails.
+//   OKF_TEST_SECONDS=900 OKF_TEST_MB=6144 npm test   other limits for one Lua test file (tests/lua.mjs setLimits)
+// Exits with code 1 when a test fails. A Lua test file past its time or the process past its memory fails (an endless
+// loop must not take the machine's memory); past the memory, the other Lua test files are skipped (the Node tests
+// still run).
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { ADDON_DIR, TOC, parseToc } from "../tools/addon.mjs";
 import {
-  getGlobalNumber, newState, run, setGlobalList, setGlobalNumber, setGlobalString, setGlobalStringFunction,
+  getGlobalNumber, newState, run, setGlobalList, setGlobalNumber, setGlobalString, setGlobalStringFunction, setLimits,
 } from "./lua.mjs";
 
 const TESTS_DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -20,6 +23,15 @@ const filter = (process.argv[2] || "").replace(/\\/g, "/");
 // The size of tests/exchange/channel/sim_test.lua, when given (a positive integer).
 const simNodesText = process.env.OKF_SIM_NODES || "";
 const simNodes = /^[1-9]\d*$/.test(simNodesText) ? Number(simNodesText) : null;
+// The limits of one Lua test file: its time, and the process's resident memory (a positive integer each, else the
+// default). A file takes up to about 3 minutes (exchange/share/transfer_test.lua) and the whole run 1.5 to 2.8 GB; a
+// simulation of a size given by hand may run for minutes (docs/development.md), so it has no time limit unless one
+// is given.
+const limit = (text, fallback) => (/^[1-9]\d*$/.test(text || "") ? Number(text) : fallback);
+const LIMITS = {
+  seconds: limit(process.env.OKF_TEST_SECONDS, simNodes ? Infinity : 600),
+  megabytes: limit(process.env.OKF_TEST_MB, 4096),
+};
 
 const tocFiles = parseToc(fs.readFileSync(path.join(ADDON_DIR, TOC), "utf8")).files;
 const stubs = fs.readFileSync(path.join(TESTS_DIR, "wow.lua"), "utf8");
@@ -48,9 +60,14 @@ if (testFiles.length + nodeTestFiles.length === 0) {
 
 let passed = 0;
 let failed = 0;
+let peakBytes = 0;
+let slowest = { name: "", ms: 0 };
 for (const name of testFiles) {
   console.log(name);
+  const started = Date.now();
+  const failedBefore = failed;
   const L = newState();
+  const limitPassed = setLimits(L, LIMITS);
   setGlobalString(L, "ADDON_DIR", ADDON_DIR.replace(/\\/g, "/"));
   setGlobalList(L, "TOC_FILES", tocFiles);
   // read_addon_file("Fishing/Camp.lua"): the text of an addon file, or nil (a test that checks a file's source).
@@ -79,6 +96,22 @@ for (const name of testFiles) {
     console.log(`  FAIL ${name} stopped: ${error.message}`);
     passed += getGlobalNumber(L, "tests_passed");
     failed += getGlobalNumber(L, "tests_failed") + 1;
+  }
+  const ms = Date.now() - started;
+  if (ms > slowest.ms) {
+    slowest = { name, ms };
+  }
+  peakBytes = Math.max(peakBytes, process.memoryUsage.rss());
+  const limitText = limitPassed();
+  if (limitText) {
+    console.log(`  FAIL ${name}: test limit: ${limitText}`);
+    if (failed === failedBefore) {
+      failed += 1; // counted once: a file the limit stopped has usually counted its failure already
+    }
+    if (limitText.includes("MB")) {
+      console.log("  the other Lua test files are skipped: the memory the file took may not be given back");
+      break;
+    }
   }
 }
 
@@ -110,5 +143,10 @@ for (const name of nodeTestFiles) {
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);
+if (testFiles.length > 0) {
+  console.log(`peak memory ${Math.round(peakBytes / 1048576)} MB, slowest Lua file ${slowest.name} `
+    + `${(slowest.ms / 1000).toFixed(1)} s (limits ${LIMITS.megabytes} MB, `
+    + `${Number.isFinite(LIMITS.seconds) ? `${LIMITS.seconds} s` : "no time limit"})`);
+}
 // exitCode instead of process.exit(): the output above is fully written before Node exits.
 process.exitCode = failed > 0 || testFiles.length + nodeTestFiles.length === 0 ? 1 : 0;
