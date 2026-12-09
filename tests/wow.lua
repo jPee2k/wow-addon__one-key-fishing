@@ -612,10 +612,13 @@ function Frame:HasFocus()
     return focused_frame == self
 end
 
--- Visible: shown, and every parent too (a page in the closed Settings panel is shown but not visible).
+-- Visible: shown, and every parent too (a page in the closed Settings panel is shown but not visible). The walk
+-- stops at a parent that is not a frame of this file: every field of a permissive stub (the end of this file) is
+-- another stub, so a stub parent's `parent` chain has no end (spec 038 ran out of memory that way).
 function Frame:IsVisible()
+    local meta = getmetatable(self)
     local frame = self
-    while frame do
+    while frame and getmetatable(frame) == meta do
         if not frame.shown then
             return false
         end
@@ -1080,7 +1083,7 @@ function fire(event, ...)
 end
 
 local function IsInside(frame, ancestor)
-    while frame do
+    while frame and (frame == ancestor or getmetatable(frame) == frameMeta) do -- a stub's parents never end
         if frame == ancestor then
             return true
         end

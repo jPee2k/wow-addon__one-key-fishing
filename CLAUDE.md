@@ -58,7 +58,11 @@ such as `Core/Core.lua` or `Locales/enUS.lua` are inside `OneKeyFishing/`, which
   manual `OneKeyFishing/README.md` in the same commit (`npm run check` fails when a slash command is missing from
   the manual; fixes of an unreleased feature need no changelog line). A new message, module or saved field updates
   this file and its `docs/architecture/` page; a finished feature leaves `docs/ROADMAP.md`.
-- `npm run check` and `npm test` after every change (Node.js 18+, `npm install` once). A new WoW API global goes
+- `npm run check` after every change (Node.js 18+, `npm install` once). The full `npm test` runs once, when the
+  feature or change is done: after the final review round and its fixes, and it must pass before every commit. In
+  between, run only the test files a change added or edited, or that failed (`npm test -- <filter>`), never the whole
+  suite; one test run at a time, never beside another run or a review agent, and a review does not run the full
+  suite (constitution Principle V). A new WoW API global goes
   into `.luacheckrc` `read_globals`. Add or extend a test when changing logic that can run without the game; a new
   test file goes into the folder of its area under `tests/` (one per architecture document, layout and naming in
   [docs/development.md](docs/development.md)).

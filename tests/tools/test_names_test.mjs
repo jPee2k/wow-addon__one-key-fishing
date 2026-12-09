@@ -16,6 +16,14 @@ export const tests = [
     },
   },
   {
+    name: "a module's name split by `_` is still its name",
+    fn: () => {
+      assert.ok(testNameProblem("ui/catch_here_test.lua", moduleFiles));
+      assert.ok(testNameProblem("ui/Catch_Here_test.lua", moduleFiles));
+      assert.equal(testNameProblem("ui/catch_here_page_test.lua", moduleFiles), null);
+    },
+  },
+  {
     name: "a test that names its subject passes; tools and the harness are not checked",
     fn: () => {
       assert.equal(testNameProblem("fishing/lure_skill_test.lua", moduleFiles), null);

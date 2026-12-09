@@ -54,7 +54,7 @@ same pair. The toast is `UI/Toast.lua`'s answer to `MAP_PIN_SET`, never a direct
 
 - `tests/<area>/` per architecture document, plus `tests/gamedata/`.
 - File names name the subject (`fishing/lure_skill_test.lua`), never `<module>_test.lua`.
-- `npm run check` reports a test file `tests/<folder>[/<sub>]/<name>_test.lua` whose `<name>` equals, case-folded,
-  the base name of a `.lua` file in its folder's addon folder. The folders map as follows: `core` to `Core/`,
+- `npm run check` reports a test file `tests/<folder>[/<sub>]/<name>_test.lua` whose `<name>`, case-folded and without
+  `_` (spec 038), equals the base name of a `.lua` file in its folder's addon folder. The folders map as follows: `core` to `Core/`,
   `fishing` to `Fishing/`, `catch` to `Catch/`, `catchdb` to `CatchDB/`, `catalog` to `Catalog/`, `exchange` to
   `Exchange/`, `ui` to `UI/`, `gamedata` to `GameData/`. There is no exception list.

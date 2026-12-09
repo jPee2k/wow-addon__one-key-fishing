@@ -65,6 +65,11 @@ It also lists the open `VERIFY` markers.
 
 ## `npm test`
 
+When to run it (constitution Principle V): the full suite once, when a feature or change is done, after the final
+review round and its fixes, and it must pass before every commit. In between, only the test files a change added or
+edited, or that failed: `npm test -- <filter>` (below). One test run at a time: never a full run beside another run
+or a review agent, and a review does not run the full suite.
+
 Runs the Lua tests (every `*_test.lua` under `tests/`, any depth) and the Node tests (every `*_test.mjs`; they
 export `tests`, a list of `{ name, fn }`; used for `tools/harvest.mjs`). `npm test -- lures` runs only the files
 whose path relative to `tests/` contains the text, so `npm test -- exchange/channel` runs one folder and
@@ -73,26 +78,39 @@ that size (the global `SIM_NODES`); the default size (60 clients, about 15 s) ke
 run by hand before a release. The run time grows with the square of the size (every client hears every
 announcement), so 120 clients take about 45 s and 500 about 25 minutes.
 
+Each Lua test file runs under two limits (`setLimits` in `tests/lua.mjs`): 600 s for the file (none with
+`OKF_SIM_NODES`) and 4096 MB of the test process's resident memory (on 2026-12-09 two full runs peaked at 1470 and
+2762 MB, as the garbage collector gave memory back sooner or later, and the slowest file,
+`exchange/share/transfer_test.lua`, took 185 s). An endless loop in the tests once took all the
+machine's memory: fengari keeps Lua strings outside V8's heap, so Node's own heap limit never stopped it. A file
+past its time fails, and the limit's error comes again at every later check (each 100 000 Lua instructions), so a
+long test of it still running fails fast; once a pcall caught it and the code went on (a loop around `ns.Safe` or
+`test()`), it comes at every instruction; past the memory, the other Lua test files are skipped (the Node tests
+still run).
+`OKF_TEST_SECONDS` and `OKF_TEST_MB` set other limits, and the last line of the run gives the peak memory and the
+slowest file to set them by. Run one `npm test` at a time.
+
 The tests are grouped like `docs/architecture/`, one folder per area; the harness (`run.mjs`, `lua.mjs`, `wow.lua`)
 stays at the root of `tests/`:
 
 | Folder | Area | Examples |
 |---|---|---|
 | `core/` | [core.md](architecture/core.md): loading, migrations, locales, commands, text folding, SHA-256 | `load_test.lua`, `migrations_test.lua`, `locale_test.lua`, `proof_test.lua` |
-| `gamedata/` | [game-data.md](architecture/game-data.md): the shape of every entity, the load order | `shape_test.lua`, `load_order_test.lua`, `camp_bonuses_test.lua` |
+| `gamedata/` | [game-data.md](architecture/game-data.md): the shape of every entity, the load order | `shape_test.lua`, `load_order_test.lua`, `camp_bonus_list_test.lua` |
 | `fishing/` | [fishing-mode.md](architecture/fishing-mode.md) | `lures_test.lua`, `lure_skill_test.lua`, `cap_warning_test.lua`, `camp_state_test.lua` |
 | `catch/` | [catch-and-stats.md](architecture/catch-and-stats.md) | `auction_price_test.lua`, `caught_test.lua` |
 | `catchdb/` | [catch-db.md](architecture/catch-db.md), including the own record's version chain | `recording_test.lua`, `map_views_test.lua`, `seed_test.lua`, `proof_chain_test.lua`, `bonus_views_test.lua` |
 | `catalog/` | [catalog.md](architecture/catalog.md) | `index_test.lua`, `spot_pin_test.lua`, `load_test.lua` |
 | `exchange/comm/`, `exchange/channel/`, `exchange/share/` | [exchange.md](architecture/exchange.md), one folder per module | `comm/transport_test.lua`, `channel/joining_test.lua`, `channel/sim_test.lua`, `share/protocol_test.lua` |
 | `ui/` | [ui.md](architecture/ui.md): the statistics window and its tabs, settings, the exchange's notice, tooltips | `stats_window_test.lua`, `windows_test.lua`, `here_page_test.lua`, `catalog_list_test.lua`, `shared_page_test.lua`, `notice_test.lua` |
-| `tools/` | the Node tests of `tools/` | `harvest_test.mjs`, `gamedata_check_test.mjs`, `test_names_test.mjs` |
+| `tools/` | the Node tests of `tools/` and of the test runner's limits | `harvest_test.mjs`, `gamedata_check_test.mjs`, `test_names_test.mjs`, `test_limits_test.mjs` |
 
 A new test goes into the folder of its area. The folder names the module, so the file names only what it tests
 (`exchange/channel/lock_test.lua`, not `channel_lock_test.lua`); the same short name in two folders is fine, the
 filter takes the path. A file about the module as a whole is named after its subject (`catchdb/recording_test.lua`,
 `exchange/comm/transport_test.lua`), not `<module>_test.lua`: `npm run check` reports a test file whose name is the
-base name of a `.lua` file in its area's addon folder (`fishing/bags_test.lua` for `Fishing/Bags.lua`).
+base name of a `.lua` file in its area's addon folder, letter case and `_` aside (`fishing/bags_test.lua` for
+`Fishing/Bags.lua`, `catalog/best_places_test.lua` for `Catalog/BestPlaces.lua`).
 
 - `tests/run.mjs` runs every `*_test.lua` in a fresh fengari state (`tests/lua.mjs` is the fengari wrapper) after
   `tests/wow.lua`, and then every `*_test.mjs`; the chunk name of a test is its path (`tests/core/load_test.lua`).
@@ -194,7 +212,8 @@ release.
 
 A change is done when:
 
-- `npm run check` and `npm test` pass, and logic that runs without the game has a test;
+- `npm run check` passes, the full `npm test` passes after the final review and its fixes, and logic that runs
+  without the game has a test;
 - a change a player can see or use is in `CHANGELOG.md` under `[Unreleased]` and in the player manual
   `OneKeyFishing/README.md`, in the same commit (fixes of an unreleased feature need no changelog line);
 - a new message, module, saved field or cross-module rule is in `CLAUDE.md` and in the area document of

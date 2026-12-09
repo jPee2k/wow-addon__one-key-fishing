@@ -230,7 +230,7 @@ index, nil while the index is not ready or the item has no place.
 ## Tests
 
 `tests/catalog/bonus_test.lua` (a place's bonus numbers, the texts, the icon), `tests/catalog/sort_test.lua` (the
-saved order, by price, by chance, ties, a search, a skill filter), `tests/catalog/best_catches_test.lua`,
+saved order, by price, by chance, ties, a search, a skill filter), `tests/catalog/best_catches_orders_test.lua`,
 `best_catches_building_test.lua` and `best_catches_settings_test.lua` (spec 036: the orders, junk, ties, the recorded
 values, the Rarity order before and after the index, the choices),
 `tests/catalog/kinds_test.lua` (the kinds, the seed coverage, `Group`, the choice),

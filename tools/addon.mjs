@@ -190,7 +190,8 @@ export function testNameProblem(testPath, moduleFiles) {
   if (!folder) {
     return null;
   }
-  const name = match[2].toLowerCase();
+  // Without `_` and letter case: best_places_test.lua is BestPlaces.lua's name too.
+  const name = match[2].replace(/_/g, "").toLowerCase();
   return moduleFiles(folder).some((file) => file.toLowerCase() === name) ? TEST_NAME_MESSAGE : null;
 }
 

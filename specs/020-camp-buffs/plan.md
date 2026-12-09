@@ -157,7 +157,7 @@ OneKeyFishing/
 tools/harvest.mjs                # q in clean, check, scale, sum, write
 tests/
 ├── fishing/                     # camp_state, camp_cast, camp_notice (new); lures_test (extended)
-├── gamedata/                    # camp_bonuses_test (new)
+├── gamedata/                    # camp_bonus_list_test (new)
 ├── catchdb/                     # bonus_recording, bonus_check, bonus_views, bonus_tag (new)
 ├── exchange/share/              # bonus_clean, bonus_old_client (new)
 ├── catalog/                     # bonus_test (new)

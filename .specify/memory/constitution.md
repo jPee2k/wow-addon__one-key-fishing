@@ -94,7 +94,12 @@ silent failures that tests cannot catch.
 
 ### V. Checked and Tested Changes
 
-- `npm run check` and `npm test` MUST pass after every change and before every commit.
+- `npm run check` MUST pass after every change.
+- The full `npm test` runs once, when a feature or change is done: after the final review round
+  and its fixes. It MUST pass before every commit. In between, only the test files a change added
+  or edited, or that failed, are run (`npm test -- <filter>`), never the whole suite.
+- One test run at a time: a full run never runs beside another test run or a review agent, and a
+  review does not run the full suite.
 - Logic that can run without the game (Core, the game data, Bags, Skill, Catch, Stats, Prices,
   CatchDB, Comm, Channel, Share, Catalog, statistics window logic) MUST get a new or extended
   test in `tests/` when it changes; stubs live in `tests/wow.lua`.
@@ -102,7 +107,9 @@ silent failures that tests cannot catch.
   by fengari's Lua 5.3 is fixed in the test or the stub, not by bending the addon.
 
 Rationale: the game cannot be run in CI, so the automated checks are the only gate before a
-player sees the code.
+player sees the code. A full run takes minutes and over 1 GB of memory; two runs side by side and
+an endless loop in a test once froze the author's machine (2026-12-09), so the suite runs once, at
+the end, alone.
 
 ### VI. Simple Module Boundaries
 
@@ -175,4 +182,4 @@ development guidance and MUST stay consistent with it.
 - Every spec, plan and review MUST check compliance with the principles above; a deviation
   MUST be justified in the plan's complexity tracking, and Principle I allows no deviation.
 
-**Version**: 1.6.0 | **Ratified**: 2026-10-24 | **Last Amended**: 2026-11-30
+**Version**: 1.7.0 | **Ratified**: 2026-10-24 | **Last Amended**: 2026-12-09
