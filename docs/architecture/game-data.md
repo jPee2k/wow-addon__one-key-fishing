@@ -78,6 +78,6 @@ holds them equal to the Fishing ranks (`FishingSpells[1].cap`, `#FishingSpells`)
 ## Tests
 
 `tests/gamedata/shape_test.lua` checks the fields and kinds of every entity. `tests/gamedata/load_order_test.lua`
-checks the TOC order and the load-time read of `Core/Data.lua`. `tests/gamedata/camp_bonuses_test.lua` checks the
+checks the TOC order and the load-time read of `Core/Data.lua`. `tests/gamedata/camp_bonus_list_test.lua` checks the
 camp bonuses. The behaviour that reads the data is tested with its module: lures (`tests/fishing/lures_test.lua`,
 `lure_skill_test.lua`), gear, the next rank (`tests/fishing/next_rank_test.lua`) and catches.

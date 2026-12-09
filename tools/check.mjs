@@ -2,14 +2,15 @@
 //   Lua 5.1 syntax, undeclared and unused globals against .luacheckrc, line length (also of tests/*.lua),
 //   ASCII-only Lua, TOC and XML files (translations and GameData/ strings excepted), GameData/ holds data only,
 //   private tables stay in their folder, test files name their subject, the addon folder holds only packaged
-//   files, the repository root is packaged or ignored in .pkgmeta, TOC file list, locale keys, the version in
+//   files, the third-party libraries under Libs/ (only their packager keyword rule of the code rules), the repository root is packaged or ignored in .pkgmeta, TOC file list, locale keys, the version in
 //   package.json vs CHANGELOG.md, every slash command in the player manual, and no Cyrillic in the docs.
 import fs from "node:fs";
 import path from "node:path";
 import luaparse from "luaparse";
 import { ADDON, ROOT, ADDON_DIR, TOC, ADDON_EXTRAS, ROOT_EXTRAS, ADDON_FOLDERS, LOCALES_DIR, BASE_LOCALE, SEED_FILE,
   COMMANDS_FILE, LAYERS, ENTRY_LAYERS, FRAMES_OUTSIDE_UI, MAX_LINE_LENGTH, findMarkers, gameDataProblems, markerVerdict,
-  MEDIA_DIR, mediaFiles, mediaProblems, parseToc, privateProblems, testNameProblem }
+  MEDIA_DIR, mediaFiles, mediaProblems, isLibsFile, libsExtras, libsFiles, libsProblems, parseToc, privateProblems,
+  testNameProblem }
   from "./addon.mjs";
 import { MAX_SEED_BYTES, seedProblems } from "./harvest.mjs";
 
@@ -36,6 +37,9 @@ const relAddon = (file) => path.relative(ADDON_DIR, file).split(path.sep).join("
 const inAddon = (file) => rel(file).startsWith(`${ADDON}/`);
 // The Lua tests and their stubs (npm test) are the only Lua files allowed outside the addon folder.
 const inTests = (file) => rel(file).startsWith("tests/");
+// The third-party libraries (constitution 1.8.0, tools/addon.mjs LIBS_DIR): unchanged copies, so of the code rules only
+// the packager keyword rule applies to them.
+const inLibs = (file) => inAddon(file) && isLibsFile(relAddon(file));
 
 function walk(dir, out = []) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -68,6 +72,8 @@ function declaredGlobals() {
 
 const files = walk(ROOT);
 const luaFiles = files.filter((file) => file.endsWith(".lua") && inAddon(file));
+// The addon's own Lua files: every rule below; the libraries' only the packager keyword rule (and the TOC).
+const ownLuaFiles = luaFiles.filter((file) => !inLibs(file));
 for (const file of files.filter((f) => f.endsWith(".lua") && !inAddon(f) && !inTests(f))) {
   problem(rel(file), `Lua file outside ${ADDON}/`);
 }
@@ -124,7 +130,10 @@ function parseLua(file) {
 
 const seedPath = path.join(ADDON_DIR, SEED_FILE);
 let seedAst = null;
-for (const file of luaFiles) {
+for (const file of luaFiles.filter(inLibs)) {
+  checkPackagerKeywords(file, fs.readFileSync(file, "utf8").split(/\r?\n/));
+}
+for (const file of ownLuaFiles) {
   const ast = parseLua(file);
   if (file === seedPath) {
     seedAst = ast;
@@ -169,7 +178,7 @@ const STRING_OR_KEEP = /--.*$|\[\s*(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')\s*\]|
 const withoutStrings = (line) =>
   line.replace(STRING_OR_KEEP, (match) => (match.startsWith("--") || match.startsWith("[") ? match : '""'));
 for (const file of files) {
-  if (![".lua", ".toc", ".xml"].includes(path.extname(file).toLowerCase()) || isTranslation(file)) {
+  if (![".lua", ".toc", ".xml"].includes(path.extname(file).toLowerCase()) || isTranslation(file) || inLibs(file)) {
     continue;
   }
   const isToc = path.extname(file).toLowerCase() === ".toc";
@@ -199,7 +208,8 @@ if (!fs.existsSync(tocPath)) {
   problem(tocName, "missing");
 } else {
   const toc = parseToc(fs.readFileSync(tocPath, "utf8"));
-  const packaged = new Set([TOC, ...toc.files, ...ADDON_EXTRAS]);
+  const libs = libsFiles();
+  const packaged = new Set([TOC, ...toc.files, ...ADDON_EXTRAS, ...libsExtras(libs)]);
   for (const file of [...toc.files, ...ADDON_EXTRAS]) {
     if (!fs.existsSync(path.join(ADDON_DIR, file))) {
       problem(tocName, `"${ADDON}/${file}" does not exist`);
@@ -222,8 +232,12 @@ if (!fs.existsSync(tocPath)) {
       problem(rel(file), `not listed in ${TOC}, so it would not be packaged`);
     }
   }
+  // The libraries: first in the TOC, and nothing under Libs/ but their TOC files, license files and README.
+  for (const { file, message } of libsProblems(toc.files, libs)) {
+    problem(`${ADDON}/${file}`, message);
+  }
   // One folder per area (docs/architecture/): nothing but the TOC and the extras at the root of the addon folder.
-  for (const file of toc.files) {
+  for (const file of toc.files.filter((f) => !isLibsFile(f))) {
     if (!file.includes("/") || !ADDON_FOLDERS.includes(file.split("/")[0])) {
       problem(tocName, `"${file}" is not in one of the area folders (${ADDON_FOLDERS.join(", ")})`);
     }
@@ -289,7 +303,7 @@ const DEFINITION = /^(?:function\s+ns\.([A-Za-z_]\w*)\s*\(|ns\.([A-Za-z_]\w*)\s*
 const REFERENCE = /\bns\.([A-Za-z_]\w*)/g;
 const folderLayer = (file) => LAYERS[relAddon(file).split("/")[0]];
 const readerLayer = (file) => ENTRY_LAYERS[relAddon(file)] ?? folderLayer(file);
-const sources = new Map(luaFiles.map((file) => [file, fs.readFileSync(file, "utf8")]));
+const sources = new Map(ownLuaFiles.map((file) => [file, fs.readFileSync(file, "utf8")]));
 const definedIn = new Map(); // name -> { file, layer } (the highest layer when several files define it)
 for (const [file, source] of sources) {
   for (const match of source.matchAll(DEFINITION)) {
@@ -353,7 +367,7 @@ if (!fs.existsSync(baseLocale)) {
 } else {
   const baseKeys = keysIn(baseLocale);
   const usedKeys = new Set();
-  for (const file of luaFiles.filter((f) => !isLocale(f))) {
+  for (const file of ownLuaFiles.filter((f) => !isLocale(f))) {
     for (const key of keysIn(file)) {
       usedKeys.add(key);
       if (!baseKeys.has(key)) {
@@ -366,7 +380,7 @@ if (!fs.existsSync(baseLocale)) {
       problem(baseName, `L["${key}"] is not used by any file`);
     }
   }
-  for (const file of luaFiles.filter((f) => isLocale(f) && f !== baseLocale)) {
+  for (const file of ownLuaFiles.filter((f) => isLocale(f) && f !== baseLocale)) {
     for (const key of keysIn(file)) {
       if (!baseKeys.has(key)) {
         problem(rel(file), `L["${key}"] does not exist in ${baseName}`);

@@ -48,7 +48,7 @@ and the filter reads it with the character's faction when the list is read; one 
 **Scale/Scope**:
 - Addon: new `GameData/ZoneFactions.lua`; changed `Catalog/BestPlaces.lua`, `OneKeyFishing.toc`, `.luacheckrc`
   (`UnitFactionGroup`).
-- Tests: `tests/wow.lua` (stub), `tests/catalog/best_places_test.lua`, `tests/gamedata/shape_test.lua`,
+- Tests: `tests/wow.lua` (stub), `tests/catalog/best_places_ranking_test.lua`, `tests/gamedata/shape_test.lua`,
   `tests/ui/best_tab_test.lua` (the red Level of an enemy zone).
 - Documents: `CHANGELOG.md`, `OneKeyFishing/README.md` (Safe for me), `CLAUDE.md` (GameData list in the module map,
   the VERIFY feature list), `docs/architecture/game-data.md`, `docs/architecture/catalog.md`,
@@ -93,7 +93,7 @@ OneKeyFishing/
 ├── Catalog/BestPlaces.lua       # ZoneFaction, PlayerFaction, Hostile; Passes, Unsafe, Describe
 └── OneKeyFishing.toc            # the new file after GameData\ZoneLevels.lua
 .luacheckrc                      # UnitFactionGroup
-tests/wow.lua, tests/gamedata/shape_test.lua, tests/catalog/best_places_test.lua, tests/ui/best_tab_test.lua
+tests/wow.lua, tests/gamedata/shape_test.lua, tests/catalog/best_places_ranking_test.lua, tests/ui/best_tab_test.lua
 ```
 
 **Structure Decision**: the existing areas; the rule stays in `BestPlaces` beside the level rule it joins.

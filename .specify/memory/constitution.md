@@ -94,7 +94,15 @@ silent failures that tests cannot catch.
 
 ### V. Checked and Tested Changes
 
-- `npm run check` and `npm test` MUST pass after every change and before every commit.
+- `npm run check` MUST pass after every change.
+- The full `npm test` runs once, when a feature or change is done: after the final review round
+  and its fixes. It MUST pass before every commit. In between, only the test files a change added
+  or edited, or that failed, are run (`npm test -- <filter>`), never the whole suite.
+- A commit that changes only documentation (Markdown files, `*.md`, and nothing else) runs
+  `npm run check`, which holds the documentation's checks, and not `npm test`: no test reads a
+  Markdown file.
+- One test run at a time: a full run never runs beside another test run or a review agent, and a
+  review does not run the full suite.
 - Logic that can run without the game (Core, the game data, Bags, Skill, Catch, Stats, Prices,
   CatchDB, Comm, Channel, Share, Catalog, statistics window logic) MUST get a new or extended
   test in `tests/` when it changes; stubs live in `tests/wow.lua`.
@@ -102,7 +110,9 @@ silent failures that tests cannot catch.
   by fengari's Lua 5.3 is fixed in the test or the stub, not by bending the addon.
 
 Rationale: the game cannot be run in CI, so the automated checks are the only gate before a
-player sees the code.
+player sees the code. A full run takes minutes and over 1 GB of memory; two runs side by side and
+an endless loop in a test once froze the author's machine (2026-12-09), so the suite runs once, at
+the end, alone.
 
 ### VI. Simple Module Boundaries
 
@@ -124,19 +134,30 @@ player sees the code.
 - Every new feature MUST be built inside this architecture: its data and rules in a module of its
   area, its frames in `UI/`, the two joined by messages and documented functions; a new area adds
   its folder, its `docs/architecture/` document and its `tests/` folder.
+- Third-party libraries live in `OneKeyFishing/Libs/`, below layer 0: loaded first in the TOC and
+  outside the layer rule. They hold only unchanged third-party code under a license that allows
+  redistribution (MIT, public domain or similar), taken from the library's own repository, never
+  from another addon's files. The addon uses a library only through its public functions, and every
+  call that can raise an error is guarded. A library is added only for a concrete need that the
+  feature's plan justifies.
 - Prefer the smallest change that solves the problem; new settings, frames or abstractions need
   a concrete player need, not a hypothetical one.
 
-Rationale: a small addon stays maintainable only while each module has one clear job.
+Rationale: a small addon stays maintainable only while each module has one clear job. A library
+is used only where the addon would otherwise have to copy its technique, for example a tab in the
+auction house's row that the game's own tab functions cannot add without tainting the bags, shared
+with Auctionator through LibStub (spec 038).
 
 ## Technical Constraints
 
 - Shipped files live in `OneKeyFishing/` and are exactly the TOC, the files it lists,
   `Bindings.xml`, the player manual `README.md` and the sound files (`.ogg` only) under
-  `OneKeyFishing/Media/`; the package adds only `LICENSE` and `CHANGELOG.md` from the repository
-  root. The game plays an addon's sound only from the addon folder, and a TOC cannot list sound
+  `OneKeyFishing/Media/`, and the third-party libraries under `OneKeyFishing/Libs/<Library>/` (the Lua
+  files the TOC lists and each library's license file) with one `Libs/README.md` naming each
+  library, its source repository, commit and license; the package adds only `LICENSE` and
+  `CHANGELOG.md` from the repository root. The game plays an addon's sound only from the addon folder, and a TOC cannot list sound
   files; `Media/` holds no code and no other file type.
-- Lua, TOC and XML files are ASCII-only and lines are at most 120 characters, with three
+- Lua, TOC and XML files are ASCII-only and lines are at most 120 characters, with four
   exceptions:
   - translation files (`Locales/<code>.lua` other than `enUS.lua`): UTF-8 text in their own
     language;
@@ -144,8 +165,10 @@ Rationale: a small addon stays maintainable only while each module has one clear
     list shows in the client's language (one pair for every translation with a client locale);
   - string literals in the data-only files under `OneKeyFishing/GameData/` that hold official
     game names per client language (for example NPC names, which no API provides): they MAY be
-    UTF-8. Code, identifiers, table keys and comments in those files stay ASCII.
-- Addon Lua and XML MUST NOT contain packager keywords (`@project-version@`, `--@debug@` blocks).
+    UTF-8. Code, identifiers, table keys and comments in those files stay ASCII;
+  - files under `OneKeyFishing/Libs/`: unchanged copies of their source, kept as they are.
+- Addon Lua and XML MUST NOT contain packager keywords (`@project-version@`, `--@debug@` blocks);
+  this holds for the files under `Libs/` too.
 - Every repository root entry is either packaged or listed in the `.pkgmeta` `ignore` list.
 - Tooling requires Node.js 18+; `npm run check` enforces the rules above.
 
@@ -175,4 +198,4 @@ development guidance and MUST stay consistent with it.
 - Every spec, plan and review MUST check compliance with the principles above; a deviation
   MUST be justified in the plan's complexity tracking, and Principle I allows no deviation.
 
-**Version**: 1.6.0 | **Ratified**: 2026-10-24 | **Last Amended**: 2026-11-30
+**Version**: 1.8.0 | **Ratified**: 2026-10-24 | **Last Amended**: 2026-12-09

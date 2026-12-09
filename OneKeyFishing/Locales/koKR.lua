@@ -476,6 +476,9 @@ ns.AddTranslation("koKR", "한국어", function(L)
     L["Prices come from Auctionator."] = "가격은 Auctionator에서 가져옵니다."
     L["Auction prices"] = "경매장 가격"
     L["Take prices from Auctionator"] = "Auctionator의 가격 사용"
+    L["Show the Fish tab on the auction house"] = "경매장에 '물고기' 탭 표시"
+    L["The scan stays in the statistics window, the minimap menu and /okf scan."] =
+        "검색은 통계 창, 미니맵 메뉴, /okf scan에서 계속 할 수 있습니다."
     L["Auctionator is not installed."] = "Auctionator가 설치되어 있지 않습니다."
     L["This version of Auctionator is not supported."] = "이 버전의 Auctionator는 지원되지 않습니다."
     L["Auctionator failed this session: the addon's own scan is in use."] =

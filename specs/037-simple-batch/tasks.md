@@ -120,7 +120,7 @@ differences.
 - the new advice (FR-012).
 
 **Independent Test**: `tests/fishing/gear_bonus_test.lua`, `gear_candidates_test.lua`, `tests/ui/gear_page_test.lua`
-and `item_hooks_test.lua`. In game, quickstart steps 1 and 2.
+and `alt_click_test.lua`. In game, quickstart steps 1 and 2.
 
 ### Tests (write first; they fail on 1.8.3)
 
@@ -164,7 +164,7 @@ and `item_hooks_test.lua`. In game, quickstart steps 1 and 2.
   - (f) Scenario 1.10: `Gear.ToggleItem` on an item not held returns `false, L["Not in your bags."]` and adds nothing.
     On a listed item that is not held it removes it, and on the chosen pole it clears it.
   - (g) `Gear.Has` is true for a worn item and for one in the bags.
-- [X] T010 [P] [US1] Create `tests/ui/item_hooks_test.lua` (R11): `run_item_post_calls(GameTooltip, id)`.
+- [X] T010 [P] [US1] Create `tests/ui/alt_click_test.lua` (R11): `run_item_post_calls(GameTooltip, id)`.
   - The "Alt+Click to add" line appears for a held fishing item and a held or worn lure hat.
   - It does not appear for a fishing item not held (a chat link).
   - A held listed item shows the "fishing gear (Alt+Click to remove)" line.
@@ -367,7 +367,7 @@ step 5 on one character of each side.
   seed: every seed cell whose area is a listed town lies on a map that is not in `ZoneFactions` (the cell's own map:
   the seed's towns lie on zone maps; the stub's `map_parents` is empty, so a parent check would prove nothing)
 - [X] T029 [P] [US3] Create `tests/catalog/best_places_towns_test.lua` (R13, US3 scenarios 1-6). It builds a zone's
-  cells (as `tests/catalog/best_places_test.lua` does) with spots in area 272 (Tarren Mill), 271 (Southshore), 35
+  cells (as `tests/catalog/best_places_ranking_test.lua` does) with spots in area 272 (Tarren Mill), 271 (Southshore), 35
   (Booty Bay, not listed) and one spot without an area.
   - (a) `player_faction = "Alliance"`, Safe for me on: `ns.BestPlaces.Spots` has no element of area 272, has
     Southshore's group, Booty Bay's and the spot without an area, and returns no note.

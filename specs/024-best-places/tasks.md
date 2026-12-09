@@ -65,7 +65,7 @@ zone shows, its level red.
 
 ### Tests for User Story 1
 
-- [X] T007 [P] [US1] New `tests/catalog/best_places_test.lua`: gold per hour of a zone = sum over items of
+- [X] T007 [P] [US1] New `tests/catalog/best_places_ranking_test.lua`: gold per hour of a zone = sum over items of
   `chance x pieces x Prices.Get` x `catchesPerHour` (SC-001, hand-computed); an item without a price counts 0;
   `unpriced` is the unpriced share of pieces and `"*"` shows at >= 0.25; at most 10 zones, ordered by gold, ties by
   catches then map ID; a zone with fewer than 50 catches or no time is left out (SC-002); `ZoneLevels` from
@@ -108,7 +108,7 @@ zone shows, its level red.
 
 ### Tests for User Story 2
 
-- [X] T014 [P] [US2] Extend `tests/catalog/best_places_test.lua`: a hidden kind's items count nothing; the Skill
+- [X] T014 [P] [US2] Extend `tests/catalog/best_places_ranking_test.lua`: a hidden kind's items count nothing; the Skill
   filter "up to N" (spec 021) changes the gold; Source "mine"; Water "pool" and Camp bonus "bonusOnly" use the
   filtered items with the place's whole pace (research R1); Continent from `map_parents`/`map_types` (Kalimdor,
   Eastern Kingdoms, unknown = only under All); `SetContinent` / `SetSafe` write `ns.charDB.bestPlaces` and fire
@@ -141,7 +141,7 @@ zone shows, its level red.
   group (SC-003); a group of one spot is the spot row itself; spots without an area form one "No subzone" group;
   the group's `catches` is the sum, its other numbers come from the caller's `sum`, its `pin` is the pin of its spot
   with the best chance; groups and rows keep the order of the input's sort, little data last
-- [X] T019 [P] [US3] Extend `tests/catalog/best_places_test.lua`: `BestPlaces.Spots(mapID, filter)`: a subzone's
+- [X] T019 [P] [US3] Extend `tests/catalog/best_places_ranking_test.lua`: `BestPlaces.Spots(mapID, filter)`: a subzone's
   gold per hour is its spots' summed value over their summed seconds (FR-001, not an average); spots by gold, little
   data last
 - [X] T020 [P] [US3] Extend `tests/ui/best_tab_test.lua`: opening a zone shows its subzones once each, opening a

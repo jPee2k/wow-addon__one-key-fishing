@@ -353,6 +353,9 @@ local DB_DEFAULTS = {
         -- Take auction prices from Auctionator when it is installed (Catch/Prices.lua); written only by
         -- Prices.SetAuctionator. auctionPrices above is written only by Prices.SetAuctionPrices.
         auctionatorPrices = true,
+        -- Show the Fish tab on the auction house (UI/AuctionTab.lua, spec 038); written by the "Auction prices" page's
+        -- checkbox. The other scan routes (the statistics window, the minimap menu, /okf scan) stay.
+        auctionTab = true,
         camera = true,
         cameraDistance = 10,
         minimapButton = true,

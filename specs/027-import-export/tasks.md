@@ -88,7 +88,7 @@ unknown-format strings store nothing. Forged records are refused one by one.
   - the page title, the radio labels and the button;
   - the hints on both sides: what an export holds (an anonymous ID and catch counts per place, no names), copy with Ctrl+C, paste with Ctrl+V;
   - "Preparing...", the size line, the four counts and the four errors, and "busy".
-- [x] T016 [P] [US1] Test the page in `tests/ui/transfer_page_test.lua`:
+- [x] T016 [P] [US1] Test the page in `tests/ui/import_export_page_test.lua`:
   - it opens on Import with an empty, focused box;
   - Export fills and selects the box;
   - Import with a string shows the counts, and an error shows its text;
@@ -181,4 +181,4 @@ sections, entries and pages show after the addon's own items.
 - [x] T033 Add a test in `tests/exchange/share/channel_sessions_test.lua` (its fake channel is there): a node with `rules.strangerChance = 1` starts a session on every differing channel `HELLO` whatever `H` is, and with `strangerChance = 0` on none, per T017 and FR-014 (partial)
 - [x] T034 Add a test in `tests/exchange/share/transfer_test.lua`: a record whose version the bundled seed holds whole (a test seed through `load_addon(beforeLogin)`) is counted as known and not stored, per T008 and the spec's edge case "A record whose versions the bundled database already holds whole" (partial)
 - [x] T035 Make `specs/027-import-export/data-model.md` "Index additions" name what the code builds: the imported sets live in `CatchDB.private.others.imported` (`byKey`, `byPrefix`, `byRecord`), not a separate `importedOthers` table, per plan: data model (partial)
-- [x] T036 Remove the test-only table `ns.TransferPage` from `OneKeyFishing/UI/TransferPage.lua`; drive the page in `tests/ui/transfer_page_test.lua` through `settings_pages[L["Import and export"]]` and `ns.SettingsUI.OpenTransfer(choice)`, per plan: structure (no module table beyond the page) (unrequested)
+- [x] T036 Remove the test-only table `ns.TransferPage` from `OneKeyFishing/UI/TransferPage.lua`; drive the page in `tests/ui/import_export_page_test.lua` through `settings_pages[L["Import and export"]]` and `ns.SettingsUI.OpenTransfer(choice)`, per plan: structure (no module table beyond the page) (unrequested)

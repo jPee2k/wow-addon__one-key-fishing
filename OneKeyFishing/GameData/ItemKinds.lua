@@ -381,6 +381,18 @@ GameData.ItemKinds = {
         [7360] = "other", -- Pattern: Dark Leather Gloves (9 / 1)
         [7485] = "other", -- Ranger Cord (4 / 2)
         [7528] = "other", -- Cabalist Leggings (4 / 2)
+        -- Other of the seed of epoch 21 (2026-12-09; names and classes from the client's data on wago.tools, wowf
+        -- 1.60.1.71346, the three names missing there from Wowhead Classic; the five without a coin read in game the
+        -- same day, all as here): gear, a recipe and coins like 286266
+        [1755] = "other", -- Reinforced Chain Boots (4 / 3)
+        [2555] = "other", -- Recipe: Swiftness Potion (9 / 6)
+        [6336] = "other", -- Infantry Tunic (4 / 3)
+        [6557] = "other", -- Bard's Boots (4 / 2)
+        [9763] = "other", -- Cadet Leggings (4 / 3)
+        [286264] = "other", -- Aegwynn's Silver Coin (15 / 0)
+        [286288] = "other", -- Lady Jaina Proudmoore's Gold Coin (15 / 0)
+        [286308] = "other", -- Attumen's Copper Coin (15 / 0)
+        [286314] = "other", -- Squire Rowan's Copper Coin (15 / 0)
 
     },
     -- For an item not in byItem: "<classID>:<subClassID>" first, then "<classID>"; anything else is "other".

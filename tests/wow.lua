@@ -95,6 +95,7 @@
 --                                       point) is the recorded point named `point` ("TOPLEFT", "LEFT", ...), or
 --                                       the first one without it
 --   frame.alpha                         the last SetAlpha of a frame or texture (GetAlpha: 1 until set)
+--   frame.fontObject                    the last SetFontObject of a font string (nil until set; spec 038)
 --   texture.texture, texture.texCoord   the last SetTexture and SetTexCoord { left, right, top, bottom }
 --   frame.backdrop                      the last SetBackdrop table of a BackdropTemplate frame (read)
 --   string_widths[text] = n             a button's font string reads its text n px wide (GetUnboundedStringWidth;
@@ -105,6 +106,24 @@
 --                                       (UIParent from 0, 0; another frame by its own first point), the offset and
 --                                       the frame's size; nil without a point (specs/036-stats-window)
 --   frame.mouseWheel                    the last EnableMouseWheel (nil until set)
+--   Frame:GetBottom()                   the bottom edge from the same anchors (specs/038-auction-scan-button)
+--   frame.mouse_over                    IsMouseMotionFocus() answers frame.mouse_over == true: the frame under the
+--                                       pointer that gets its motion scripts (spec 038)
+-- The auction house's tabs (spec 038: the Fish tab, made with the real LibAHTab of the TOC):
+--   AuctionHouseFrame                   hidden until open_auction_house(); its Tabs (Buy, Sell, Auctions: buttons of
+--                                       AuctionHouseFrameDisplayModeTabTemplate, tab.displayMode, tab.selected), the
+--                                       subframes of each AuctionHouseFrameDisplayMode (Buy, ItemSell, Auctions);
+--                                       SetDisplayMode(mode) as the game's (a mode already set returns early; the
+--                                       other modes' subframes hidden, the mode's shown, its tab selected and the
+--                                       title set), recording every call in modesSet and the last in displayMode;
+--                                       SetTitle (title)
+--   open_auction_house(), close_auction_house()   the window shown (its OnShow sets the Buy mode, as the game's),
+--                                       PLAYER_INTERACTION_MANAGER_FRAME_SHOW (Auctioneer) and AUCTION_HOUSE_SHOW;
+--                                       hidden, the _HIDE event and AUCTION_HOUSE_CLOSED
+--   hooksecurefunc(name, hook), hooksecurefunc(table, name, hook)   as the game's: the hook runs after the original
+--                                       with the same arguments
+--   PanelTemplates_SelectTab / DeselectTab (tab.selected), SetNumTabs / SetTab / TabResize (recorded in panel_tabs);
+--   Frame:SetHitRectInsets (frame.hitRectInsets), Frame:IsObjectType (the CreateFrame type; "Frame" for any frame)
 --   MinimalSliderWithSteppersTemplate   CreateFrame gives a slider with Init, SetValue (fires OnValueChanged),
 --                                       Slider:GetValue (not on the frame, as in the game), SetEnabled /
 --                                       IsSliderEnabled, RegisterCallback
@@ -576,6 +595,12 @@ function Frame:SetFrameStrata(strata)
     self.strata = strata
 end
 
+-- Whether the frame is the mouse motion focus (the pointer on it, no frame above it taking the motion):
+-- frame.mouse_over, set by a test (spec 038).
+function Frame:IsMouseMotionFocus()
+    return self.mouse_over == true
+end
+
 function Frame:SetToplevel(toplevel)
     self.toplevel = toplevel and true or false
 end
@@ -612,10 +637,13 @@ function Frame:HasFocus()
     return focused_frame == self
 end
 
--- Visible: shown, and every parent too (a page in the closed Settings panel is shown but not visible).
+-- Visible: shown, and every parent too (a page in the closed Settings panel is shown but not visible). The walk
+-- stops at a parent that is not a frame of this file: every field of a permissive stub (the end of this file) is
+-- another stub, so a stub parent's `parent` chain has no end (spec 038 ran out of memory that way).
 function Frame:IsVisible()
+    local meta = getmetatable(self)
     local frame = self
-    while frame do
+    while frame and getmetatable(frame) == meta do
         if not frame.shown then
             return false
         end
@@ -778,6 +806,11 @@ function Frame:GetTop()
     return left and bottom + height
 end
 
+function Frame:GetBottom()
+    local left, bottom = Rect(self, 0)
+    return left and bottom
+end
+
 -- The mouse wheel: the last EnableMouseWheel (specs/036-stats-window).
 function Frame:EnableMouseWheel(on)
     self.mouseWheel = on and true or false
@@ -801,6 +834,11 @@ end
 -- A font string's color: the last SetTextColor.
 function Frame:SetTextColor(r, g, b, a)
     self.textColor = { r, g, b, a }
+end
+
+-- A font string's font object: the last SetFontObject (spec 038: a greyed label).
+function Frame:SetFontObject(fontObject)
+    self.fontObject = fontObject
 end
 
 -- The recorded SetPoint arguments whose first one is `point`, or without `point` the first recorded; nil if none.
@@ -839,6 +877,16 @@ end
 
 function Frame:SetAtlas(atlas)
     self.atlas = atlas
+end
+
+-- A frame's type: the first argument of CreateFrame; every frame is a "Frame" too (spec 038: LibAHTab checks it).
+function Frame:IsObjectType(kind)
+    return self.objectType ~= nil and (kind == self.objectType or kind == "Frame")
+end
+
+-- The clickable area's insets of a button (spec 038): { left, right, top, bottom } (read).
+function Frame:SetHitRectInsets(left, right, top, bottom)
+    self.hitRectInsets = { left, right, top, bottom }
 end
 
 local NewFrame
@@ -902,7 +950,7 @@ local function CloseButtonOnClick(self)
     HideUIPanel(self.parent)
 end
 
-function CreateFrame(_, name, parent, template)
+function CreateFrame(frameType, name, parent, template)
     if SCROLL_TEMPLATES[template] and rawget(_G, "no_scroll_templates") then
         error("unknown template " .. template, 2)
     end
@@ -911,6 +959,7 @@ function CreateFrame(_, name, parent, template)
     end
     local frame = NewFrame(parent)
     frame.template = template
+    frame.objectType = frameType
     if template == "BasicFrameTemplateWithInset" then
         frame.CloseButton = NewFrame(frame)
         frame.CloseButton.template = "UIPanelCloseButton"
@@ -1080,7 +1129,7 @@ function fire(event, ...)
 end
 
 local function IsInside(frame, ancestor)
-    while frame do
+    while frame and (frame == ancestor or getmetatable(frame) == frameMeta) do -- a stub's parents never end
         if frame == ancestor then
             return true
         end
@@ -1190,6 +1239,93 @@ function UIParent:GetHeight()
     return ui_parent_size[2]
 end
 Minimap = CreateFrame("Frame", "Minimap")
+-- The auction house window (Blizzard_AuctionHouseUI, the client export's Blizzard_AuctionHouseFrame.lua and .xml; spec
+-- 038): hidden until open_auction_house(), with its three tabs and the subframes of its display modes.
+AuctionHouseFrameDisplayMode = {
+    Buy = { "CategoriesList", "SearchBar", "BrowseResultsFrame" },
+    ItemSell = { "ItemSellFrame", "ItemSellList" },
+    Auctions = { "AuctionsFrame" },
+}
+local AUCTION_TABS = { { "Buy", "Buy" }, { "Sell", "ItemSell" }, { "Auctions", "Auctions" } }
+
+-- A new auction house window (the global AuctionHouseFrame), as the game makes it when its UI loads.
+function new_auction_house()
+    local window = CreateFrame("Frame", "AuctionHouseFrame", UIParent)
+    window:Hide()
+    window.modesSet = {}
+    for _, mode in pairs(AuctionHouseFrameDisplayMode) do
+        for _, subframe in ipairs(mode) do
+            window[subframe] = rawget(window, subframe) or CreateFrame("Frame", nil, window)
+        end
+    end
+    window.Tabs, window.tabsForDisplayMode = {}, {}
+    for i, tab in ipairs(AUCTION_TABS) do
+        local button = CreateFrame("Button", nil, window, "AuctionHouseFrameDisplayModeTabTemplate")
+        button:SetText(tab[1])
+        button.displayMode = AuctionHouseFrameDisplayMode[tab[2]]
+        if i == 1 then
+            button:SetPoint("BOTTOMLEFT", window, "BOTTOMLEFT", 20, -28)
+        else
+            button:SetPoint("LEFT", window.Tabs[i - 1], "RIGHT", -15, 0)
+        end
+        button:SetScript("OnClick", function()
+            window:SetDisplayMode(button.displayMode)
+        end)
+        window.Tabs[i] = button
+        window.tabsForDisplayMode[button.displayMode] = i
+    end
+    -- The game's SetDisplayMode, a field of the window as a mixin's function is (so hooksecurefunc wraps it there).
+    function window.SetDisplayMode(self, mode)
+        table.insert(self.modesSet, mode)
+        if self.displayMode == mode then
+            return
+        end
+        self.displayMode = mode
+        local shown = {}
+        for _, each in pairs(AuctionHouseFrameDisplayMode) do
+            for _, subframe in ipairs(each) do
+                shown[subframe] = shown[subframe] or each == mode
+            end
+        end
+        for subframe, show in pairs(shown) do
+            if not show then
+                self[subframe]:Hide()
+            end
+        end
+        for _, subframe in ipairs(mode) do
+            self[subframe]:Show()
+        end
+        local index = self.tabsForDisplayMode[mode]
+        if index then -- PanelTemplates_SetTab on the window, by the game's own code (not recorded in panel_tabs)
+            for i, tab in ipairs(self.Tabs) do
+                tab.selected = i == index
+            end
+            self:SetTitle(AUCTION_TABS[index][1])
+        end
+    end
+    function window.SetTitle(self, title)
+        self.title = title
+    end
+    window:SetScript("OnShow", function(self)
+        self:SetDisplayMode(AuctionHouseFrameDisplayMode.Buy)
+    end)
+    AuctionHouseFrame = window
+    return window
+end
+new_auction_house()
+
+-- The player opens the auction house: the game shows its window (Buy), then the addons hear the interaction event.
+function open_auction_house()
+    AuctionHouseFrame:Show()
+    fire("PLAYER_INTERACTION_MANAGER_FRAME_SHOW", Enum.PlayerInteractionType.Auctioneer)
+    fire("AUCTION_HOUSE_SHOW")
+end
+
+function close_auction_house()
+    AuctionHouseFrame:Hide()
+    fire("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", Enum.PlayerInteractionType.Auctioneer)
+    fire("AUCTION_HOUSE_CLOSED")
+end
 DEFAULT_CHAT_FRAME = {
     AddMessage = function(_, message)
         table.insert(chat, message)
@@ -1312,6 +1448,7 @@ weapon_enchant = false
 in_combat = false
 
 WOW_PROJECT_ID = 18
+WOW_PROJECT_MAINLINE, WOW_PROJECT_CAMELOT = 1, 18 -- the client export's ProjectConstants.lua
 NUM_BAG_SLOTS = 4
 
 addon_version = "1.0.0-test" -- the TOC's "## Version:" field
@@ -1778,6 +1915,7 @@ Enum = {
         InvalidChatType = 4, NotInGroup = 5, TargetRequired = 6, InvalidChannel = 7, ChannelThrottle = 8,
         GeneralError = 9, NotInGuild = 10, AddOnMessageLockdown = 11, TargetOffline = 12 },
     CompressionMethod = { Deflate = 0, Zlib = 1, Gzip = 2 },
+    PlayerInteractionType = { Auctioneer = 21 }, -- as in the export (spec 038)
 }
 
 auction_queries = {} -- item keys sent with C_AuctionHouse.SendSearchQuery
@@ -2539,7 +2677,14 @@ function UnitIsAFK()
     return false
 end
 
--- The game's tab helpers (SharedUIPanelTemplates): only recorded.
+-- The game's tab helpers (SharedUIPanelTemplates): SetNumTabs, SetTab and TabResize only recorded; SelectTab and
+-- DeselectTab mark a tab (tab.selected).
+function PanelTemplates_SelectTab(tab)
+    tab.selected = true
+end
+function PanelTemplates_DeselectTab(tab)
+    tab.selected = false
+end
 panel_tabs = {}
 function PanelTemplates_SetNumTabs(frame, count)
     table.insert(panel_tabs, { "SetNumTabs", frame, count })
@@ -2552,6 +2697,24 @@ function PanelTemplates_TabResize(tab, padding)
 end
 
 -- Lua extensions of the game client
+
+strmatch = string.match
+
+-- The game's hooksecurefunc, both forms (spec 038): (name, hook) for a global, (table, name, hook) for a table's
+-- function. The hook runs after the original with the same arguments; the original's result comes back. The original
+-- is read with a plain index, not rawget: a stub frame's methods live in its metatable.
+function hooksecurefunc(target, name, hook)
+    if type(target) == "string" then
+        target, name, hook = _G, target, name
+    end
+    local original = target[name]
+    assert(original ~= nil, "hooksecurefunc: no function " .. tostring(name))
+    target[name] = function(...)
+        local result = original(...)
+        hook(...)
+        return result
+    end
+end
 
 function wipe(t)
     for key in pairs(t) do
@@ -2834,6 +2997,11 @@ end
 -- The tests run on an empty bundled seed, whatever the harvest wrote into SeedData.lua (kept as bundled_seed for the
 -- tests that check it); beforeLogin runs between the files and the login, e.g. to set a test's own seed (ns.SeedData).
 local function LoadAndEnter(beforeLogin, isInitialLogin, isReloadingUi)
+    -- Every load starts as a /reload does in the game (spec 038): no library loaded yet, so the TOC's Libs/ load anew
+    -- with no tab of any addon (LibStub's NewLibrary of the same minor would keep the old state), and a new auction
+    -- house window with its own three tabs.
+    LibStub = nil
+    new_auction_house()
     load_files(TOC_FILES)
     bundled_seed = ns.SeedData
     ns.SeedData = { epoch = 0, built = "", build = "", absorbed = {}, resets = {}, cells = {} }
@@ -2896,7 +3064,9 @@ local NIL_GAME_DATA = { player_map_id = true, player_map_position = true, fishin
     channel_info = true, channel_off = true, player_full_name = true, map_at_position = true,
     player_map_positions = true, auction_key_info = true,
     -- Another addon's global: nil while that addon is not loaded, as in the game (spec 031: Prices.AuctionatorStatus).
-    Auctionator = true }
+    Auctionator = true,
+    -- The library stub's global: nil until the first LibStub.lua loads (spec 038, the addon's Libs/).
+    LibStub = true }
 setmetatable(_G, {
     __index = function(_, key)
         if key == "utf8" or NIL_GAME_DATA[key] or (type(key) == "string" and key:find("^OneKeyFishing")) then

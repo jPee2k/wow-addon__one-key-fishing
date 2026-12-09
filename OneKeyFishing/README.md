@@ -454,19 +454,30 @@ faction, to a player you never meet in game, or into a forum post.
 
 ## Auction prices
 
-1. Open the auction house.
-2. Press **Scan fish prices** above the auction window (or use the statistics window's button, the minimap menu or `/okf scan`).
+1. Open the auction house and click its **Fish** tab, the last one of the tab row.
+2. Press **Scan fish prices** (or use the statistics window's button, the minimap menu or `/okf scan`).
 3. The addon looks up every item of the catch catalog, one at a time: first what you have caught, then the
    addon's bundled data, then items known from other players. Bound items cannot be sold and are skipped.
+
+The **Fish** tab comes after the auction house's own tabs and after Auctionator's, in the same look. It shows the
+scan button, a status line (the scan's progress, or why a scan cannot start now), where the prices come from with
+the time of the last scan, and how many of your catches have which price; the window's title reads
+**OneKeyFishing** while it is selected. Click **Buy** or any other tab to go back; the auction house always opens on
+**Buy**. A scan goes on when you leave the tab, and the tab shows its progress when you come back.
+
+To remove the tab, untick **Show the Fish tab on the auction house** on the **Auction prices** settings page; it is
+gone the next time you open the auction house, on every character of the account, and the statistics window's
+button, the minimap menu and `/okf scan` still scan. While Auctionator's prices are in use there is no tab, and the
+checkbox is grey with your choice kept.
 
 A scan never starts by itself. A price found less than 15 minutes ago is not looked up again, so a second press
 right after a scan, or after closing the window halfway, only looks up what is left; when every price is that
 fresh, the press looks up everything again. The first scan of a visit takes about a minute.
 
 Sometimes the auction house stops answering (it then shows nothing until you log out and back in). The scan notices
-it within 10 seconds, stops, keeps the prices it found and says so in chat; until it answers again the button above
-the auction window and the minimap menu read **Auction house not answering**, and the other scan buttons say why
-they cannot be pressed. Log out and back in to bring it back. The item the scan was waiting for is not looked up
+it within 10 seconds, stops, keeps the prices it found and says so in chat; until it answers again the **Fish** tab's
+status line and the minimap menu read **Auction house not answering**, and the scan buttons say why they cannot be
+pressed. Log out and back in to bring it back. The item the scan was waiting for is not looked up
 again until the next version of the addon; when it was an item known only from other players, none of those are.
 
 The auction price of an item is the average price of the cheapest fifth of all pieces on sale, so a single lot far
@@ -494,8 +505,8 @@ that waited for a fresh price takes it.
   its vendor price.
 - Auctionator's price is the single cheapest auction it saw, not the addon's average of the cheapest fifth, so the
   values can differ from the ones of the addon's own scan; they match the price in Auctionator's tooltips.
-- **No second scan**: while Auctionator's prices are in use, the **Scan fish prices** button above the auction
-  window, the statistics window's scan button and the minimap menu's scan entry are hidden, and `/okf scan` answers
+- **No second scan**: while Auctionator's prices are in use, the auction house's **Fish** tab, the statistics
+  window's scan button and the minimap menu's scan entry are hidden, and `/okf scan` answers
   that the prices come from Auctionator. OneKeyFishing sends nothing to the auction house then.
 - **Tooltips**: for an item Auctionator has a price for, the item tooltip shows Auctionator's own line and no
   **Auction price (OneKeyFishing)** line; that line stays for an item priced only by the addon's own scan.
@@ -503,7 +514,8 @@ that waited for a fresh price takes it.
   price for some of your catches, how many; run Auctionator's scan to fill them in. Grey junk is not counted there:
   nobody lists it, so no scan would find a price for it.
 - **To go back to the addon's own scan**, turn off **Take prices from Auctionator** on the **Auction prices**
-  settings page. The prices of your earlier scans are kept and used again, and the scan buttons return.
+  settings page. The prices of your earlier scans are kept and used again, and the scan buttons and the **Fish** tab
+  return (the tab at the next opening of the auction house).
 
 The **Auction prices** settings page (**Options → AddOns → OneKeyFishing → Auction prices**) holds both switches,
 says which source is in use and counts your catches by where their price comes from: Auctionator, the addon's

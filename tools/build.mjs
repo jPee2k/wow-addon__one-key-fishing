@@ -10,7 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { zipSync } from "fflate";
-import { ADDON, ROOT, DIST, TOC, MEDIA_DIR, mediaFiles, packageEntries, fail } from "./addon.mjs";
+import { ADDON, ROOT, DIST, TOC, LIBS_DIR, MEDIA_DIR, libsFiles, mediaFiles, packageEntries, fail } from "./addon.mjs";
 
 const mode = process.argv[2];
 const force = process.argv.slice(3).includes("--force");
@@ -58,13 +58,14 @@ if (release) {
   version = `${JSON.parse(readFile("package.json").toString("utf8")).version}-dev+${commit}`;
 }
 
-// The sound files under Media/: in a release from the last commit, like every other file, so the list and the
-// contents come from the same place; in a dev build from the working folder.
-const media = release
-  ? gitText("ls-tree", "-r", "--name-only", "HEAD", "--", `${ADDON}/${MEDIA_DIR}`).split(/\r?\n/)
-    .filter(Boolean).map((file) => file.slice(ADDON.length + 1))
-  : mediaFiles();
-const files = packageEntries(readFile(`${ADDON}/${TOC}`).toString("utf8"), media);
+// The sound files under Media/ and the libraries' files under Libs/ (their license files and README are packaged
+// without a TOC line): in a release from the last commit, like every other file, so the list and the contents come
+// from the same place; in a dev build from the working folder.
+const committed = (folder) => gitText("ls-tree", "-r", "--name-only", "HEAD", "--", `${ADDON}/${folder}`)
+  .split(/\r?\n/).filter(Boolean).map((file) => file.slice(ADDON.length + 1));
+const media = release ? committed(MEDIA_DIR) : mediaFiles();
+const libs = release ? committed(LIBS_DIR) : libsFiles();
+const files = packageEntries(readFile(`${ADDON}/${TOC}`).toString("utf8"), media, libs);
 const contents = {};
 for (const { from, to } of files) {
   let data;

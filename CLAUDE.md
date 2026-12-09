@@ -36,9 +36,10 @@ such as `Core/Core.lua` or `Locales/enUS.lua` are inside `OneKeyFishing/`, which
   `/dump`) is at most 255 characters, the chat line's limit (a longer one is cut and fails): count it with a tool
   before giving it, and split a longer one into several. Code built on an assumption only the game can
   confirm carries `-- VERIFY(<id>): <what>`, explained in the feature's `verification.md` (features 001 to 006,
-  008, 009, 013, 016, 018, 019, 020, 022, 024, 026, 027, 028, 029, 030, 031, 032, 033, 034, 035, 036 and 037 have one); a marker is removed only after the author confirms the behaviour in game, or when the
+  008, 009, 013, 016, 018, 019, 020, 022, 024, 026, 027, 028, 029, 030, 031, 032, 033, 034, 035, 036, 037 and 038 have one); a marker is removed only after the author confirms the behaviour in game, or when the
   author accepts the assumption without a check (its `verification.md` row then says "Accepted" and what happens
-  if it is wrong).
+  if it is wrong). A marker whose code is removed is withdrawn: its `verification.md` row says "Withdrawn" and why
+  (V116 and V117 of spec 038).
 
 ## Documents
 
@@ -58,7 +59,12 @@ such as `Core/Core.lua` or `Locales/enUS.lua` are inside `OneKeyFishing/`, which
   manual `OneKeyFishing/README.md` in the same commit (`npm run check` fails when a slash command is missing from
   the manual; fixes of an unreleased feature need no changelog line). A new message, module or saved field updates
   this file and its `docs/architecture/` page; a finished feature leaves `docs/ROADMAP.md`.
-- `npm run check` and `npm test` after every change (Node.js 18+, `npm install` once). A new WoW API global goes
+- `npm run check` after every change (Node.js 18+, `npm install` once). The full `npm test` runs once, when the
+  feature or change is done: after the final review round and its fixes, and it must pass before every commit. In
+  between, run only the test files a change added or edited, or that failed (`npm test -- <filter>`), never the whole
+  suite; one test run at a time, never beside another run or a review agent, and a review does not run the full
+  suite; a commit of documentation only (`*.md` and nothing else) runs `npm run check` (the documentation's checks)
+  and no test (constitution Principle V). A new WoW API global goes
   into `.luacheckrc` `read_globals`. Add or extend a test when changing logic that can run without the game; a new
   test file goes into the folder of its area under `tests/` (one per architecture document, layout and naming in
   [docs/development.md](docs/development.md)).
@@ -87,6 +93,7 @@ area, the same areas as `docs/architecture/` and `tests/`. The layers, the rule 
 
 | Layer | Folders | May use the module tables (`ns.<Name>`) of |
 |---|---|---|
+| below 0 | `Libs/`: third-party libraries (LibStub, LibAHTab), loaded first, outside the layer rule | their own globals only |
 | 0 Core | `Core/`, `Locales/`, `GameData/` | nothing above: no module of an area |
 | 1 Game | `Fishing/`, `Catch/` | layers 0-1 |
 | 2 Data | `CatchDB/`, `Exchange/`, `Catalog/` | layers 0-2 |
@@ -101,7 +108,8 @@ folder only for a new area, with its document in `docs/architecture/` and its fo
 
 | Module | Job | Details |
 |---|---|---|
-| `Core/Localization.lua` (first) | `ns.L`, the translation registry, language resolution | [core.md](docs/architecture/core.md) |
+| `Libs/LibStub/LibStub.lua`, `Libs/LibAHTab/LibAHTab.lua` (first) | third-party, unchanged (`Libs/README.md`): LibAHTab adds the auction house's Fish tab without the game's tab functions (spec 038) | [core.md](docs/architecture/core.md) |
+| `Core/Localization.lua` (after `Libs/`) | `ns.L`, the translation registry, language resolution | [core.md](docs/architecture/core.md) |
 | `Locales/*.lua` | `enUS.lua` (the keys), then one complete translation per language, before `Core/Core.lua` | [core.md](docs/architecture/core.md) |
 | `GameData/*.lua` (`FishingSpells`, `FishingRanks`, `NpcNames`, `Bobber`, `Lures`, `LureEnchants`, `LureHats`, `Luremaster`, `CampBonuses`, `FishedQuestItems`, `FishedContainers`, `AuctionUnanswered`, `ItemKinds`, `FishingPoles`, `EquipSlots`, `Icons`, `SoundKits`, `Continents`, `ZoneLevels`, `ZoneFactions`, `TownFactions`) | the game data model `ns.GameData`, one file per entity, data only, before `Core/Core.lua` | [game-data.md](docs/architecture/game-data.md) |
 | `Core/Core.lua` | events, the message bus `ns.On` / `ns.Fire`, each handler run through `ns.Safe` (the error log, also the actions the game blocked: `ns.RecordEntry`, `ns.NoteMenu`), chat output and popups, saved variables and migrations, the slash dispatcher | [core.md](docs/architecture/core.md) |
@@ -122,7 +130,7 @@ folder only for a new area, with its document in `docs/architecture/` and its fo
 | `Catalog/Catalog.lua` | the catch catalog: the index across every map in frame steps, item names and search, places, spots (their pin through `Core/MapPin.lua`) and their subzone groups (`GroupSpots`), tooltip lines, the item kinds and the kind choice, the list's order | [catalog.md](docs/architecture/catalog.md) |
 | `Catalog/BestCatches.lua` | the Best catches list (`ns.BestCatches`, spec 036): the character's own catch of a bucket (all time or the session) without junk, in one of three orders (quality, price per piece when caught, the catalog's chance), the saved order and bucket | [catalog.md](docs/architecture/catalog.md) |
 | `Catalog/BestPlaces.lua` | the best places (`ns.BestPlaces`, specs 024 and 026): gold per hour, the top 10 zones in frame steps, a zone's subzones and spots, zone levels and factions from `GameData`, continents from the map data, the character's Safe for me (level and faction; the other faction's towns, `HostileTown`, spec 037) and continent | [catalog.md](docs/architecture/catalog.md) |
-| `UI/Widgets.lua`, `UI/CopyWindow.lua`, `UI/Indicator.lua`, `UI/Toast.lua`, `UI/CatchHere.lua`, `UI/PlaceList.lua`, `UI/CatalogTab.lua`, `UI/BestPlacesTab.lua`, `UI/StatsCompact.lua`, `UI/StatsFrame.lua`, `UI/AuctionButton.lua`, `UI/ShareNotice.lua` | the frame helpers (also the radio and checkbox menus, the skill range label and the scan button state), copy window, indicator, toast (three kinds of notice, its own place and the placement mode, `ns.Toasts`, spec 034), the three-level place list with pins (both place tabs), the statistics window's tabs (what can be caught here, the catalog, the best places), its compact view of the session (spec 036: fold, saved place, opened with fishing mode) and the window, the auction scan button, the one-time notice about the exchange | [ui.md](docs/architecture/ui.md) |
+| `UI/Widgets.lua`, `UI/CopyWindow.lua`, `UI/Indicator.lua`, `UI/Toast.lua`, `UI/CatchHere.lua`, `UI/PlaceList.lua`, `UI/CatalogTab.lua`, `UI/BestPlacesTab.lua`, `UI/StatsCompact.lua`, `UI/StatsFrame.lua`, `UI/AuctionTab.lua`, `UI/ShareNotice.lua` | the frame helpers (also the radio and checkbox menus, the skill range label, the scan button state and the price summary lines), copy window, indicator, toast (three kinds of notice, its own place and the placement mode, `ns.Toasts`, spec 034), the three-level place list with pins (both place tabs), the statistics window's tabs (what can be caught here, the catalog, the best places), its compact view of the session (spec 036: fold, saved place, opened with fishing mode) and the window, the auction house's Fish tab (spec 038: a tab made with LibAHTab, its panel with the scan, its setting `settings.auctionTab`; never selected by the addon, no game tab function on the window), the one-time notice about the exchange | [ui.md](docs/architecture/ui.md) |
 | `Core/Debug.lua` | the `/okf debug` report | [core.md](docs/architecture/core.md) |
 | `UI/Settings.lua`, `UI/TransferPage.lua`, `UI/ItemHooks.lua`, `UI/Minimap.lua` | settings pages (`SettingsUI.AddPage` for pages of other files; "Notifications", spec 034), the "Import and export" page (spec 027), item hooks and tooltips, the minimap button | [ui.md](docs/architecture/ui.md) |
 | `Core/Commands.lua` (last) | `ns.COMMANDS`: every slash command, sorted, English descriptions | [core.md](docs/architecture/core.md) |
@@ -151,6 +159,13 @@ Cross-module rules:
   character's `bestPlaces` (they fire `SETTINGS_CHANGED("bestPlaces")`).
   The auction prices by `Prices.SetAuctionPrices` and `Prices.SetAuctionator`, never by a write of
   `settings.auctionPrices` / `settings.auctionatorPrices` (they fire `SETTINGS_CHANGED`).
+- Third-party libraries (constitution 1.8.0) live in `Libs/`, below layer 0, loaded first in the TOC and outside the
+  layer rule: unchanged copies from the library's own repository under a license that allows redistribution (never
+  from another addon's files, nothing taken from Auctionator's files), kept byte for byte (`.gitattributes`), with
+  their license files and `Libs/README.md` (both packaged without a TOC line), exempt from the ASCII and line-length
+  rule and every code rule of `npm run check` but the packager keyword rule; the addon uses a library only through
+  its public functions, every call that can raise an error guarded (`UI/AuctionTab.lua`: `pcall`, `CreateTab` through
+  `ns.Safe`).
 - Auctionator is optional and used only through its public `Auctionator.API.v1`, every call in `pcall`, its presence
   read at runtime (`Prices.HasAuctionator`); nothing of its data is kept, none of its code is copied. The one
   exception (spec 035): an open catch of the receipt keeps Auctionator's age and price of its item as they were at

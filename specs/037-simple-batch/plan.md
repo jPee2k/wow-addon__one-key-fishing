@@ -148,7 +148,7 @@ tests/
 ├── wow.lua                      # item stats, tooltip lines, modified click, link insert, global string
 ├── fishing/gear_bonus_test.lua, gear_bonus_data.lua, gear_candidates_test.lua, lure_hat_test.lua (new)
 ├── catalog/best_places_towns_test.lua (new)
-├── ui/item_links_test.lua, item_hooks_test.lua, indicator_hat_test.lua (new)
+├── ui/item_links_test.lua, alt_click_test.lua, indicator_hat_test.lua (new)
 └── fishing/lures_test.lua, gamedata/shape_test.lua, ui/gear_page_test.lua, ui/best_tab_test.lua (extended)
 docs/: architecture/fishing-mode.md, catalog.md, ui.md, game-data.md; forever-api.md (GetItemStats, the Settings
        panel and the bags, InsertLink); ROADMAP.md (the group leaves); checklists/simple-batch.md (+ README order)

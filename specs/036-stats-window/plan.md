@@ -99,8 +99,8 @@ OneKeyFishing/
 ├── Core/Core.lua            # the defaults of the five keys
 └── Locales/*.lua            # eleven texts in, "Top catches (all time)" out, ten files
 tests/
-├── catalog/best_catches_test.lua, best_catches_building_test.lua, best_catches_settings_test.lua   # new
-├── ui/stats_best_list_test.lua, stats_compact_test.lua, stats_compact_saved_test.lua,
+├── catalog/best_catches_orders_test.lua, best_catches_building_test.lua, best_catches_settings_test.lua   # new
+├── ui/stats_best_list_test.lua, stats_compact_fold_test.lua, stats_compact_saved_test.lua,
 │      stats_compact_mode_test.lua, settings_main_test.lua                                           # new
 ├── ui/stats_layout_test.lua                                                                         # changed
 └── wow.lua                  # GetLeft / GetTop, UIParent's size, the wheel

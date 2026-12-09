@@ -198,6 +198,17 @@ local function BuildReport()
         for _, line in ipairs(ns.Auction.Describe()) do
             add("%s", line)
         end
+        -- The auction house's Fish tab (specs/038-auction-scan-button): on, off, or hidden by Auctionator's prices,
+        -- and "made" once LibAHTab made it this session. The libraries lie below every layer (Libs/README.md), so the
+        -- report asks the library, not UI/AuctionTab.lua; its call guarded like every library call.
+        local tab = ns.Prices.UsesAuctionator() and "hidden (Auctionator)"
+            or (ns.db.settings.auctionTab == true and "on" or "off")
+        local lib = LibStub and LibStub("LibAHTab-1-0", true)
+        local ok, made = false, false
+        if lib then
+            ok, made = pcall(lib.DoesIDExist, lib, "OneKeyFishing")
+        end
+        add("auction tab: %s%s", tab, (ok and made) and ", made" or "")
     end)
 
     -- Counts and times only, never an item name (specs/005-catch-catalog, V39).

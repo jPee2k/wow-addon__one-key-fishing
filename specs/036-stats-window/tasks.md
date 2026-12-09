@@ -108,7 +108,7 @@ lines follow each rule, no junk shows (spec, story 1).
 
 ### Tests for User Story 1 (write first; they fail on 1.8.4)
 
-- [X] T006 [P] [US1] Create `tests/catalog/best_catches_test.lua` (pattern of `tests/catch/stats_talent_test.lua`:
+- [X] T006 [P] [US1] Create `tests/catalog/best_catches_orders_test.lua` (pattern of `tests/catch/stats_talent_test.lua`:
   `load_addon()`, `item_prices`, `item_qualities`, `fish_cast`): (a) Quality: a quality-3 item caught once above a
   quality-1 fish caught 600 times; inside one quality the higher price per piece first; an item whose
   `item_qualities` reads nil after every known one; (b) Price: a 5 g item caught once above a 2 c fish caught 1000
@@ -243,7 +243,7 @@ window comes back on its tab (spec, story 3).
 
 ### Tests for User Story 3 (write first; they fail on 1.8.4)
 
-- [X] T021 [P] [US3] Create `tests/ui/stats_compact_test.lua`: (a) the fold button is on the window (not a page) and
+- [X] T021 [P] [US3] Create `tests/ui/stats_compact_fold_test.lua`: (a) the fold button is on the window (not a page) and
   shown on each of the four tabs; a click folds: the pages and tabs hidden, the title "Session", the compact content
   shown, the window's `GetLeft` / `GetTop` unchanged; a second click unfolds to the tab that was open; (b) the compact
   width is 420 in English and at most three quarters of the full width, the height at most a quarter of 736; (c) the
@@ -429,7 +429,7 @@ or unfold it by hand: it stays; switch off: nothing opens (spec, story 4).
 ### Parallel Example: User Story 1
 
 ```text
-Task: "T006 Create tests/catalog/best_catches_test.lua"
+Task: "T006 Create tests/catalog/best_catches_orders_test.lua"
 Task: "T007 Create tests/catalog/best_catches_building_test.lua"
 Task: "T008 Create tests/catalog/best_catches_settings_test.lua"
 Task: "T009 Create tests/ui/stats_best_list_test.lua"
@@ -441,7 +441,7 @@ Task: "T012 the choices in OneKeyFishing/Catalog/BestCatches.lua"
 ### Parallel Example: User Story 3
 
 ```text
-Task: "T021 Create tests/ui/stats_compact_test.lua"
+Task: "T021 Create tests/ui/stats_compact_fold_test.lua"
 Task: "T022 Create tests/ui/stats_compact_saved_test.lua"
 then
 Task: "T023-T024 OneKeyFishing/UI/StatsCompact.lua"

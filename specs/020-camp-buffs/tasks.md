@@ -82,7 +82,7 @@ message and saved fields reach `CLAUDE.md` and the architecture pages there (the
 
 **Purpose**: the list every story reads. Blocks US1, US2, US3, US5, US6, US8.
 
-- [X] T004 `tests/gamedata/camp_bonuses_test.lua` (new, fails first): `ns.GameData.CampBonuses` is a list of two
+- [X] T004 `tests/gamedata/camp_bonus_list_test.lua` (new, fails first): `ns.GameData.CampBonuses` is a list of two
   entries in rank order; entry 1 is `key = "rack"`, `bit = 1`, `aura = 1280341`, `item = 279965` with the twelve
   items 6643, 6644, 6645, 6646, 6647, 8366, 13881, 13891, 21162, 21163, 21164, 21243 set to true; entry 2 is `key =
   "hut"`, `bit = 2`, `aura = 1280342`, `item = 279966` with an empty `items`; keys and bits are distinct, each bit
@@ -633,7 +633,7 @@ No saved data change, no recount of old statistics; one new marker, `VERIFY(V68)
   `Colored`); `OneKeyFishing/UI/Widgets.lua`: `ns.AddColoredLine(tooltip, text, r, g, b, wrap)`; used for the tag line
   of `ns.AddBonusLines`, "Caught in:" and the two fishing gear lines of `UI/ItemHooks.lua`, the "(few lots)" line of
   `Prices.AddTooltipLine` and the minimap tooltip's lines (FR-052).
-- [X] T054 Tests (extended, failing first where the rule is new): `tests/gamedata/camp_bonuses_test.lua` (both
+- [X] T054 Tests (extended, failing first where the rule is new): `tests/gamedata/camp_bonus_list_test.lua` (both
   bonuses name one list; the quest items and their class), `tests/fishing/camp_state_test.lua` (`KnownBonuses(6643)`
   is `{ "rack", "hut" }`, an ordinary fish nil), `tests/fishing/camp_cast_test.lua` (a Bloated fish under the Hut, no
   mask; a second slot under either bonus, none without one, one slot of three pieces, a listed quest item and an
@@ -659,7 +659,7 @@ No saved data change, no recount of old statistics; one new marker, `VERIFY(V68)
   FR-053; `Catalog.BonusShown` in `Catalog/Catalog.lua`, used by `Catalog.Items` and `CatchHere.BonusItems`; tests in
   `tests/catalog/bonus_test.lua` and `tests/ui/here_bonus_test.lua`); the four Bloated fish missing from
   `GameData/ItemKinds.lua` (6644, 6646, 6647, 13891) are containers, with a test that every Bloated fish of the
-  bonuses is (`tests/gamedata/camp_bonuses_test.lua`); the "Chance" column of "What can be caught here" is 110 wide
+  bonuses is (`tests/gamedata/camp_bonus_list_test.lua`); the "Chance" column of "What can be caught here" is 110 wide
   (x 225), the name 195, so French "Peu de données" is no longer cut; on the catalog's item page the chance column
   is 110 too (x 320), the skill column x 250, the name 230.
 
