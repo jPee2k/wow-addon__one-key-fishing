@@ -4,7 +4,7 @@ All notable changes to OneKeyFishing are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.9.1] - 2026-12-09
 
 After this update, restart the game: a `/reload` does not load the addon's new files.
 
@@ -17,6 +17,7 @@ After this update, restart the game: a `/reload` does not load the addon's new f
   progress. The auction house still opens on Buy. Untick **Show the Fish tab on the auction house** on the **Auction
   prices** settings page to remove the tab (the scan stays in the statistics window, the minimap menu and
   `/okf scan`); while Auctionator's prices are in use there is no tab.
+- The bundled catch database now knows 1639 fishing places (36 new) and 11 more items, from the catches players shared.
 
 ## [1.9.0] - 2026-12-08
 

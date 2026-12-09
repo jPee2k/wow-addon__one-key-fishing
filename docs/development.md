@@ -214,8 +214,9 @@ release.
 
 ## Packaging
 
-- The package contains only the TOC, the files it lists, `Bindings.xml`, the player manual `README.md` and the
-  sound files (`.ogg`) under `Media/` from `OneKeyFishing/`, plus `LICENSE` and `CHANGELOG.md` from the root (`tools/addon.mjs`); the root `README.md`
+- The package contains only the TOC, the files it lists (the libraries' Lua files of `Libs/` among them),
+  `Bindings.xml`, the player manual `README.md`, the sound files (`.ogg`) under `Media/` and the libraries' license
+  files with `Libs/README.md` from `OneKeyFishing/`, plus `LICENSE` and `CHANGELOG.md` from the root (`tools/addon.mjs`); the root `README.md`
   stays out (`.pkgmeta` `ignore`).
 - `## Version: @project-version@` is filled in at build time; `package.json` holds the version. An unbuilt addon
   is recognised by the version starting with `@` and shows `dev`.
