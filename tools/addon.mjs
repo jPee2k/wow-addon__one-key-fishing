@@ -20,13 +20,13 @@ export const ROOT_EXTRAS = ["LICENSE", "CHANGELOG.md"];
 
 // The addon's folders, one per area of docs/architecture/ (and of tests/); every TOC file is under one of them.
 export const ADDON_FOLDERS = [
-  "Core", "Locales", "GameData", "Fishing", "Catch", "CatchDB", "Exchange", "Catalog", "UI",
+  "Core", "Locales", "GameData", "Fishing", "Catch", "CatchDB", "Exchange", "Catalog", "Contest", "UI",
 ];
 // The layers (docs/architecture/core.md, "Layers"): a file may use the module tables (`ns.<Name>`) of its own
 // layer and the ones below. Core/Commands.lua is the entry that may open a window, so it sees everything;
 // Core/Debug.lua reports on every module but the UI. What a file defines counts with its folder.
 export const LAYERS = {
-  Core: 0, Locales: 0, GameData: 0, Fishing: 1, Catch: 1, CatchDB: 2, Exchange: 2, Catalog: 2, UI: 3,
+  Core: 0, Locales: 0, GameData: 0, Fishing: 1, Catch: 1, CatchDB: 2, Exchange: 2, Catalog: 2, Contest: 2, UI: 3,
 };
 export const ENTRY_LAYERS = { "Core/Commands.lua": 3, "Core/Debug.lua": 2 };
 // Frames are the UI's; outside UI/ only these make one: the event frame, the secure button and its state handler
@@ -179,7 +179,7 @@ export function privateProblems(text, folder, folderOf) {
 // its subject, never a module of that folder (`fishing/lure_skill_test.lua`, not `fishing/bags_test.lua`).
 export const TEST_FOLDERS = {
   core: "Core", fishing: "Fishing", catch: "Catch", catchdb: "CatchDB", catalog: "Catalog", exchange: "Exchange",
-  ui: "UI", gamedata: "GameData",
+  ui: "UI", gamedata: "GameData", contest: "Contest",
 };
 const TEST_NAME_MESSAGE = "test named after a module of its area; name its subject (docs/development.md)";
 // testPath: relative to tests/ with forward slashes; moduleFiles(folder): the .lua base names of an addon folder.
@@ -214,11 +214,15 @@ export function parseToc(text) {
   return { fields, files };
 }
 
-// The addon's sound files (constitution 1.5.4, spec 013): `.ogg` only, under Media/, packaged without a TOC line.
+// The addon's sound files (constitution 1.5.4, spec 013): `.ogg`, under Media/, packaged without a TOC line.
 // Each master Media/Sounds/<name>.ogg has a copy per volume step in Media/Sounds/Volume<step>/ (npm run sounds),
 // because PlaySoundFile has no volume argument.
 export const MEDIA_DIR = "Media";
 export const SOUNDS_DIR = "Media/Sounds";
+// The addon's textures (constitution 1.9.0, spec 025): `.tga` only, lower-case names, under Media/Textures/, written
+// by npm run textures and packaged without a TOC line.
+export const TEXTURES_DIR = "Media/Textures";
+const TEXTURE_PATTERN = new RegExp(`^${TEXTURES_DIR}/[a-z0-9_]+\\.tga$`);
 export const VOLUME_STEPS = [10, 20, 30, 40, 50, 60, 70, 80, 90];
 
 // Every file under a folder of the addon folder, as forward-slash paths relative to the addon folder, sorted.
@@ -246,8 +250,9 @@ export function mediaFiles(addonDir = ADDON_DIR) {
   return filesUnder(addonDir, MEDIA_DIR);
 }
 
-// The rules for Media/ (npm run check): only .ogg files; a master in Media/Sounds/ has all its volume steps; a step
-// has its master. files: forward-slash paths relative to the addon folder. Returns [{ file, message }].
+// The rules for Media/ (npm run check): .ogg sounds, and .tga textures in Media/Textures/ only; a master in
+// Media/Sounds/ has all its volume steps; a step has its master. files: forward-slash paths relative to the addon
+// folder. Returns [{ file, message }].
 export function mediaProblems(files) {
   const problems = [];
   const set = new Set(files);
@@ -255,11 +260,15 @@ export function mediaProblems(files) {
   const stepPattern = new RegExp(`^${SOUNDS_DIR}/Volume(\\d+)/([a-z0-9_]+\\.ogg)$`);
   const masterPattern = new RegExp(`^${SOUNDS_DIR}/([a-z0-9_]+\\.ogg)$`);
   for (const file of files) {
-    if (!file.startsWith(`${MEDIA_DIR}/`)) {
+    if (!file.startsWith(`${MEDIA_DIR}/`) || TEXTURE_PATTERN.test(file)) {
       continue;
     }
-    if (!file.endsWith(".ogg")) {
-      problems.push({ file, message: "only .ogg sound files (lower-case extension) belong in Media/" });
+    if (file.toLowerCase().endsWith(".tga")) {
+      problems.push({ file, message: "a texture is a lower-case .tga in Media/Textures/ (npm run textures)" });
+      continue;
+    }
+    if (!file.endsWith(".ogg") || file.startsWith(`${TEXTURES_DIR}/`)) {
+      problems.push({ file, message: "only .ogg sounds and .tga textures (lower-case extension) belong in Media/" });
       continue;
     }
     const master = file.match(masterPattern);
@@ -343,7 +352,8 @@ export function libsProblems(tocFiles, files) {
 // Every packaged file: `from` is relative to the repository root, `to` to the addon folder in the package.
 export function packageEntries(tocText, media = mediaFiles(), libs = libsFiles()) {
   const addonFiles = [TOC, ...parseToc(tocText).files, ...ADDON_EXTRAS,
-    ...media.filter((file) => file.toLowerCase().endsWith(".ogg")), ...libsExtras(libs)];
+    ...media.filter((file) => file.toLowerCase().endsWith(".ogg") || TEXTURE_PATTERN.test(file)),
+    ...libsExtras(libs)];
   return [
     ...addonFiles.map((file) => ({ from: `${ADDON}/${file}`, to: file })),
     ...ROOT_EXTRAS.map((file) => ({ from: file, to: file })),

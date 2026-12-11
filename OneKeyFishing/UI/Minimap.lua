@@ -26,6 +26,10 @@ local function OpenMenu(owner)
         root:CreateButton(L["Statistics"], ns.StatsFrame.OpenStats)
         root:CreateButton(L["Catalog"], function() ns.StatsFrame.OpenCatalog() end)
         root:CreateButton(L["Best places"], ns.StatsFrame.OpenBest)
+        -- The Extravaganza's window, its status in the entry (spec 025); none before a restart after the update.
+        if ns.ContestWindow and ns.Contest and ns.Contest.IsOn() then
+            root:CreateButton(ns.Contest.Status().line, function() ns.ContestWindow.Open() end)
+        end
         root:CreateButton(L["Settings"], ns.SettingsUI.Open)
         -- A button whose text says what a click does, like the fishing mode entry above.
         root:CreateButton(ns.Sound.IsEnabled() and L["Turn fishing sounds off"] or L["Turn fishing sounds on"],
@@ -84,6 +88,11 @@ local function ShowTooltip(owner)
         local text = session.catches == 1 and (L["Session: 1 catch, %s"]):format(time)
             or (L["Session: %d catches, %s"]):format(session.catches, time)
         AddLine(text, 1, 1, 1)
+    end
+    -- The Extravaganza within a day of its start, during it and its turn-in hour (spec 025).
+    local contestLine = ns.Contest and ns.Contest.TooltipLine()
+    if contestLine then
+        AddLine(contestLine, 1, 0.82, 0)
     end
     -- In fishing mode: the likely catches of this place (specs/005-catch-catalog, FR-018).
     local chances = ns.Catalog.MinimapLines()

@@ -293,6 +293,37 @@ vendor price and your auction prices) times the catches an hour of casting bring
   gold, and how many players the numbers come from.
 - `/okf best` opens the tab; the minimap button's menu has **Catalog** and **Best places** next to **Statistics**.
 
+## Stranglethorn Fishing Extravaganza
+
+Every Sunday from 14:00 to 16:00 realm time, schools of fish show along the coast of Stranglethorn Vale. Catch 40
+Speckled Tastyfish and bring them to Riggle Bassbait in Booty Bay: the first 250 players of each game mode win the
+Arcanite Fishing Pole, an Extravagant Extravaganza Coin and the title Master Angler. Riggle takes fish until 17:00.
+The addon helps on any character with Fishing; nothing of it plays a game action for you.
+
+- **Notices**: a day, an hour, 30 minutes and 5 minutes before the start (the last one in red), the start, the first
+  winner (red: the prizes are going) and the end. Each comes once per contest, also over several characters, as a
+  notification and a chat line; the chat line's **[Extravaganza]** link opens the contest window. They wait while
+  you are in a dungeon or a fight. The schedule follows the game's calendar when it lists the contest.
+- **The counter**: during the contest in Stranglethorn Vale, two lines under the indicator and in the compact
+  statistics: "Tastyfish 12/40" and, after a few fish, about how long to 40 at your pace and the time left (red when
+  your pace will not make it). At 40 it turns green: "Bring them to Riggle".
+- **At 40**: a loud notification, and a map pin on Riggle Bassbait with the minimap's arrow (once per contest; the
+  game asks before it replaces a pin of your own).
+- **Rare fish**: a rare contest fish gets a loud notification with what Fishbot 5000 gives for it; it expires in 4
+  hours. The win gets "You are this week's Master Angler!", and the compact statistics show until when the title
+  lasts.
+- **Catch areas**: on the contest day the world map, the battlefield map and the minimap show where players of the
+  addon caught Speckled Tastyfish, from green (the most) through yellow and orange to red (few); paler areas come
+  from one player only. The areas come from the bundled and the shared catch database.
+- **The window** (the minimap menu's **Extravaganza** entry, `/okf event` or the chat link): **Contest** shows the
+  next contest or the time left, your progress, a checklist (Fishing skill, a pole, lures, free bag slots) and
+  where to fish: Riggle, Jang and Fishbot 5000 with map pins, then the places by how many Tastyfish were caught
+  there. **Guide** explains the rules, the preparation, the rare fish and the rewards.
+- **Settings**: the **Extravaganza** page. **Extravaganza helper** turns all of it off (the window and `/okf event`
+  still work); each row turns off one part: the notices before the start or during the contest, the counter under
+  the indicator or in the compact statistics, the pin at 40, the catch areas, and whether the areas show on contest
+  day or always.
+
 ## Camp bonus
 
 A **Fishing Rack** or a **Fishing Hut** placed by a campfire gives you and your group a fishing buff for an hour
@@ -530,7 +561,7 @@ is open.
 **Options → AddOns → OneKeyFishing → Notifications**. Every notification is a short line that rises and fades.
 
 - **Colours**: yellow for the ordinary ones (a catch, nothing caught, the map pin), green for good news (a new trophy,
-  a Fishing rank you can learn), red for warnings (the skill cap, a camp bonus ending or ended, Luremaster without a
+  a Fishing rank you can learn, the Extravaganza's 40 Tastyfish, rare fish and win), red for warnings (the skill cap, a camp bonus ending or ended, Luremaster without a
   lure, a map pin the game refused).
 - **Position**: the notifications show at the top of the screen. **Move notifications** closes the
   settings and shows a sample (`/okf toasts` shows it too): drag it where you want them, **Reset** puts it back at
@@ -574,11 +605,13 @@ fishing mode is still on. Every game setting the page changes is put back when f
 
 - **Left-click**: toggle fishing mode.
 - **Shift+Left-click**: statistics.
-- **Right-click**: a menu with every action (mode, statistics, the catch catalog, the best places, settings, the fishing sounds on or off, auction scan,
+- **Right-click**: a menu with every action (mode, statistics, the catch catalog, the best places, the
+  [Extravaganza](#stranglethorn-fishing-extravaganza) window with its status, settings, the fishing sounds on or off, auction scan,
   a map pin for the next Fishing rank when it has a place, reset indicator position, debug report).
 - **Drag**: move the button around the minimap.
 - The tooltip shows the mode, your Fishing skill and the next rank, the session time, your key bindings and short
-  instructions; in fishing mode also the most likely catches of the place you stand at. The button is grey while
+  instructions; in fishing mode also the most likely catches of the place you stand at; from a day before the
+  Extravaganza until its turn-in ends, its status. The button is grey while
   fishing mode is off.
 
 The same entry is in the Addon Compartment (the addons button next to the minimap).
@@ -621,6 +654,8 @@ The same entry is in the Addon Compartment (the addons button next to the minima
 - **Auction prices**: a page of its own: **Use auction prices for catch value**, **Take prices from
   Auctionator**, the price source in use and the counts of your catches; see [Auction prices](#auction-prices).
 - **Import and export**: a page of its own, see [Import and export](#import-and-export).
+- **Extravaganza**: a page of its own, the last one, see [Stranglethorn Fishing
+  Extravaganza](#stranglethorn-fishing-extravaganza).
 
 ## Commands
 
@@ -635,6 +670,7 @@ Typing commands is optional: everything is also available from the menus. `/onek
 | `/okf config` | open the settings |
 | `/okf best` | open the best places to fish |
 | `/okf catalog` | open the catch catalog; `/okf catalog <name or item link>` searches or opens that item |
+| `/okf event` | print the Stranglethorn Fishing Extravaganza's status and open its window |
 | `/okf scan` | scan auction prices of the catch catalog's items (the auction house must be open; not while the prices come from Auctionator) |
 | `/okf share` | show the state of the shared catch database; `/okf share export` and `/okf share import` open the Import and export page |
 | `/okf sound` | open the Sound effects settings |

@@ -79,13 +79,14 @@ local function IsAt(point, pin)
 end
 
 -- Sets the game's map pin at target ({ mapID, x, y }) with the game's tracking (the minimap's arrow) and a toast; the
--- world map stays closed (research R5 of spec 009). A pin the player set is replaced only after a question. Only on
--- the player's click.
-function MapPin.Set(target, placeName)
+-- world map stays closed (research R5 of spec 009). A pin the player set is replaced only after a question. On the
+-- player's click, or (auto true) once by the Extravaganza helper at 40 Tastyfish (spec 025 R11): MAP_PIN_SET then
+-- carries true, also when the game refused the pin, and the toast stays silent (the player clicked nothing).
+function MapPin.Set(target, placeName, auto)
     local function Apply()
         -- A pin set without opening the map leaves the map untainted for a later fight (R14, seen in game 2026-11-07).
         if not C_Map.SetUserWaypoint(UiMapPoint.CreateFromCoordinates(target.mapID, target.x, target.y)) then
-            ns.Fire("MAP_PIN_SET", nil)
+            ns.Fire("MAP_PIN_SET", nil, auto == true or nil)
             return
         end
         -- Super tracking the user waypoint gives the minimap's edge arrow; the arrow on screen depends on the game's
@@ -94,7 +95,7 @@ function MapPin.Set(target, placeName)
             C_SuperTrack.SetSuperTrackedUserWaypoint(true)
         end
         ns.charDB.pin = { mapID = target.mapID, x = target.x, y = target.y }
-        ns.Fire("MAP_PIN_SET", placeName)
+        ns.Fire("MAP_PIN_SET", placeName, auto == true or nil)
         -- No OpenWorldMap: a map opened from addon code is tainted and fails in a later fight (seen in game).
     end
     -- Replaced without asking: the addon's last pin, or a pin already at this place (set through the chat link).

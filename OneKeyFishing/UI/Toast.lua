@@ -296,10 +296,27 @@ ns.On("CAMP_BONUS_WARNING", Warn)
 -- Luremaster without a lure at hand (Fishing/Luremaster.lua, spec 028, which checks its setting).
 ns.On("LURE_WARNING", Warn)
 
+-- A notice of the Extravaganza helper (Contest/, spec 025 R12), which checks its switches: the toast in its kind's
+-- colour; the warning sound for the warning kind or when the notice asks for it (the own win, a gain). The rare sound
+-- is Fishing/Sound.lua's.
+ns.On("CONTEST_NOTICE", function(text, kind, sound)
+    if kind == "warning" then
+        Warn(text)
+        return
+    end
+    ns.Toast(text, kind)
+    if sound == "warning" then
+        ns.Sound.PlayWarning()
+    end
+end)
+
 -- Core/MapPin.lua set the game's map pin at placeName, or the game refused it (nil): the answer to a click, so no
--- switch; the refusal is red but plays no warning sound (the player is looking already, spec 034 clarifications).
-ns.On("MAP_PIN_SET", function(placeName)
-    if placeName then
+-- switch; the refusal is red but plays no warning sound (the player is looking already, spec 034 clarifications). The
+-- contest's automatic pin at 40 (auto true, spec 025 R11) shows no toast: its own notice already says where to go.
+ns.On("MAP_PIN_SET", function(placeName, auto)
+    if auto then
+        return
+    elseif placeName then
         ns.Toast((L["Map pin: %s. Open the world map to see it."]):format(placeName), "default")
     else
         ns.Toast(L["The game did not accept the map pin."], "warning")

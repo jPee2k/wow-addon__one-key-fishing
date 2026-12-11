@@ -31,7 +31,7 @@ button, agreed in the same quiz, is spec 038, not this one.
   Angler quest and the title; the bags' Tastyfish. It cannot tell another player's win, the number of winners, nor
   where or how often a school appears.
 - **What the addon already has**: the catch database with every player's catches by place (Speckled Tastyfish in 17
-  cells of Stranglethorn Vale, 1505 in the bundled data), the catalog's place lists with pins, the fishing mode
+  cells of Stranglethorn Vale, about 1500 in the bundled data), the catalog's place lists with pins, the fishing mode
   indicator with the session timer, the compact statistics view (spec 036), three kinds of toasts with their sounds and
   the Notifications page (spec 034), the map pin with the minimap's arrow, the minimap button with its menu and tooltip.
 - **The harvest's input** keeps each player's own point per place: on Stranglethorn Vale 106 player places are at least
@@ -206,8 +206,8 @@ that it expires in 4 hours. Turn in the Master Angler quest: a loud toast says t
 2. **Given** the catch of Rockhide Strongfish, **Then** the same toast without a reward.
 3. **Given** the turn-in of the Master Angler quest, **Then** a loud toast "You are this week's Master Angler!" with the
    warning sound (by its switch), anywhere.
-4. **Given** the first yell of Riggle Bassbait heard during the contest, **Then** a toast "The first winner is
-   announced" with the warning sound, once per contest; the window counts the yells heard.
+4. **Given** the first yell of Riggle Bassbait heard during the contest, from 5 minutes after the start, **Then** a
+   toast "The first winner is announced" with the warning sound, once per contest; the window counts the yells heard.
 
 ---
 
@@ -243,7 +243,7 @@ tooltip line comes, the minimap menu has no "Extravaganza" entry, and `/okf even
   contest's fishing time for the pace; the next contest starts them anew.
 - **A login during the contest** gives the start notice (if not shown yet for this contest) instead of the missed
   thresholds; a login in the turn-in hour gives nothing but the window's status.
-- **Several characters**: notices once per account and contest; the counter, the pace and the win are the character's.
+- **Several characters**: notices once per account, realm and contest; the counter, the pace and the win are the character's.
 - **Riggle's yells while the player is elsewhere**: unheard, so no first winner toast; the window says the winners are
   those heard on the player's layer.
 - **A yell's sender hidden** (chat lockdown in an instance): ignored; Stranglethorn's open world is not in lockdown.
@@ -279,10 +279,11 @@ tooltip line comes, the minimap menu has no "Extravaganza" entry, and `/okf even
 
 - **FR-004**: The helper MUST give a notice at 1 day, 1 hour, 30 minutes and 5 minutes before the start, as a toast and
   a chat line each; the 5 minute notice MUST play the warning sound when the warning sound is on.
-- **FR-005**: Each threshold MUST be shown once per account and contest, survive a `/reload` and a relog, and not be
+- **FR-005**: Each threshold MUST be shown once per account, realm and contest, survive a `/reload` and a relog, and not be
   caught up when missed; a login after one threshold and before the next MUST give one notice with the time left.
 - **FR-006**: During the contest the helper MUST give a notice at the start, one "The first winner is announced" at the
-  first yell of Riggle Bassbait (told by his NPC ID, not by the text) heard during the contest, with the warning sound,
+  first yell of Riggle Bassbait (told by his NPC ID, not by the text) heard from 5 minutes after the start to the end
+  (his yell at the start is not a winner's), with the warning sound,
   once per contest, and one at the end saying the schools are gone and Riggle takes fish one more hour.
 - **FR-007**: Notices MUST come only on a character that knows Fishing.
 - **FR-008**: A notice due while the player is in a dungeon, a raid, a battleground or a fight MUST wait until the
@@ -360,7 +361,7 @@ tooltip line comes, the minimap menu has no "Extravaganza" entry, and `/okf even
 
 - **Contest**: one Sunday's contest: start, end, turn-in end, whether the calendar confirmed it; identifies "this
   contest" for the once-only notices, the pin and the pace.
-- **Notice state**: per account and contest, which thresholds and contest notices were shown; per contest, whether the
+- **Notice state**: per account, realm and contest, which thresholds and contest notices were shown; per contest, whether the
   first winner and the pin were done; a notice waiting for the player to leave an instance or a fight.
 - **Contest progress** (per character): Tastyfish held, the contest's fishing time for the pace, the winners heard, the
   win and the title's end.
@@ -396,8 +397,9 @@ tooltip line comes, the minimap menu has no "Extravaganza" entry, and `/okf even
 - Riggle's yells carry his NPC ID in the sender's identity and are not hidden in open-world Stranglethorn; during the
   contest his first yell is a winner's (the start yell comes at 14:00 by the clock and is not counted as a winner).
 - Riggle accepts fish until 17:00 (Classic; to check in game).
-- Riggle, Jang and Fishbot 5000 stand on Booty Bay's dock at about 27.4, 76.8 / 27.6, 77.6 / 26.7, 76.3 (sources
-  differ; the exact points are checked in game).
+- Riggle, Jang and Fishbot 5000 stand on Booty Bay's dock: Riggle at about 27.6, 77.6 or 27.4, 76.8 (the sources
+  differ), Jang at about 26.7, 76.3; Fishbot 5000 has no source of its own and stands near Riggle. The exact points are
+  checked in game.
 - The title "Master Angler" and the turn-in of the Master Angler quest can be read at any time; the title's end comes
   from its aura out of combat.
 - The players of the addon fish where the schools are, so where they caught the most is where to fish; the game records

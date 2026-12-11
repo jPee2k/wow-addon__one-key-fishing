@@ -20,7 +20,8 @@ reassigned state (`version`, `ownItems`, `ownIndex`, `poolData`, `others`, `froz
 ## Places and recording
 
 - A place is `<mapID>:<range>:<cell>`: the map as `C_Map.GetBestMapForUnit` returns it,
-  `min(4, floor(base rank / 75))`, and a 10x10 grid cell (`"x"` without a position).
+  `min(4, floor(base rank / 75))`, and a 10x10 grid cell (`"x"` without a position): its column and row digits
+  (`CatchDB.CellXY(cell)`, the side `CatchDB.GRID`; spec 025 reads them for the contest map).
 - A continent is never a place (spec 011): where the game reports a map of type Continent or above (a cave, such
   as the one before Wailing Caverns, gives Kalimdor 1414), `CatchDB.GetCurrentPlace` takes the zone under the
   player's point (`C_Map.GetMapInfoAtPosition`, The Barrens 1413) and reads the cell and position on it. Without a
@@ -44,6 +45,10 @@ reassigned state (`version`, `ownItems`, `ownIndex`, `poolData`, `others`, `froz
 - `ns.SeedData` is the seed written by `npm run harvest` ([development.md](../development.md)).
 - Its `absorbed[id][epoch] = seq` names every unit it holds and up to which seq (`CatchDB.AbsorbedSeq`,
   `IsAbsorbed`).
+- Its `contest` table (spec 025): `{ map = 1434, grid = 50, squares = { [row * 50 + col] = { t, p } } }`, the
+  Extravaganza's contest map built by the harvest (`tools/harvest.mjs` `contestSquares`: the contest points of the
+  included records, with the reset filter and the player weights, `t` rounded to one decimal, `p` the players); read
+  only by `Contest/Map.lua` ([contest.md](contest.md)), which adds the run-time part.
 
 ## Rolling the own record
 
@@ -117,6 +122,14 @@ For the catch catalog ([catalog.md](catalog.md), `specs/005-catch-catalog`):
   builds it before it writes a catch, adds each new item and, after the write, fires
   `ITEM_FIRST_CAUGHT(itemID, castID)` once per new item (ascending by ID), so the first catch is seen even when no
   view built the set yet. A cast without a place is not settled, so it brings no new item.
+- The counted records of one map (spec 025, for the contest map): `CatchDB.EachCountedRecord(mapID, fn)` calls
+  `fn(cells, id, inSeed, own)` once per player ID (`inSeed`: the seed holds an older epoch of that player; `own`: the
+  character's own ID) with that map's cells (every skill range) of the own record (with the frozen own
+  records) or of the records `CountedOthers()` holds, the reset filter applied, the same sources as the views' `"all"`;
+  the others through the map's entries of the index (`byPrefix`), the own records walked whole, no frame steps. `CatchDB.CappedSum(amounts, base, players)` sums the other
+  players' amounts with the views' player weights (`WeightFactors`: `base`, the seed's and the own amount, is never
+  capped but counts in the whole; `players` all the players, the seed's included, default the amounts') and gives
+  the capped total.
 - The own-cells index: the keys of `mine`, the own record and the frozen own records by `"<mapID>:<range>"`, built
   on first use and grown by `Settle`, so a map's sum no longer walks every own cell. Dropped on a roll, at login and
   on a `SHARED_DATA_CHANGED` without keys or naming an own record (data written past `Settle` needs one).

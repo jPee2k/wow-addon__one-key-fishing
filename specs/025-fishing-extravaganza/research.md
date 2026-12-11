@@ -57,8 +57,9 @@ read from the client's FrameXML and API documentation (build 70685, identical to
 
 - **Decision**: `Contest.TimeText(epoch)` gives the clock's text: with `GetCVarBool("timeMgrUseLocalTime")` the local
   time (`date("*t", epoch)`), else the realm wall time (epoch plus the realm offset of R2); 24 hours with
-  `timeMgrUseMilitaryTime`, else "2:00 PM" from the game's own format strings (`TIME_TWELVEHOURPM` and `AM`, read at
-  run time). `Contest.DayText` adds the weekday from the game's `CALENDAR_WEEKDAY_NAMES` (localized by the client).
+  `timeMgrUseMilitaryTime`, else "2:00 PM". `Contest.DayText` adds the weekday. As built after the review of
+  2026-12-11: the weekday names and the 12 hour formats are the addon's texts (`ns.L`), not the client's globals
+  (`CALENDAR_WEEKDAY_NAMES`, `TIME_TWELVEHOURPM`), which follow the client's language, not the addon's.
   Countdowns: `Contest.CountdownText(seconds)`: "in 2 d 5 h", "in 3 h 20 min", "in 30 min" through `ns.L`.
 - **Why**: FR-003; the two CVars are the game clock's own settings (`GameTime_GetTime`, §12). Weekday names from the
   client avoid nine new texts.
@@ -69,7 +70,7 @@ read from the client's FrameXML and API documentation (build 70685, identical to
 
 - **Decision**: thresholds `d1` (24 h), `h1` (1 h), `m30`, `m5` before the start. A check runs at login (after 5 s, as
   `Skill.lua` does [Addon]), on a 15 s ticker while a threshold is within the next hour, and on each held notice's
-  release (R8). Per contest ID the account keeps the keys shown (`db.contest.shown`). Due = the time left is at or under
+  release (R8). Per realm and contest ID the account keeps the keys shown (`db.contest[realm].shown`). Due = the time left is at or under
   a threshold not shown yet. When several are due at once (a login), only the **nearest** one is shown, with the true
   time left ("in 3 h"), and every due key is marked shown, so the missed ones are not caught up (FR-005). Each is a toast
   (`default` kind; `m5` the `warning` kind: red with the warning sound by its switch) and a chat line with the window's
@@ -149,7 +150,8 @@ read from the client's FrameXML and API documentation (build 70685, identical to
   fight). Removed by the player, the pin stays removed (`pinned` is true); the window's Riggle row pins on a click.
   The automatic pin passes `MapPin.Set(target, placeName, true)` (a new third argument `auto`), which fires
   `MAP_PIN_SET(placeName, true)`: `UI/Toast.lua` shows no "pin set" toast for it (the 40 toast already says to go to
-  Riggle); a refusal (`MAP_PIN_SET(nil)`) still shows its red line. A click keeps today's behaviour.
+  Riggle); a refusal of the automatic pin is silent too (`MAP_PIN_SET(nil, true)`; as built after the review of
+  2026-12-11: the player clicked nothing), a refused click keeps its red line. A click keeps today's behaviour.
 - **Why**: FR-012; `MapPin.Set` already sets the minimap's arrow (super tracking) [Addon]. Not a game action
   (constitution I lists casts, hooks, lures, items and gear): a map waypoint is the player's own marker in the UI, set
   once in answer to the count in the bags, as the next-rank pin of spec 024 is offered; no timed or chained action
@@ -162,9 +164,10 @@ read from the client's FrameXML and API documentation (build 70685, identical to
   the kind's colour (`gain` for 40, the rare fish and the win; `warning` for the 5 minute threshold and the first
   winner, which plays the warning sound as every red notice does [Addon]), and `Fishing/Sound.lua` plays the rare loot
   sound for `sound == "rare"` under its own rule (fishing mode, fishing sounds on) [Addon]. The 40 toast asks for
-  `"rare"`; a rare fish toast asks for nothing when the loot's quality is Uncommon or better (the rare sound already
-  plays by `FISH_CAUGHT` [Addon], once) and for `"rare"` when it is lower or not known (Rockhide Strongfish 19808 is
-  hidden: its quality is not in the client's data); the win asks for `"warning"`, which `UI/Toast.lua` plays through `Sound.PlayWarning` even with the
+  `"rare"`; the first rare fish toast of a loot asks for `"rare"` with the cast's ID, and `Fishing/Sound.lua` plays
+  the rare sound once a cast, whether the catch itself already asked for it (an Uncommon or better item, a new
+  trophy) or not (as built after the review of 2026-12-11: Rockhide Strongfish 19808 is hidden, its quality not in the
+  client's data); the win asks for `"warning"`, which `UI/Toast.lua` plays through `Sound.PlayWarning` even with the
   `gain` kind. The rare fish: `FISH_CAUGHT` with an item of `GameData.Extravaganza.RARE` (the item link of the loot names
   it, so the hidden Rockhide Strongfish has its name too, memory "hidden items"); the reward by
   `C_Item.GetItemNameByID`, an item link when it is loaded. The win: `QUEST_TURNED_IN` with quest 8193 (not secret,
@@ -193,7 +196,7 @@ read from the client's FrameXML and API documentation (build 70685, identical to
 ## R14. The window: `UI/ContestWindow.lua`, two tabs
 
 - **Decision**: a window of its own (`ns.CreateWindow`, `ns.SetupWindow` with a global name for Escape [Addon]), about
-  560 x 520, never opened by itself: `ContestWindow.Toggle(tab)` from the minimap menu, `/okf event` and the chat link.
+  560 x 520, never opened by itself: `ContestWindow.Open(tab)` from the minimap menu (the last tab), `/okf event` and the chat link ("Contest").
   Tabs "Contest" and "Guide" (the window's own two tab buttons, the last one kept for the session). "Contest": status
   (`Contest.Status()`: phase, countdown, start text), progress (`Contest.Counter()`, rare fish held, winners heard "on
   your layer", "Master Angler until"), the checklist (`Contest.Checklist()`: four rows `{ ok, text, advice }`), "Where to
@@ -247,10 +250,13 @@ read from the client's FrameXML and API documentation (build 70685, identical to
     the views count that the seed does not hold (`CountedOthers()` and the own record, the rule of `CatchDB/Index.lua`
     [Addon]; the absorbed units are skipped by `CatchDB.IsAbsorbed`). The summed views (`QueryCells`, `Query`) give no
     per-record cells, and no other folder may read `CatchDB.private`, so `CatchDB/Views.lua` gains
-    `CatchDB.EachCountedRecord(mapID, fn)`: `fn(cells)` once per counted record of another player that the seed does not
-    absorb (`CountedOthers()`) and once for the own record, with that record's cells on `mapID`. The run-time part is weighted per square among its
-    own players only and added to the seed's square (`p` grows by them). Built once, in frame steps after login like the
-    catalog's index, and again when `CatchDB.MapStamp(1434)` changes [Addon].
+    `CatchDB.EachCountedRecord(mapID, fn)`: `fn(cells, id)` (as built: `fn(cells, id, inSeed, own)`) once per player ID, for the counted records of other
+    players that the seed does not absorb (`CountedOthers()`) and for the own records, with that player's cells on
+    `mapID`, and `CatchDB.CappedSum(amounts, base, players)`, the views' player weights. The run-time part is weighted
+    per square as the views weight (the seed's and the own points never capped, all the square's players counted;
+    as built after the review of 2026-12-11) and added to the seed's square (`p` grows by them). Built on first use and again when
+    `CatchDB.MapStamp(1434)` changes [Addon]; as built (2026-12-11) no frame steps are needed: the others are read
+    through the index's entries of map 1434 (`byPrefix`), a few hundred cells at most.
 - **Why**: §17; counts, not chances (§14); the run-time weighting cannot see the seed's players, so it is applied to the
   added part only (a small error the author accepted with "no exchange change").
 - **Alternatives**: one circle per cell (the cell's average point lands on land, §16); 25 x 25 (too coarse: a square
@@ -258,8 +264,10 @@ read from the client's FrameXML and API documentation (build 70685, identical to
 
 ## R18. The settings page "Extravaganza": `UI/ContestSettings.lua`
 
-- **Decision**: a page of its own through `SettingsUI.AddPage` (as `UI/TransferPage.lua` does [Addon]), after "Auction
-  prices". Rows (account settings, all on by default): `contestHelper` (the main switch), `contestBefore`,
+- **Decision**: a page of its own through `SettingsUI.AddPage` (as `UI/TransferPage.lua` does [Addon]), the last page,
+  after "Import and export": `AddPage` appends after the addon's own pages in TOC order, and `UI/ContestSettings.lua`
+  comes after `UI/TransferPage.lua`. A place right after "Auction prices" would need a change in `UI/Settings.lua`
+  for no player need. Rows (account settings, all on by default): `contestHelper` (the main switch), `contestBefore`,
   `contestDuring`, `contestIndicator`, `contestCompact`, `contestPin`, `contestAreas`, and `contestAreasWhen` (`"day"`
   default, `"always"`) as two radio rows. Each row writes its key and fires `SETTINGS_CHANGED(key)`, as the main page's
   toggles do [Addon]; the main switch greys the others (their values kept). The areas' row tooltip holds the legend.
@@ -324,7 +332,8 @@ read from the client's FrameXML and API documentation (build 70685, identical to
   [19806] = 19971, [19808] = false }`, `NPCS = { riggle = { id = 15077, x, y }, jang = ..., fishbot = ... }` (the points
   of §2 and §12, V110), `PRIZES` (276272-276275, 19979), `COIN = 274026`, `COIN_BAGS` (276278-276280 with 1, 5, 10),
   `POLE = 19970`, `SKILL_ADVISED = 225`, `FREE_SLOTS = 4`, `SCHEDULE = { weekday = 1, hour = 14, minute = 0, hours = 2,
-  turnIn = 1, dayFrom = 13 }`, `THRESHOLDS`, `WINNER_AFTER = 300`, `GRID = 50`.
+  turnIn = 1, dayFrom = 13 }`, `THRESHOLDS`, `WINNER_AFTER = 300`, `GRID = 50` (as built after the review of
+  2026-12-11, the helper's tuning, `dayFrom` to `GRID` and `FREE_SLOTS`, lives in `Contest/`; GameData keeps the game's facts).
 - **Why**: one place for every number of the contest; the tests read the same table.
 
 ## R25. What is not built

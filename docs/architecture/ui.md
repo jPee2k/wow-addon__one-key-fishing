@@ -289,6 +289,48 @@ The "Catch catalog" page (`specs/005-catch-catalog`, contracts/ui.md), drawn fro
   `Share.Import`. An `OnUpdate` while shown polls `Share.TransferState()` for the hint (instructions, progress, the
   counts or the error). `SettingsUI.OpenTransfer(choice)` opens the page on a choice (`/okf share import|export`).
 
+## Extravaganza (spec 025)
+
+The frames of the Stranglethorn Fishing Extravaganza helper; the data and rules are `ns.Contest`
+([contest.md](contest.md)). Each one checks `ns.Contest` first: a file an update adds loads only after a game restart.
+
+- `UI/ContestWindow.lua` (`ns.ContestWindow`, `OneKeyFishingContestFrame`): opened only by the player (the minimap
+  menu's entry, `/okf event`, the link `addon:OneKeyFishing:event` in a notice's chat line, which the client hands to
+  `EventRegistry`'s `"SetItemRef"`, `VERIFY(V112)`). Two tabs (`ns.CreateTabs`), the last one kept for the session:
+  the minimap menu opens on it, `/okf event` and the chat link on "Contest" (`ContestWindow.Open(tab?)`).
+  "Contest": `Contest.Status().text`, the progress (the counter during the contest, the rare fish in the bags, the
+  winners heard, "Master Angler until"), the checklist's four rows with their advice, and "Where to fish": a
+  `ns.PlaceList` with the one zone 1434 open, the three NPC rows with their pins first, then `Contest.Places()` in the
+  bands' colours (or "No contest data yet"). "Guide": the rules, the preparation, the rare fish and the rewards in
+  paragraphs, item icons (tooltips, chat links), where the NPCs stand. A 1 s tick redraws the status and the progress, and
+  every 10 s, on `CONTEST_CHANGED` and on opening the whole Contest tab (the checklist walks the bags, the list sorts
+  the spots; `ContestWindow.Refresh(retain, light)`), the list's scroll kept. Every text is built when drawn, never at load time.
+- `UI/ContestMapLayer.lua` (`ns.ContestLayer`): a data provider of the world map and the battlefield map
+  (`AddProvider`, `VERIFY(V113)`; out of combat, owed until the fight ends) that draws one pin with a soft round
+  texture per square of `Contest.Squares()` on map 1434, tinted by `Contest.Band`, paler for one player
+  (`VERIFY(V115)`: size and opacity); and a minimap overlay (a child of `Minimap` with its mask, `VERIFY(V114)`) placed
+  in yards from `GetMapWorldSize`, the view radius and the facing when the minimap rotates. Shown while
+  `Contest.AreasShown()`; follows `CONTEST_CHANGED`, `SETTINGS_CHANGED`, the zoom and the zone. The texture is
+  `Media/Textures/contest_area.tga`, written by `npm run textures` ([development.md](../development.md)).
+  `ContestLayer.COLORS` (band -> `{ r, g, b }`) are the bands' colours, read by the window's list and the settings
+  page's legend too.
+- `UI/ContestSettings.lua`: the "Extravaganza" page through `SettingsUI.AddPage`, the last page (after "Import and
+  export", TOC order): the main switch, then `contestBefore`, `contestDuring`, `contestIndicator`, `contestCompact`,
+  `contestPin`, `contestAreas` and "When" as two radio rows (`contestAreasWhen`); each row writes its key and fires
+  `SETTINGS_CHANGED(key)`; the main switch greys the others (their values kept), the areas' switch greys "When"; the
+  areas' tooltip holds the bands' legend.
+- `UI/Indicator.lua`: two lines under the session time (in its place with the timer off), `Contest.CounterLines()`
+  while `Contest.ShowsCounter("indicator")`, green at 40, the forecast red when late; filled every second and at once
+  on `SETTINGS_CHANGED` and `CONTEST_CHANGED`.
+- `UI/StatsCompact.lua`: up to two lines under the numbers (the counter while `ShowsCounter("compact")`, "Master
+  Angler until <day, time>" while `Contest.TitleUntil()`); the window grows by a line each (`StatsCompact.Height()`:
+  `HEIGHT` and 14 px a line; `StatsCompact.Tick()` says when the height changed, and the window is kept on the
+  screen).
+- `UI/Minimap.lua`: the menu's entry after "Best places" (`Contest.Status().line`, with the main switch on) opens the
+  window; the tooltip's line `Contest.TooltipLine()`.
+- `UI/Toast.lua` hears `CONTEST_NOTICE` (the kind's colour, the warning sound for the warning kind or
+  `sound == "warning"`, shown with catch notifications off) and shows no "pin set" toast for `MAP_PIN_SET(name, true)`.
+
 ## Other frames
 
 - The minimap button's menu takes entries added at runtime: `ns.MinimapMenu.AddEntries(fn)`, each `fn(root)` run
@@ -305,7 +347,7 @@ The "Catch catalog" page (`specs/005-catch-catalog`, contracts/ui.md), drawn fro
   dragging, top-level so that a click raises the window with its children, and the close button, the template's
   or a new one, whose click hides the frame directly: the game's own script goes through `HideUIPanel`, which
   refuses addon code in combat), `ns.CreateButton` (the panel button, which grows to its
-  text on every `SetText`), `ns.CreateText`, `ns.ItemDisplay` (an item's link and icon), `ns.ShowItemTooltip(owner,
+  text on every `SetText`), `ns.CreateText`, `ns.ItemDisplay` (an item's link and icon; in `Core/Data.lua`), `ns.ShowItemTooltip(owner,
   itemID, withPrice, bonus)` (item tooltip with the addon's auction price, `Prices.AddTooltipLine`, and with a bonus
   table `ns.AddBonusLines` after the item's own lines), `ns.AddColoredLine(tooltip, text, r, g, b, wrap)` (spec 020
   decision 34: `AddLine` with the text in `ns.ColoredText` and the colour arguments, so a reset of the line colours
@@ -330,7 +372,10 @@ The "Catch catalog" page (`specs/005-catch-catalog`, contracts/ui.md), drawn fro
   closes it; a press elsewhere closes it, a second click on its owner too; Escape through `UISpecialFrames` (it
   closes the window behind it too: never the game's `RegisterGameMenuEscHandler`, which addon code would taint);
   `ns.MenuEntries()` the last menu's entries, for the tests), `ns.OpenRadioMenu` / `ns.OpenCheckboxMenu`
-  (menus of choices on it), `ns.KeyText`
+  (menus of choices on it), `ns.CreateTabs(frame, labels, onSelect)` and `ns.SetTab(frame, index)` (spec 025, moved
+  from `UI/StatsFrame.lua`: the game's panel tabs below a window, or plain buttons for all of them without the template;
+  the statistics window and the contest window), `ns.CreateCheckRow(parent, template, label, width)` (a settings row: a
+  check or radio button with its wrapping label; the settings pages and the "Extravaganza" page), `ns.KeyText`
   (`binding, short, unbound, separator`: every key bound to an action, in the game's order, joined with " / ", or
   a red "not bound"; the minimap tooltip, the settings key line and the indicator use it), `ns.RangeLabel(min, max)`
   (a real skill range's label: "0-74", "75-224", "300+"; the catalog's Skill column, the Skill tooltip's miss range),

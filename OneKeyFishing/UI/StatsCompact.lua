@@ -15,6 +15,8 @@ local NUMBERS_Y = -30 -- the labels' top, under the title bar; the numbers under
 local ROW_Y = -68 -- the icon row's top
 local ICON, GAP, ARROW = 30, 4, 14 -- an icon, the gap between two, an arrow at each end of the row
 local MAX_COUNT = 9999 -- a count above it is written in thousands ("12k"); the tooltip has the exact one
+local CONTEST_Y = -62 -- the Extravaganza's lines (spec 025), under the numbers; the row moves down by theirs
+local CONTEST_LINE = 14
 
 local content -- the frame built by Create
 local rows = {} -- List's rows of the session, as Refresh got them
@@ -118,6 +120,10 @@ function StatsCompact.Create(window)
     content.right = CreateArrow(-math.pi / 2, 1)
     content.empty = ns.CreateText(content, "GameFontDisable")
     content.empty:SetText(L["Nothing caught this session yet."])
+    content.contest = {}
+    for index = 1, 2 do
+        content.contest[index] = ns.CreateText(content, "GameFontHighlightSmall", "CENTER")
+    end
     content:Hide()
     return content
 end
@@ -133,6 +139,45 @@ function StatsCompact.Width()
     return math.max(WIDTH, 4 * (widest + 2 * LABEL_PADDING) + 2 * MARGIN)
 end
 
+-- The Extravaganza's lines (spec 025, research R15): the counter while ShowsCounter("compact"), and "Master Angler
+-- until <day, time>" while the title lasts (the main switch and contestCompact only, any day and anywhere); the
+-- counter's "Master Angler" gives way to it. Contest/ is missing until a game restart after an update.
+local function ContestLines()
+    local Contest, lines = ns.Contest, {}
+    if not (Contest and Contest.IsOn() and ns.db.settings.contestCompact) then
+        return lines
+    end
+    local titleUntil = Contest.TitleUntil()
+    if Contest.ShowsCounter("compact") then
+        local counter = Contest.Counter()
+        if counter and not (counter.won and titleUntil) then
+            lines[#lines + 1] = Contest.CounterText(counter)
+        end
+    end
+    if titleUntil then
+        lines[#lines + 1] = L["Master Angler until %s"]:format(Contest.DayText(titleUntil))
+    end
+    return lines
+end
+
+-- The compact height: the base, and a line more for each of the Extravaganza's lines shown.
+function StatsCompact.Height()
+    local shown = 0
+    for _, text in ipairs(content and content.contest or {}) do
+        if text:GetText() and text:GetText() ~= "" then
+            shown = shown + 1
+        end
+    end
+    return StatsCompact.HEIGHT + shown * CONTEST_LINE
+end
+
+local function FillContest()
+    local lines = ContestLines()
+    for index, text in ipairs(content.contest) do
+        text:SetText(lines[index] or "")
+    end
+end
+
 -- The four columns over the window's width, and the row between its arrows.
 local function Layout(width)
     local column = (width - 2 * MARGIN) / 4
@@ -146,8 +191,13 @@ local function Layout(width)
         number:SetPoint("TOPLEFT", x, NUMBERS_Y - 16)
         number:SetWidth(column)
     end
+    for index, text in ipairs(content.contest) do
+        text:ClearAllPoints()
+        text:SetPoint("TOPLEFT", MARGIN, CONTEST_Y - (index - 1) * CONTEST_LINE)
+        text:SetWidth(width - 2 * MARGIN)
+    end
     content.row:ClearAllPoints()
-    content.row:SetPoint("TOPLEFT", MARGIN, ROW_Y)
+    content.row:SetPoint("TOPLEFT", MARGIN, ROW_Y - (StatsCompact.Height() - StatsCompact.HEIGHT))
     content.row:SetWidth(width - 2 * MARGIN)
     content.left:ClearAllPoints()
     content.left:SetPoint("LEFT", content.row, "LEFT", 0, 0)
@@ -204,17 +254,30 @@ function StatsCompact.Refresh(newRows)
     local perHour = ns.Stats.PerHour(value, SessionSeconds())
     content.numbers[4]:SetText(perHour and ns.FormatMoney(perHour) or "-")
     FillTime()
+    FillContest()
     local width = StatsCompact.Width()
     if width ~= content.window:GetWidth() then
         content.window:SetWidth(width)
+    end
+    if StatsCompact.Height() ~= content.window:GetHeight() then
+        content.window:SetHeight(StatsCompact.Height())
     end
     Layout(content.window:GetWidth())
     DrawRow()
 end
 
--- Every second while nothing else changed: the fishing time only.
+-- Every second while nothing else changed: the fishing time and the Extravaganza's lines (a line that comes or goes
+-- changes the height and the row's place). True when the height changed: the window is kept on the screen.
 function StatsCompact.Tick()
     FillTime()
+    local height = StatsCompact.Height()
+    FillContest()
+    if StatsCompact.Height() ~= height then
+        content.window:SetHeight(StatsCompact.Height())
+        Layout(content.window:GetWidth())
+        return true
+    end
+    return false
 end
 
 -- Moves the row by `steps` icons within its range.

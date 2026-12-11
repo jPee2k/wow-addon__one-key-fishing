@@ -14,7 +14,8 @@ entry with its parts. An item marked "an idea, not decided" needs a decision bef
 
 ### What players need most
 
-- **A helper for the Stranglethorn Fishing Extravaganza** (spec 025, after spec 038, the auction house scan button):
+- **A helper for the Stranglethorn Fishing Extravaganza** (spec 025, built on its branch; the item leaves this list when
+  it is released):
   notices before and during the contest, the Tastyfish counter with pace, rare fish and win notices, a pin on Riggle,
   a window of its own with a guide, the catch areas on the world map and the minimap, a settings page, a minimap menu
   entry, `/okf event`. Research and the agreed decisions:

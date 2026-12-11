@@ -166,7 +166,8 @@ only" reads "all").
   the table's ranges confirmed in game, V75), `Continent(mapID)` by the map's parents up to the continent
   type (confirmed in game, V76; cached for the session); a continent map itself is never ranked (`IsContinent`); a
   map the table does not list takes its first listed parent's range (`FirstListed`, shared with the factions; one
-  parent walk, `MapAndParents`, serves the levels, the factions and the continents); `GameData.Continents` names Kalimdor and the Eastern Kingdoms; `ContinentText` gives the game's own name
+  parent walk, `ns.MapAndParents` of `Core/Data.lua`, serves the levels, the factions and the continents, and the
+  Extravaganza's zone); `GameData.Continents` names Kalimdor and the Eastern Kingdoms; `ContinentText` gives the game's own name
   of the continent map.
 - The factions (spec 026): `ZoneFaction(mapID)` from `GameData.ZoneFactions` or its first listed parent's
   (`"Alliance"`, `"Horde"`, nil for contested; V77, confirmed in game 2026-11-24), stored on a zone's numbers as `faction`;

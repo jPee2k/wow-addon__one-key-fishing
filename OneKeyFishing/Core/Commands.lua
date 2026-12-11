@@ -10,6 +10,15 @@ ns.COMMANDS = {
     { name = "config", description = "open the settings", run = function() ns.SettingsUI.Open() end },
     { name = "debug", description = "show a report to copy into a bug report",
         run = function() ns.ShowDebugReport() end },
+    { name = "event", description = "open the Stranglethorn Fishing Extravaganza window",
+        run = function()
+            if not (ns.Contest and ns.ContestWindow) then
+                ns.Print(ns.L["Restart the game to finish the update."]) -- spec 025's files load after a restart
+                return
+            end
+            ns.Print(ns.Contest.StatusLine())
+            ns.ContestWindow.Open(1)
+        end },
     { name = "scan", description = "scan auction prices of the catch catalog's items (auction house must be open; " ..
         "not while prices come from Auctionator)",
         run = function() ns.Auction.Scan() end },

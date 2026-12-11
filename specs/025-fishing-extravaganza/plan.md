@@ -36,7 +36,8 @@ Node.js 18+
 `OneKeyFishingCharDB.contest` (pin, fishing time, winners heard, win, title end); new keys with defaults, no
 `DB_SCHEMA` bump ([data-model.md](data-model.md)). The seed gains a `contest` table.
 
-**Testing**: `npm test` (fengari; `tests/wow.lua` stubs to add: the calendar time and the server time, `C_Calendar`, the
+**Testing**: while building, only the new or edited test files (`npm test -- contest`); the full `npm test` once, after
+the final review round and its fixes, alone (constitution V, 1.8.0). `npm test` (fengari; `tests/wow.lua` stubs to add: the calendar time and the server time, `C_Calendar`, the
 monster yell, `QUEST_TURNED_IN`, `IsTitleKnown`, `GetItemCount` per item, `C_Map` points, `C_Minimap.GetViewRadius`, a
 map canvas with `AddDataProvider`, `EventRegistry`), `tests/tools/harvest_test.mjs` (the contest table), `npm run check`
 (luacheck, layers with the new `Contest` folder, locales, docs, the command in the manual)
@@ -59,8 +60,8 @@ by ID; new files need a game restart
 `Contest/Notices.lua`, `Contest/Map.lua`, `UI/ContestWindow.lua`, `UI/ContestMapLayer.lua`, `UI/ContestSettings.lua`,
 `Media/Textures/contest_area.tga`; changed: `UI/Indicator.lua`, `UI/StatsCompact.lua`, `UI/Toast.lua`, `UI/Minimap.lua`,
 `Fishing/Sound.lua`, `Core/Core.lua` (defaults), `Core/Commands.lua`, `Core/Debug.lua`, the TOC, ten locale files
-(about 90 texts), `tools/harvest.mjs`, `tools/addon.mjs` (the layer, the media rule for `Media/Textures/*.tga`), a new
-`tools/textures.mjs` (`npm run textures`, writes the soft spot), `CatchDB/Views.lua` (`CatchDB.EachCountedRecord`, research R17),
+(about 90 texts), `tools/harvest.mjs`, `tools/addon.mjs` (the layer, the media rule and the packaging for `Media/Textures/*.tga`), a new
+`tools/textures.mjs` (`npm run textures`, writes the soft spot), the constitution 1.9.0 (the texture in `Media/`), `CatchDB/Views.lua` (`CatchDB.EachCountedRecord`, research R17),
 `Core/MapPin.lua` (the `auto` argument, R11), the seed; one checklist
 
 ## Constitution Check
@@ -73,8 +74,10 @@ by ID; new files need a game restart
 | II. Language-independent data | Items, quest, title, aura, map and NPCs by ID; Riggle's yell by the GUID's NPC ID, never by its text; weekday and time formats from the client's own strings; about 90 new texts through `ns.L` with nine translations, none looked up at load | Pass |
 | III. Safe, restorable state | No CVar, gear or camera change; the two clock CVars are read only. New saved keys with defaults, nothing renamed or reshaped; a contest's state is replaced when its ID changes | Pass |
 | IV. Verified Forever API | Every call new to the addon is in the client's API documentation (build 70685 = 71346); the behaviours only the game shows carry V107 to V115 ([verification.md](verification.md)) with a checklist for a Sunday; calendar, yell and aura reads are guarded (`ns.IsSecret`, lockdown, `pcall` where the API may be missing) and degrade to the clock | Pass |
-| V. Checked and tested | Tests for the schedule across midnight and realm zones, the calendar's correction, the thresholds and their once, the held notices, the yells, the pace, the pin's once, the toasts' message, the contest map from the seed and from held records, the bands, the list's order, the settings and the main switch, the views' texts, the map layer's choice of squares, the harvest's table ([quickstart.md](quickstart.md)); each fails before the change | Pass |
+| V. Checked and tested | While building only the new or edited test files run; the full suite once, after the final review (tasks T070). Tests for the schedule across midnight and realm zones, the calendar's correction, the thresholds and their once, the held notices, the yells, the pace, the pin's once, the toasts' message, the contest map from the seed and from held records, the bands, the list's order, the settings and the main switch, the views' texts, the map layer's choice of squares, the harvest's table ([quickstart.md](quickstart.md)); each fails before the change | Pass |
 | VI. Simple boundaries | A new area folder with its document and tests (CLAUDE.md); the rules in layer 2, the frames in `UI/`, joined by `CONTEST_NOTICE` and `CONTEST_CHANGED` (listed in CLAUDE.md) and `Contest` functions; the command in `Core/Commands.lua`; `Fishing/Sound.lua` (layer 1) hears the message, names no layer 2 module | Pass |
+
+| Technical Constraints | `Media/` holds only `.ogg` sounds today; the contest map's soft spot is the addon's own `Media/Textures/contest_area.tga` (no Blizzard texture fits, research §14). The constitution is amended to 1.9.0 in the same change as the check and the packaging (tasks T039) | Pass after the amendment |
 
 **Post-design re-check (after Phase 1)**: unchanged, all pass. No complexity to justify. One change to the spec's wording
 comes from the design (R13: the chat line's link opens the window instead of a click on the toast, which takes no
@@ -127,14 +130,18 @@ OneKeyFishing/
 └── Locales/*.lua             # the new texts, ten files
 tools/
 ├── harvest.mjs               # the contest table: build, write, check (R17)
-├── addon.mjs                 # Contest in the layers (2) and the folder list; Media/Textures/*.tga in mediaProblems
+├── addon.mjs                 # Contest in the layers (2), the folder list and the test-folder map;
+│                             # Media/Textures/*.tga in mediaProblems and in the packaged files
+├── build.mjs                 # the header comment: the textures are packaged
 └── textures.mjs              # new: npm run textures writes Media/Textures/contest_area.tga
 tests/
-├── contest/ (new): schedule_test.lua, schedule_calendar_test.lua, schedule_text_test.lua, notices_test.lua,
-│   notices_held_test.lua, notices_contest_test.lua, progress_test.lua, progress_win_test.lua, pin_test.lua,
-│   map_test.lua, map_held_test.lua, places_test.lua, settings_test.lua
-├── ui/ contest_window_test.lua, contest_layer_test.lua, contest_settings_test.lua, indicator_contest_test.lua,
+├── contest/ (new): next_contest_test.lua, schedule_calendar_test.lua, schedule_text_test.lua, thresholds_test.lua,
+│   notices_held_test.lua, notices_contest_test.lua, counter_test.lua, checklist_test.lua, progress_win_test.lua,
+│   pin_test.lua, squares_test.lua, map_held_test.lua, places_test.lua, settings_test.lua, describe_test.lua (a test
+│   names its subject, never a module file of its area: `npm run check`, testNameProblem)
+├── ui/ contest_tabs_test.lua, contest_layer_test.lua, extravaganza_page_test.lua, indicator_contest_test.lua,
 │   stats_compact_contest_test.lua, minimap_contest_test.lua, toast_contest_test.lua   # new
+├── tools/media_check_test.mjs  # the texture rule and its packaging
 ├── catchdb/each_counted_record_test.lua, core/command_event_test.lua   # new
 ├── tools/harvest_test.mjs    # the contest table
 └── wow.lua                   # the stubs listed above
@@ -143,7 +150,10 @@ docs/
 │   (the seed table), game-data.md (Extravaganza), README.md (index)
 ├── checklists/extravaganza.md (new), checklists/README.md (its row)
 ├── forever-api.md (the facts confirmed on a Sunday), research/extravaganza-research.md (status), ROADMAP.md (the item
-│   leaves when the feature is done)
+│   leaves when the feature is done), development.md (the textures in Media/, their check and packaging, npm run
+│   textures)
+.specify/memory/constitution.md   # 1.9.0: textures (.tga) under Media/Textures/ (T039, /speckit-constitution)
+README.md                     # the Media/ line: sounds and textures
 CLAUDE.md                     # the module table (GameData, Contest, the UI files), the layer table, the two messages,
                               # 025 in the list of features with a verification.md
 CHANGELOG.md, OneKeyFishing/README.md   # under [Unreleased]: the helper, its page, /okf event
@@ -154,4 +164,6 @@ CHANGELOG.md, OneKeyFishing/README.md   # under [Unreleased]: the helper, its pa
 
 ## Complexity Tracking
 
-No violation.
+| Deviation | Why it is needed | Simpler alternative rejected because |
+|---|---|---|
+| A texture file in `Media/` (constitution 1.8.0 allows only `.ogg` sounds there); amended to 1.9.0 by T039 | The contest areas are soft patches coloured by band (`SetVertexColor`); they need a white radial gradient with alpha | No Blizzard texture is a soft white spot (quest and dig site blobs are drawn by the engine, research §14); a hard circle or a square reads as a grid, and a client texture by path or ID would need its own VERIFY, while a shipped file is known to exist |

@@ -2,7 +2,8 @@
 
 Pre-spec research (2026-11-23) for two roadmap items taken together: the helper for the Stranglethorn Fishing
 Extravaganza (the Booty Bay fishing contest) and new item kinds in the catch lists (a group for quest fish, a kind for
-the weighed "N Pound" fish). No code is written yet. The design quiz with the author's decisions is
+the weighed "N Pound" fish). Status: both are built, the kinds in spec 023 (released in 1.5.2), the helper in
+spec 025 (built 2026-12-11, awaiting the in-game checklist [extravaganza.md](../checklists/extravaganza.md)). The design quiz with the author's decisions is
 [section 11](#11-decisions-agreed-with-the-author-2026-11-23); the specs (023 kinds, released in 1.5.2; 025 the helper, after 024 the best places) are listed in
 [ROADMAP.md](../ROADMAP.md). The update of 2026-12-09 adds new research (section 12), the second quiz (section 13, also
 spec 038, the auction house scan button), the contest areas on the maps (sections 14 and 15), a review of all the
@@ -381,6 +382,10 @@ counter, and its scan control is a frame on `UIParent`, not on the auction house
 
 ### The auction house button (the second change)
 
+> Superseded: spec 038 was redesigned on 2026-12-09 and shipped in 1.9.1 as the auction house's "Fish" tab
+> (`UI/AuctionTab.lua`, LibAHTab, `settings.auctionTab`; `specs/038-auction-scan-button/`). `UI/AuctionButton.lua`
+> never shipped. The notes below are kept as they were.
+
 - `AuctionHouseFrame` is 800 x 538, not movable, MEDIUM strata; nothing of Blizzard's sits above its top edge (the
   close button rises 3 px, the metal corner maybe a few). Auctionator puts nothing above the top edge (its tabs are at
   the bottom, its frames inside). TSM adds its own toggle button to Blizzard frames; UI packs and skins may move or
@@ -399,6 +404,9 @@ The second quiz, after section 12. Where it differs from section 11, this sectio
   **025**) in the next release (1.10.0), after its in-game checks on a Sunday.
 
 ### 038: the scan button on the auction house
+
+> Superseded by spec 038's redesign (the "Fish" tab, 1.9.1; see the note in section 12): the button, its Shift drag
+> and "Reset position" never shipped.
 
 - A checkbox "Show the scan button on the auction house" on the "Auction prices" page, on by default, applied at once
   (also with the auction house open). With the button hidden, a line says the scan is in the statistics window, the

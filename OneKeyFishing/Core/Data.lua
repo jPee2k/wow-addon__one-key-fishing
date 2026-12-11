@@ -10,6 +10,16 @@ function ns.IsSecret(value)
     return issecretvalue ~= nil and issecretvalue(value) == true
 end
 
+-- Auras are restricted in a fight: the call returns nothing for an aura that is up (seen 2026-11-19). The player's
+-- combat flag counts too: it is set before the lockdown (PLAYER_REGEN_DISABLED runs first), and an aura event of the
+-- fight's first moment must not read an empty answer as "no buff". Fishing/Camp.lua and Contest/Progress.lua.
+function ns.AurasRestricted()
+    if InCombatLockdown() or (UnitAffectingCombat ~= nil and UnitAffectingCombat("player")) then
+        return true
+    end
+    return C_Secrets ~= nil and C_Secrets.ShouldAurasBeSecret ~= nil and C_Secrets.ShouldAurasBeSecret() == true
+end
+
 -- The object ID (entry) of a game object GUID, or nil for any other GUID and for a secret one. Forever scrambles the
 -- spawn part of GUIDs, so the object ID is the part to compare.
 function ns.GameObjectID(guid)
@@ -18,6 +28,15 @@ function ns.GameObjectID(guid)
     end
     local unitType, _, _, _, _, objectID = strsplit("-", guid)
     return unitType == "GameObject" and objectID or nil
+end
+
+-- The NPC ID of a creature GUID (a string), or nil for any other GUID and for a secret one.
+function ns.CreatureID(guid)
+    if type(guid) ~= "string" or ns.IsSecret(guid) then
+        return nil
+    end
+    local unitType, _, _, _, _, npcID = strsplit("-", guid)
+    return unitType == "Creature" and npcID or nil
 end
 
 -- Base32 in lower case without padding: anonymous contribution IDs, node tags, session IDs and hashes of the
@@ -217,6 +236,30 @@ function ns.CompareText(a, b)
         return compare(a, b) < 0
     end
     return ns.SearchKey(a) < ns.SearchKey(b)
+end
+
+-- The map and its parents, nearest first: for id, info in ns.MapAndParents(mapID). At most 8; info is nil for a map
+-- the game gives no info about, which ends the walk after it (its own ID still counts). The one parent walk of the
+-- addon: the best places' levels, factions and continents (Catalog/BestPlaces.lua), the Extravaganza's zone (spec 025).
+function ns.MapAndParents(mapID)
+    local current, steps = mapID, 0
+    return function()
+        steps = steps + 1
+        if steps > 8 or not current or current == 0 then
+            return nil
+        end
+        local id, info = current, C_Map.GetMapInfo(current)
+        current = info and info.parentMapID
+        return id, info
+    end
+end
+
+-- An item's link (or name, or "item:<id>" until the client knows it, a hidden item) and icon: the UI's rows and the
+-- Extravaganza's notices (spec 025).
+function ns.ItemDisplay(itemID)
+    local name, link, _, _, _, _, _, _, _, icon = C_Item.GetItemInfo(itemID)
+    name = name or (C_Item.GetItemNameByID and C_Item.GetItemNameByID(itemID))
+    return link or name or ("item:" .. itemID), icon or C_Item.GetItemIconByID(itemID)
 end
 
 -- The number of keys of a table.

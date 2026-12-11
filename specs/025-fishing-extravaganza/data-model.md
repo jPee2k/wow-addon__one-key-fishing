@@ -26,10 +26,12 @@ The 40, rare fish and win toasts have no switch of their own: the main switch on
 
 | Field | Values | Meaning |
 |---|---|---|
-| `id` | number (the start's epoch) or nil | the contest the table is about |
+| `id` | number (the scheduled start in the realm's wall time) or nil | the contest the table is about |
 | `shown` | set of `"d1"`, `"h1"`, `"m30"`, `"m5"`, `"start"`, `"first"`, `"end"` | the notices given (or dropped) for that contest |
 
-Replaced by `{ id = <new>, shown = {} }` when the next contest's ID differs. A key is set when the notice is shown, or
+As built after the review of 2026-12-11, the account keeps one such table per realm (`OneKeyFishingDB.contest[realm]`,
+`GetRealmName()`): realms in other time zones hold the same Sunday's contest at other hours and may be on another
+week's. A realm's table is replaced by `{ id = <new>, shown = {} }` when its next contest's ID differs. A key is set when the notice is shown, or
 when it is dropped (missed thresholds at a login, a held notice that no longer applies).
 
 ## The character's contest state (`OneKeyFishingCharDB.contest`)
@@ -38,6 +40,8 @@ when it is dropped (missed thresholds at a login, a held notice that no longer a
 |---|---|---|
 | `id` | number or nil | the contest |
 | `pinned` | boolean | the pin at 40 was set (or tried) in this contest: never again by itself |
+| `pinOwed` | boolean or nil | the pin waits for a fight's end (as built after the review of 2026-12-11: saved, so a `/reload` in the fight keeps it; the next check pins) |
+| `reached` | boolean | the 40 toast was shown in this contest (FR-012: the first time only; never after the win) |
 | `fished` | number (seconds) | fishing mode time while the contest was on: the pace |
 | `winners` | number | Riggle's winner yells heard (the player's layer) |
 | `won` | boolean | quest 8193 turned in during this contest |
@@ -49,7 +53,8 @@ Replaced when the contest ID changes, but `titleUntil` is carried over while it 
 
 | Field | Meaning |
 |---|---|
-| `id`, `start`, `stop`, `turnInEnd` | epochs; `stop` = start + 2 h, `turnInEnd` = stop + 1 h (by the clock, or the calendar's start and end when it lists holiday 301 that Sunday) |
+| `id` | the scheduled start in the realm's wall time (seconds since 1970 as if the realm were UTC): the same whatever the realm's offset, so a daylight saving change keeps the saved state (as built after the review of 2026-12-11) |
+| `start`, `stop`, `turnInEnd` | epochs; `stop` = start + 2 h, `turnInEnd` = stop + 1 h (by the clock, or the calendar's start and end when it lists holiday 301 that Sunday) |
 | `fromCalendar` | the calendar corrected it |
 | `phase` | `"before"`, `"on"`, `"turnin"` (now against the epochs above) |
 | `dayFrom` | the epoch of that Sunday 13:00 realm time: the areas' "On contest day" window runs from it to `stop` |
@@ -90,8 +95,8 @@ integer in `0 .. grid * grid - 1`, `t > 0`, `p` an integer `>= 1`.
 ### At run time (`Contest/Map.lua`)
 
 `squares`: index -> `{ t, p }`, the seed's plus the held records' contest points (R17), and `best` (the largest `t`).
-Built in frame steps, rebuilt when `CatchDB.MapStamp(1434)` changes; `Contest.MapVersion()` counts the builds for the
-views.
+Built on first use (as built: no frame steps, the others read through the index's entries of map 1434), rebuilt
+when `CatchDB.MapStamp(1434)` changes; the views hear `CONTEST_CHANGED("map")`.
 
 - **Contest point**: one record's cell on map 1434 with `px`, where `i[19807][1] * 2 >= c`; point `(px / n / 1000,
   py / n / 1000)` with `n = c + m`; value `i[19807][1]`.
