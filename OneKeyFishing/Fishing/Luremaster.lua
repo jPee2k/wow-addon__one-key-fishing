@@ -251,8 +251,8 @@ end
 local warned = false -- the notice was decided for this entry into fishing mode
 
 -- Whether the bags hold any item that puts a lure on (GameData.LureEnchants), on cooldown or not, or the player wears
--- one (the Wide-Brimmed Fishing Hat).
-local function LureInBags()
+-- one (the Wide-Brimmed Fishing Hat). The Extravaganza's checklist asks it too (spec 025).
+function Luremaster.HasLureItem()
     for _, items in pairs(LURES) do
         for _, itemID in ipairs(items) do
             if ns.Gear.Has(itemID) then
@@ -262,6 +262,7 @@ local function LureInBags()
     end
     return false
 end
+local LureInBags = Luremaster.HasLureItem
 
 -- At the first cast after fishing mode starts (the pole is equipped by then): with the talent known, no lure enchant
 -- on the pole and no lure in the bags, one LURE_WARNING. The text is read when it fires.

@@ -200,6 +200,14 @@ ns.On("ITEM_FIRST_CAUGHT", function(itemID, castID)
     end
 end)
 
+-- A notice of the Extravaganza helper that asks for the rare sound (spec 025 R12: 40 Tastyfish; a rare contest fish,
+-- with its cast's ID: once a cast, with the catch's own rare sound), under the same rule as a catch's.
+ns.On("CONTEST_NOTICE", function(_, _, sound, castID)
+    if sound == "rare" and Allowed() then
+        PlayRare(castID)
+    end
+end)
+
 ns.On("FISH_ESCAPED", function(castID)
     if Allowed() then
         PlayHook(castID)

@@ -149,6 +149,17 @@ function CatchDB.GetCell(mapID)
     return Digit(x) .. Digit(y), x, y
 end
 
+-- The column and row (0 .. CatchDB.GRID - 1) of a cell GetCell gave; nil for "x" (no position). Spec 025: the contest
+-- map's squares inside a catalog spot.
+CatchDB.GRID = GRID
+function CatchDB.CellXY(cell)
+    local x, y = tonumber(tostring(cell):sub(1, 1)), tonumber(tostring(cell):sub(2, 2))
+    if x and y then
+        return x, y
+    end
+    return nil
+end
+
 -- Enum.UIMapType: Cosmic 0, World 1, Continent 2, Zone 3; deeper maps count higher.
 local MAP_TYPES = Enum and Enum.UIMapType or {}
 local CONTINENT, ZONE = MAP_TYPES.Continent or 2, MAP_TYPES.Zone or 3

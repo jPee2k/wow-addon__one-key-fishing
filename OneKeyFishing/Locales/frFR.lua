@@ -656,4 +656,124 @@ ns.AddTranslation("frFR", "Français", function(L)
     L["Red warnings (skill cap, camp bonus, Luremaster) play the game's warning sound. Silent in a fight."] =
         "Un avis rouge sur le maximum de compétence, un bonus de camp ou Maître des appâts joue le son " ..
         "d'avertissement du jeu. Silencieux en combat."
+    L["now"] = "maintenant"
+    L["in %d d"] = "dans %d j"
+    L["in %d d %d h"] = "dans %d j %d h"
+    L["in %d h"] = "dans %d h"
+    L["in %d h %d min"] = "dans %d h %d min"
+    L["in %d min"] = "dans %d min"
+    L["Extravaganza"] = "Concours de pêche"
+    L["Stranglethorn Fishing Extravaganza %s"] = "Concours de pêche de Strangleronce %s"
+    L["The Extravaganza has begun"] = "Le concours de pêche a commencé"
+    L["The first winner is announced"] = "Le premier gagnant est annoncé"
+    L["The schools are gone; Riggle Bassbait takes fish until %s"] =
+        "Les bancs ont disparu ; Riggle Bassbait prend les poissons jusqu'à %s"
+    L["Master Angler"] = "Maître pêcheur"
+    L["Tastyfish %d/%d"] = "Poisson savoureux %d/%d"
+    L["Bring them to Riggle"] = "Apportez-les à Riggle"
+    L["~%s to 40"] = "~%s avant 40"
+    L["%s left"] = "reste %s"
+    L["Riggle Bassbait"] = "Riggle Bassbait"
+    L["40 Speckled Tastyfish: bring them to Riggle Bassbait"] =
+        "40 Savoureux poissons tachetés : apportez-les à Riggle Bassbait"
+    L["Master Angler until %s"] = "Maître pêcheur jusqu'à %s"
+    L["The realm's time is not known yet"] = "L'heure du royaume n'est pas encore connue"
+    L["Next contest: %s (%s)"] = "Prochain concours : %s (%s)"
+    L["Extravaganza: %s"] = "Concours de pêche : %s"
+    L["The contest is on: %s left"] = "Le concours est en cours : reste %s"
+    L["Extravaganza: on, %s left"] = "Concours de pêche : en cours, reste %s"
+    L["Extravaganza: turn in until %s"] = "Concours de pêche : remise jusqu'à %s"
+    L["Fishing %d or more keeps the fish from escaping."] = "Pêche %d ou plus empêche les poissons de s'échapper."
+    L["Restart the game to finish the update."] = "Redémarrez le jeu pour terminer la mise à jour."
+    L["Fishing skill %d"] = "Compétence de pêche %d"
+    L["No Fishing skill"] = "Aucune compétence de pêche"
+    L["A fishing pole"] = "Une canne à pêche"
+    L["Buy a fishing pole from a fishing supplier"] = "Achetez une canne à pêche chez un fournisseur de pêche"
+    L["Lures: %d"] = "Appâts : %d"
+    L["Bring lures: they raise the catch"] = "Apportez des appâts : ils améliorent la prise"
+    L["Free bag slots: %d"] = "Emplacements libres dans les sacs : %d"
+    L["Free at least %d bag slots"] = "Libérez au moins %d emplacements dans vos sacs"
+    L["Stranglethorn Fishing Extravaganza"] = "Concours de pêche de Strangleronce"
+    L["Contest"] = "Concours"
+    L["Guide"] = "Guide"
+    L["Preparation"] = "Préparation"
+    L["Where to fish"] = "Où pêcher"
+    L["Tastyfish"] = "Savoureux poisson"
+    L["No contest data yet"] = "Pas encore de données du concours"
+    L["Speckled Tastyfish on the contest map: %d"] = "Savoureux poissons tachetés sur la carte du concours : %d"
+    L["Rare fish in the bags: %s"] = "Poissons rares dans les sacs : %s"
+    L["Winners heard on your layer: %d"] = "Gagnants entendus sur votre couche : %d"
+    L["Jang"] = "Jang"
+    L["Fishbot 5000"] = "Fishbot 5000"
+    L["takes the 40 Speckled Tastyfish"] = "prend les 40 Savoureux poissons tachetés"
+    L["trades the coins for prizes"] = "échange les pièces contre des prix"
+    L["takes the rare fish"] = "prend les poissons rares"
+    L["Rules"] = "Règles"
+    L["Catch 40 Speckled Tastyfish and bring them to Riggle Bassbait in Booty Bay."] =
+        "Pêchez 40 Savoureux poissons tachetés et apportez-les à Riggle Bassbait à Baie-du-Butin."
+    L["The first 250 players of each game mode win."] = "Les 250 premiers joueurs de chaque mode de jeu gagnent."
+    L["The schools show along the coast of Stranglethorn Vale on Sundays, 14:00 to 16:00 realm time."] =
+        "Les bancs apparaissent sur la côte de la vallée de Strangleronce le dimanche, " ..
+        "de 14:00 à 16:00 heure du royaume."
+    L["Riggle takes fish one hour longer. The Tastyfish expire after 4 hours."] =
+        "Riggle prend les poissons une heure de plus. Les Savoureux poissons expirent après 4 heures."
+    L["Bring lures, set your Hearthstone in Booty Bay and free a few bag slots."] =
+        "Apportez des appâts, liez votre pierre de foyer à Baie-du-Butin et libérez quelques emplacements de sac."
+    L["The coast has monsters, and on a PvP game mode other players."] =
+        "La côte a des monstres et, dans un mode de jeu JcJ, d'autres joueurs."
+    L["Rare fish"] = "Poissons rares"
+    L["A rare contest fish can bite at the schools; Fishbot 5000 trades it for a reward."] =
+        "Un poisson rare du concours peut mordre aux bancs ; Fishbot 5000 l'échange contre une récompense."
+    L["Rewards"] = "Récompenses"
+    L["The winner gets the Arcanite Fishing Pole, an Extravagant Extravaganza Coin and a title."] =
+        "Le gagnant reçoit la Canne à pêche en arcanite, une Pièce extravagante du concours et un titre."
+    L["Jang trades the coins for prizes and coin bags."] =
+        "Jang échange les pièces contre des prix et des sacs de pièces."
+    L["Rare fish and their rewards"] = "Poissons rares et leurs récompenses"
+    L["The winner's rewards, Jang's prizes and coin bags"] = "Récompenses du gagnant, prix de Jang et sacs de pièces"
+    L["Where the NPCs stand"] = "Où se trouvent les PNJ"
+    L["Rare fish: %s! Fishbot 5000 gives %s for it. Expires in 4 h"] =
+        "Poisson rare : %s ! Fishbot 5000 vous donne %s en échange. Expire dans 4 h"
+    L["Rare fish: %s! Expires in 4 h"] = "Poisson rare : %s ! Expire dans 4 h"
+    L["You are this week's Master Angler!"] = "Vous êtes le Maître pêcheur de la semaine !"
+    L["Extravaganza helper"] = "Assistant du concours de pêche"
+    L["Notices, the Tastyfish counter, the pin on Riggle and the catch areas of the Sunday contest."] =
+        "Les avis, le compteur de Savoureux poissons, la marque sur Riggle et les zones de prise " ..
+        "du concours du dimanche."
+    L["The window and /okf event work with the helper off too."] =
+        "La fenêtre et /okf event fonctionnent aussi avec l'assistant désactivé."
+    L["Notices before the start"] = "Avis avant le début"
+    L["A day, an hour, 30 minutes and 5 minutes before the start."] =
+        "Un jour, une heure, 30 minutes et 5 minutes avant le début."
+    L["Notices during the contest"] = "Avis pendant le concours"
+    L["The start, the first winner and the end."] = "Le début, le premier gagnant et la fin."
+    L["Show the Tastyfish counter under the indicator"] = "Afficher le compteur de Savoureux poissons sous l'indicateur"
+    L["During the contest in Stranglethorn Vale."] = "Pendant le concours dans la vallée de Strangleronce."
+    L["Show the Tastyfish counter in the compact statistics"] =
+        "Afficher le compteur de Savoureux poissons dans les statistiques compactes"
+    L["During the contest in Stranglethorn Vale, and the title's end while it lasts."] =
+        "Pendant le concours dans la vallée de Strangleronce, et la fin du titre tant qu'il dure."
+    L["Pin Riggle at 40"] = "Marquer Riggle à 40"
+    L["Once per contest, when the bags first hold 40 Speckled Tastyfish."] =
+        "Une fois par concours, quand vos sacs contiennent pour la première fois 40 Savoureux poissons tachetés."
+    L["Show catch areas on the maps"] = "Afficher les zones de prise sur les cartes"
+    L["Where players of the addon caught Speckled Tastyfish, on the world map and the minimap:"] =
+        "Où les joueurs de l'addon ont pêché des Savoureux poissons tachetés, " ..
+        "sur la carte du monde et la minicarte :"
+    L["Green: the most"] = "Vert : le plus"
+    L["Yellow: many"] = "Jaune : beaucoup"
+    L["Orange: some"] = "Orange : quelques-uns"
+    L["Red: few"] = "Rouge : peu"
+    L["Paler: from one player only"] = "Plus pâle : d'un seul joueur"
+    L["On contest day"] = "Le jour du concours"
+    L["Always"] = "Toujours"
+    L["Sunday"] = "dimanche"
+    L["Monday"] = "lundi"
+    L["Tuesday"] = "mardi"
+    L["Wednesday"] = "mercredi"
+    L["Thursday"] = "jeudi"
+    L["Friday"] = "vendredi"
+    L["Saturday"] = "samedi"
+    L["%d:%02d AM"] = "%d:%02d AM"
+    L["%d:%02d PM"] = "%d:%02d PM"
 end)

@@ -1199,3 +1199,74 @@ function CatchDB.ScanItems()
 end
 
 ns.Auction.SetItemSource(CatchDB.ScanItems)
+
+---------------------------------------------------------------------------
+-- For the Extravaganza's contest map (spec 025, research R17)
+---------------------------------------------------------------------------
+
+-- Calls fn(cells, id, inSeed, own) once per player whose records the views count on `mapID`: each other player with
+-- counted records (CountedOthers: sharing on, or imported; the units the seed absorbed left out), and the own ID (the
+-- live record and those a roll kept). `cells` is a list of that player's cells on the map, of game versions not older
+-- than the map's reset; inSeed is true when the seed already holds an older epoch of that player (the views count such
+-- a player only above the seed's own count, as Players does); own is true for the character's own ID (never capped).
+-- Contest/ reads per-player cells only through this (CatchDB.private stays inside the folder).
+function CatchDB.EachCountedRecord(mapID, fn)
+    if not ns.db then
+        return
+    end
+    local reset = SeedField("resets")[mapID]
+    local byID = {}
+    local function Add(id, build, place, cell)
+        if KeyMapID(place) == mapID and type(cell) == "table" and not (reset and OlderBuild(build, reset)) then
+            byID[id] = byID[id] or {}
+            table.insert(byID[id], cell)
+        end
+    end
+    local own = OwnRecord()
+    if own then
+        local records = { own }
+        for _, record in ipairs(Frozen()) do
+            table.insert(records, record)
+        end
+        for _, record in ipairs(records) do
+            for build, cells in pairs(record.builds) do
+                for place, cell in pairs(type(cells) == "table" and cells or {}) do
+                    Add(own.id, build, place, cell)
+                end
+            end
+        end
+    end
+    local byPrefix = CountedOthers().byPrefix
+    for range = 0, MAX_RANGE do
+        for entry in pairs(byPrefix[mapID .. ":" .. range] or {}) do
+            Add(entry.id, entry.build, entry.place, entry.cell)
+        end
+    end
+    local absorbed, ownID = SeedField("absorbed"), own and own.id
+    for id, cells in pairs(byID) do
+        fn(cells, id, absorbed[id] ~= nil, id == ownID)
+    end
+end
+
+-- The sum of the other players' amounts (id -> number) with the views' cap (WeightFactors): from WEIGHT_FROM players on
+-- (`players`: all of them, the own and the seed's included; default the amounts' count) none carries more than
+-- WEIGHT_SHARE of the whole, `base` (the seed's and the own amount, never capped, as in the views) included.
+function CatchDB.CappedSum(amounts, base, players)
+    if not players then
+        players = 0
+        for _, value in pairs(amounts) do
+            players = players + (value > 0 and 1 or 0)
+        end
+    end
+    local factors = WeightFactors({ parts = amounts, base = base or 0 }, players, function(value)
+        if type(value) == "table" then
+            return value.base
+        end
+        return type(value) == "number" and value or 0
+    end)
+    local total = 0
+    for id, value in pairs(amounts) do
+        total = total + value * (factors[id] or 1)
+    end
+    return total
+end

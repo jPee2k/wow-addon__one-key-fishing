@@ -6,7 +6,8 @@ import os from "node:os";
 import path from "node:path";
 import zlib from "node:zlib";
 import luaparse from "luaparse";
-import { checkCell, harvest, parseArgs, parseSeed, proofStep, seedProblems } from "../../tools/harvest.mjs";
+import { checkCell, contestPoint, contestSquares, harvest, parseArgs, parseSeed, proofStep, seedProblems }
+  from "../../tools/harvest.mjs";
 
 // A JS value as Lua source, the way the game writes saved variables (string and number keys in brackets).
 function toLua(value) {
@@ -1226,6 +1227,76 @@ export const tests = [
       const stored = seed.store.contributions["iaaaaaa2@0"].builds["1.60.1"]["1416:2:x"];
       assert.deepEqual(Object.keys(stored).sort(), ["c", "i", "m", "t"], "the 1.8.0 keys only");
       assert.equal(seed.store.contributions["caaaaaa2@0"].builds["1.60.1"]["1415:3:47"].u, 5, "u kept when stored");
+    },
+  },
+  // The contest map (specs/025-fishing-extravaganza research R17, data-model "In the seed").
+  {
+    name: "contestPoint: a cell at least half Tastyfish at its own point; the square row * 50 + col",
+    fn() {
+      // Items as the harvest reads them from Lua: { 1: catches, 2: pieces }.
+      const at = (c, m, tasty, px, py) => ({ c, m, t: 0, i: { 19807: { 1: tasty, 2: tasty }, 6291: { 1: c - tasty,
+        2: c - tasty } }, ...(px === undefined ? {} : { px, py }) });
+      // n = 20: x = 6000 / 20 / 1000 = 0.3 (col 15), y = 15000 / 20 / 1000 = 0.75 (row 37)
+      assert.deepEqual(contestPoint(at(10, 10, 5, 6000, 15000)), { index: 37 * 50 + 15, tasty: 5 }, "half counts");
+      assert.equal(contestPoint(at(10, 10, 4, 6000, 15000)), null, "under half");
+      assert.equal(contestPoint(at(10, 10, 10)), null, "no point");
+      assert.equal(contestPoint(at(10, 0, 0, 3000, 3000)), null, "no Tastyfish");
+      assert.equal(contestPoint(at(1, 0, 1, 1000, 1000)).index, 49 * 50 + 49, "x = y = 1 in the last square");
+    },
+  },
+  {
+    name: "contestSquares: weighted from 5 players, one decimal, the players; blocked and reset left out",
+    fn() {
+      const point = (tasty) => ({ c: tasty, m: 0, t: tasty * 10, px: tasty * 300, py: tasty * 750,
+        i: { 19807: { 1: tasty, 2: tasty } } }); // x 0.3, y 0.75
+      const square = 37 * 50 + 15;
+      const store = { contributions: {}, blocked: {}, disputed: {}, resets: {} };
+      const add = (id, tasty, key = "1434:3:37", build = "1.60.1") => {
+        store.contributions[`${id}@0`] = { id, epoch: 0, seq: 1, builds: { [build]: { [key]: point(tasty) } } };
+      };
+      add("aaaaaaa2", 1000);
+      for (const id of ["baaaaaa2", "caaaaaa2", "daaaaaa2", "eaaaaaa2"]) {
+        add(id, 10);
+      }
+      add("faaaaaa2", 7, "1415:3:37"); // another map
+      const contest = contestSquares(store);
+      assert.equal(contest.map, 1434);
+      assert.equal(contest.grid, 50);
+      assert.deepEqual(Object.keys(contest.squares), [String(square)], "one square, nothing of map 1415");
+      const s = contest.squares[square];
+      assert.equal(s.p, 5, "five players");
+      assert.ok(s.t <= 40 + 40 / 4 + 0.1 && s.t > 40, `the long session capped at a fifth: ${s.t}`);
+      assert.equal(s.t, Math.round(s.t * 10) / 10, "one decimal");
+      assert.ok(!JSON.stringify(contest).includes("aaaaaaa2"), "no IDs");
+      store.blocked.aaaaaaa2 = "";
+      assert.equal(contestSquares(store).squares[square].p, 4, "a blocked contribution left out");
+      store.resets["1434"] = "1.60.2";
+      assert.deepEqual(contestSquares(store).squares, {}, "data before the reset left out");
+    },
+  },
+  {
+    name: "the seed holds the contest table; npm run check reads it and refuses a bad one",
+    fn() {
+      const root = fs.mkdtempSync(path.join(os.tmpdir(), "okf-harvest-contest-"));
+      const file = path.join(root, "author.lua");
+      fs.writeFileSync(file, savedFile({ gaaaaaa2: oneCell("gaaaaaa2", 0, 3, "1434:3:37",
+        cell(8, 2, { 19807: [6, 6], 6291: [2, 2] }, { px: 3000, py: 7500 })) }));
+      const outDir = path.join(root, "out");
+      harvest({ files: [file], outDir, now: NOW });
+      const { text } = readSeed(outDir);
+      assert.match(text, /\n {2}contest = \{\n {4}map = 1434,\n {4}grid = 50,\n {4}squares = \{\n {6}\[1865\] = \{ t = 6, p = 1 \},\n/);
+      assert.deepEqual(parseSeed(text).contest.squares[1865], { t: 6, p: 1 });
+      assert.deepEqual(seedProblems(luaparse.parse(text, { luaVersion: "5.1" })), [], "npm run check is happy");
+      const seedWith = (contest) => "local _, ns = ...\nns.SeedData = { epoch = 1, built = \"\", build = \"\", "
+        + `absorbed = {}, resets = {}, cells = {}${contest === undefined ? "" : `, contest = ${contest}`} }\n`;
+      const problems = (contest) => seedProblems(luaparse.parse(seedWith(contest), { luaVersion: "5.1" }));
+      assert.deepEqual(problems(undefined), [], "an older seed without it");
+      assert.deepEqual(problems("{ map = 1434, grid = 50, squares = {} }"), [], "no squares");
+      assert.equal(problems("{ map = 1434, squares = {} }").length, 1, "grid missing");
+      assert.equal(problems("{ map = 1434, grid = 50, squares = { [2500] = { t = 1, p = 1 } } }").length, 1,
+        "index out of range");
+      assert.equal(problems("{ map = 1434, grid = 50, squares = { [3] = { t = 0, p = 1 } } }").length, 1, "t <= 0");
+      assert.equal(problems("{ map = 1434, grid = 50, squares = { [3] = { t = 2, p = 0 } } }").length, 1, "p < 1");
     },
   },
 ];

@@ -9,7 +9,8 @@ The addon lives in `OneKeyFishing/`: exactly what goes into `Interface/AddOns` (
 manual `README.md`, and the Lua files in one folder per area of `docs/architecture/`: `Core/`, `Locales/`,
 `GameData/` (the game data model, data only: [game-data.md](architecture/game-data.md)), `Fishing/`, `Catch/`,
 `CatchDB/`, `Exchange/`, `Catalog/`, `UI/`; `Bindings.xml` stays at the root, the client loads it by name), plus
-`Media/` for the sound files (`.ogg` only, no code; constitution 1.5.4, spec 013), and `Libs/` for third-party
+`Media/` for the sound files (`.ogg`, no code; constitution 1.5.4, spec 013) and the textures (lower-case `.tga` in
+`Media/Textures/`; constitution 1.9.0, spec 025), and `Libs/` for third-party
 libraries (constitution 1.8.0, spec 038; below). The TOC
 lists the files with their folder (`Core\Core.lua`), grouped by area, in load order; the folders the tools name
 (`Locales/enUS.lua`, `CatchDB/SeedData.lua`, `Core/Commands.lua`) are constants of `tools/addon.mjs`.
@@ -39,7 +40,7 @@ The tools need Node.js 18+ (`npm install` once).
 Run it after every change. It checks:
 
 - the addon folder holds only packaged files (TOC-listed + `Bindings.xml` + the manual `README.md` + `.ogg` files
-  under `Media/` + the libraries' license files and `Libs/README.md`);
+  under `Media/` + `.tga` files under `Media/Textures/` + the libraries' license files and `Libs/README.md`);
 - `Libs/` (`libsProblems`): its TOC lines name a Lua file of one library's folder and come before every area
   folder's; nothing else is there but the TOC's Lua files, the license files and the README, which must exist. Of the
   code rules below, the libraries' files keep only the packager keyword rule: the syntax, globals, line length,
@@ -190,9 +191,16 @@ a copy at 10, 20 ... 90 % in `Media/Sounds/Volume<step>/<name>.ogg` (ffmpeg, amp
 quality 4). `PlaySoundFile` has no volume argument, so the addon plays the file of the chosen volume. Run it after
 adding, changing, renaming or removing a master (steps without a master are deleted) and commit the result;
 `npm run check` reports a master without its steps, a step without its master and any file under `Media/` that is
-not `.ogg`. It needs ffmpeg on `PATH` or its path in the
+neither an `.ogg` sound nor a texture of `Media/Textures/`. It needs ffmpeg on `PATH` or its path in the
 `FFMPEG` environment variable (on Windows `winget install --id Gyan.FFmpeg -e`). A new sound file needs a game
 restart.
+
+## `npm run textures`
+
+Writes the addon's textures (spec 025, constitution 1.9.0): `OneKeyFishing/Media/Textures/contest_area.tga`, the soft
+spot the Extravaganza's contest map tints by band (64 x 64, uncompressed TGA of 32 bits, white with a radial alpha
+falloff). The same bytes on every run; commit the result. `npm run check` accepts only lower-case `.tga` files in
+`Media/Textures/`, and the package takes them without a TOC line. A new texture file needs a game restart.
 
 ## `npm run harvest`
 
@@ -215,7 +223,8 @@ release.
 ## Packaging
 
 - The package contains only the TOC, the files it lists (the libraries' Lua files of `Libs/` among them),
-  `Bindings.xml`, the player manual `README.md`, the sound files (`.ogg`) under `Media/` and the libraries' license
+  `Bindings.xml`, the player manual `README.md`, the sound files (`.ogg`) and textures (`.tga` in `Media/Textures/`)
+  under `Media/` and the libraries' license
   files with `Libs/README.md` from `OneKeyFishing/`, plus `LICENSE` and `CHANGELOG.md` from the root (`tools/addon.mjs`); the root `README.md`
   stays out (`.pkgmeta` `ignore`).
 - `## Version: @project-version@` is filled in at build time; `package.json` holds the version. An unbuilt addon

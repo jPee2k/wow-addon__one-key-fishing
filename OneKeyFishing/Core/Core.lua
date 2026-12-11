@@ -381,6 +381,17 @@ local DB_DEFAULTS = {
         -- written only by BestCatches.SetOrder / SetBucket.
         bestCatchesOrder = "quality",
         bestCatchesBucket = "total",
+        -- The "Extravaganza" page (spec 025, Contest/ and UI/ContestSettings.lua): the main switch and its rows, each
+        -- written by its row, which fires SETTINGS_CHANGED(key). contestAreasWhen: "day" (Sunday 13:00 to the
+        -- contest's end) or "always"; another value reads as "day".
+        contestHelper = true,
+        contestBefore = true,
+        contestDuring = true,
+        contestIndicator = true,
+        contestCompact = true,
+        contestPin = true,
+        contestAreas = true,
+        contestAreasWhen = "day",
     },
     shareNotice = false, -- true once the one-time popup about the exchange was closed (Exchange/ShareGame.lua)
     shareNoticeChannel = false, -- true once the notice that names the public channel was closed (ShareGame.lua)
@@ -405,6 +416,10 @@ local DB_DEFAULTS = {
         records = {}, -- contribution ID (own) or "<id>@<epoch>" (others) -> record
         imported = {}, -- "<id>@<epoch>" -> true: came in by an import (ShareTransfer.lua); counts with sharing off
     },
+    -- The contest notices given per account and realm (Contest/Notices.lua, spec 025): { [realm] = { id, shown } },
+    -- id the contest's scheduled start in the realm's wall time, shown the set of d1, h1, m30, m5, start, first and
+    -- "end"; a realm's entry replaced when its contest changes.
+    contest = {},
 }
 
 local CHAR_DB_DEFAULTS = {
@@ -415,6 +430,9 @@ local CHAR_DB_DEFAULTS = {
     },
     -- The best places' choices of this character (Catalog/BestPlaces.lua, spec 024): Safe for me, the continent.
     bestPlaces = { safe = true, continent = "all" },
+    -- The contest's state, spec 025 (Contest/): { id, pinned, reached, fished, winners, won, titleUntil }, replaced
+    -- when the contest changes (titleUntil kept while ahead).
+    contest = {},
     -- The receipt of the statistics (Catch/Receipt.lua, spec 035). snapshot: nil (never looked at), "pending" (the
     -- buckets carry the pieces caught before the receipt), "none" (nothing old to value) or the time() the old
     -- catches were valued. open: the catches whose value may still change once (groups). missing: the item IDs whose

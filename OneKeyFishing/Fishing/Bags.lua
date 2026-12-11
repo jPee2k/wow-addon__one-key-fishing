@@ -243,6 +243,7 @@ function Bags.NoteLureAttempt(itemID)
     end
 end
 
+-- The free slots of the regular bags (the Extravaganza's checklist reads it too, spec 025).
 local function FreeBagSlots()
     local free = 0
     for bag = 0, NUM_BAG_SLOTS or 4 do
@@ -253,6 +254,7 @@ local function FreeBagSlots()
     end
     return free
 end
+Bags.FreeSlots = FreeBagSlots
 
 -- Called only while no loot window is open.
 local function CheckLastOpen()

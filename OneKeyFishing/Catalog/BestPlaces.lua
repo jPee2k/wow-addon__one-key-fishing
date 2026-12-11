@@ -123,21 +123,8 @@ end
 ---------------------------------------------------------------------------
 local continents = {}
 
--- The map and its parents, nearest first: for id, info in MapAndParents(mapID). At most 8; info is nil for a map the
--- game gives no info about, which ends the walk after it (its own ID still counts in a table). The one parent walk of
--- the levels, the factions and the continents.
-local function MapAndParents(mapID)
-    local current, steps = mapID, 0
-    return function()
-        steps = steps + 1
-        if steps > 8 or not current or current == 0 then
-            return nil
-        end
-        local id, info = current, C_Map.GetMapInfo(current)
-        current = info and info.parentMapID
-        return id, info
-    end
-end
+-- The map and its parents, nearest first (Core/Data.lua): the levels', the factions' and the continents' walk.
+local MapAndParents = ns.MapAndParents
 
 -- The map's own entry in a GameData table by UiMap ID, else its first listed parent's: a cave, a building or a dungeon
 -- map inside a zone takes its zone's. Nil when none is listed.

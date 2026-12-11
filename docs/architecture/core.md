@@ -97,8 +97,9 @@ frame.
   protected call may give two entries (the event and the hook, when Blizzard's handler shows the message).
 - Helpers: `ns.ShowPopup` (two-button popups; the default buttons are the addon's `L["Yes"]` / `L["No"]`, never
   the client's `YES` / `NO`), `ns.Print` (a chat line with the addon prefix). The frame helpers (`ns.CreateButton`,
-  `ns.CreateText`, `ns.ItemDisplay`, `ns.ShowItemTooltip`, `ns.OpenRadioMenu`, `ns.KeyText`) are the view's, in
-  `UI/Widgets.lua` ([ui.md](ui.md)).
+  `ns.CreateText`, `ns.ShowItemTooltip`, `ns.OpenRadioMenu`, `ns.KeyText`) are the view's, in
+  `UI/Widgets.lua` ([ui.md](ui.md)); `ns.ItemDisplay(itemID)` (an item's link, else its name, else `"item:<id>"`, and
+  its icon) is in `Core/Data.lua`: the Extravaganza's notices use it too (spec 025).
 - The slash command dispatcher and help (`/okf` and `/onekeyfishing`; the commands themselves are in
   Commands.lua), `ns.version` from the TOC, and binding labels.
 - `ns.FormatDecimal(value, digits)`: the client's `DECIMAL_SEPERATOR`, the same as gold amounts.
@@ -115,8 +116,10 @@ In Core because both use it; it makes no frame, and its toasts are the UI's (`MA
 - `MapPin.Target(maps, x, y)`: the first candidate map the client knows and allows pins on (V30); else, when the
   first candidate (the point's own map) is a Micro map (a cave, a building), the same place on its zone's map through
   the world position (V33); none without the waypoint API, under the game rule that turns pins off, or in instances.
-- `MapPin.Set(target, placeName)`: the game's pin, its tracking, `charDB.pin`, a popup before replacing a pin the
-  player set (none for the addon's own pin or a pin already at the place). It never opens the world map: a map
+- `MapPin.Set(target, placeName, auto)`: the game's pin, its tracking, `charDB.pin`, a popup before replacing a pin
+  the player set (none for the addon's own pin or a pin already at the place). `auto` true (spec 025: the
+  Extravaganza helper's pin on Riggle at 40; the same popup over the player's own pin) fires `MAP_PIN_SET(name, true)`
+  (`MAP_PIN_SET(nil, true)` when the game refused it), for which the toast stays silent. It never opens the world map: a map
   opened from addon code is tainted for a later fight (spec 009, R14). The arrow on screen depends on the game's
   hidden navigation setting, which the addon leaves alone (V31).
 - `MapPin.Link(target, text)`: a chat map link (`worldmap:`), which the game handles itself.
@@ -131,7 +134,7 @@ new field only needs a default.
 
 | Field | Holds | Written by |
 |---|---|---|
-| `settings` | the Features checkboxes (`autoLoot`, `bobberIcon`, `exitOnCombat`, `gear`, `lure`, `openContainers`, `indicator`, `lockIndicator`, `sessionTimer`, `compactWithMode`, `pauseOnAFK`, `camera`, `minimapButton`, `tooltipChances`), the "Notifications" page (spec 034): `toasts` (the catch line), `missToasts` ("Nothing caught", off by default: the game shows "No fish are hooked." itself), `trophyToasts` (a new trophy), `skillCapWarning`, `campBonusWarning` (spec 020: the camp bonus notices of Fishing/Camp.lua), `luremasterWarning` (spec 028: the notice of Fishing/Luremaster.lua), these on by default, `auctionPrices` and `auctionatorPrices` (spec 019, the "Auction prices" page: auction prices for the catch value, and taking them from Auctionator; both on by default, switched only through `Prices.SetAuctionPrices` / `Prices.SetAuctionator`), `auctionTab` (spec 038, the same page: the Fish tab on the auction house, on by default; `UI/AuctionTab.lua`, the page's `Sync` and `Core/Debug.lua` read it; the first design's `auctionButton`, never released, is left unread), `cameraDistance`, `language` (`"auto"` or a code), `languageHintShown` (the one-time hint for clients without a translation was shown; Core.lua), `shareDB` and `shareChannel` (switched only through `Share.SetEnabled` / `Channel.SetEnabled`), the "Sound effects" page (spec 013): `fishingSounds` (only through `Sound.SetEnabled`), `soundVolume` (0-100, step 10), `backgroundSound`, `splashFocus` (Mode.lua CVar rows), `warningSound` (spec 034: the game's warning sound with a red notice, off by default, only through `Sound.SetWarningEnabled`), `hiddenKinds` (spec 014: the item kinds hidden in the catch lists, only through `Catalog.SetKindShown`), `catalogSort` (spec 017: the order of the catalog's list, `"name"`, `"price"` or `"chance"`, only through `Catalog.SetSort`), `compactWithMode` (spec 036: fishing mode opens the statistics window folded, on by default), `bestCatchesOrder` (`"quality"`, `"price"` or `"rarity"`) and `bestCatchesBucket` (`"total"` or `"session"`) (spec 036: the Best catches list's choices, only through `BestCatches.SetOrder` / `SetBucket`) | UI/Settings.lua; also Core.lua (`languageHintShown`), Fishing/Camera.lua (`cameraDistance`), Exchange/ShareGame.lua (`shareDB`), Exchange/Channel.lua (`shareChannel`), Fishing/Sound.lua (`fishingSounds`, `soundVolume`, `warningSound`), Catalog/Catalog.lua (`hiddenKinds`, the kind menu of UI/CatchHere.lua; `catalogSort`, the Sort menu of UI/CatalogTab.lua), Catalog/BestCatches.lua (`bestCatchesOrder`, `bestCatchesBucket`), UI/StatsFrame.lua (`compactWithMode`), Catch/Prices.lua (`auctionPrices`, `auctionatorPrices`) |
+| `settings` | the Features checkboxes (`autoLoot`, `bobberIcon`, `exitOnCombat`, `gear`, `lure`, `openContainers`, `indicator`, `lockIndicator`, `sessionTimer`, `compactWithMode`, `pauseOnAFK`, `camera`, `minimapButton`, `tooltipChances`), the "Notifications" page (spec 034): `toasts` (the catch line), `missToasts` ("Nothing caught", off by default: the game shows "No fish are hooked." itself), `trophyToasts` (a new trophy), `skillCapWarning`, `campBonusWarning` (spec 020: the camp bonus notices of Fishing/Camp.lua), `luremasterWarning` (spec 028: the notice of Fishing/Luremaster.lua), these on by default, `auctionPrices` and `auctionatorPrices` (spec 019, the "Auction prices" page: auction prices for the catch value, and taking them from Auctionator; both on by default, switched only through `Prices.SetAuctionPrices` / `Prices.SetAuctionator`), `auctionTab` (spec 038, the same page: the Fish tab on the auction house, on by default; `UI/AuctionTab.lua`, the page's `Sync` and `Core/Debug.lua` read it; the first design's `auctionButton`, never released, is left unread), `cameraDistance`, `language` (`"auto"` or a code), `languageHintShown` (the one-time hint for clients without a translation was shown; Core.lua), `shareDB` and `shareChannel` (switched only through `Share.SetEnabled` / `Channel.SetEnabled`), the "Sound effects" page (spec 013): `fishingSounds` (only through `Sound.SetEnabled`), `soundVolume` (0-100, step 10), `backgroundSound`, `splashFocus` (Mode.lua CVar rows), `warningSound` (spec 034: the game's warning sound with a red notice, off by default, only through `Sound.SetWarningEnabled`), `hiddenKinds` (spec 014: the item kinds hidden in the catch lists, only through `Catalog.SetKindShown`), `catalogSort` (spec 017: the order of the catalog's list, `"name"`, `"price"` or `"chance"`, only through `Catalog.SetSort`), `compactWithMode` (spec 036: fishing mode opens the statistics window folded, on by default), `bestCatchesOrder` (`"quality"`, `"price"` or `"rarity"`) and `bestCatchesBucket` (`"total"` or `"session"`) (spec 036: the Best catches list's choices, only through `BestCatches.SetOrder` / `SetBucket`), the "Extravaganza" page (spec 025, all on by default): `contestHelper` (the main switch), `contestBefore`, `contestDuring`, `contestIndicator`, `contestCompact`, `contestPin`, `contestAreas`, and `contestAreasWhen` (`"day"` by default or `"always"`) | UI/Settings.lua; also Core.lua (`languageHintShown`), Fishing/Camera.lua (`cameraDistance`), Exchange/ShareGame.lua (`shareDB`), Exchange/Channel.lua (`shareChannel`), Fishing/Sound.lua (`fishingSounds`, `soundVolume`, `warningSound`), Catalog/Catalog.lua (`hiddenKinds`, the kind menu of UI/CatchHere.lua; `catalogSort`, the Sort menu of UI/CatalogTab.lua), Catalog/BestCatches.lua (`bestCatchesOrder`, `bestCatchesBucket`), UI/StatsFrame.lua (`compactWithMode`), Catch/Prices.lua (`auctionPrices`, `auctionatorPrices`), UI/ContestSettings.lua (`contest*`, spec 025) |
 | `shareNotice`, `shareNoticeChannel` | the one-time popup about the exchange was closed; the one that names the public channel was closed | Exchange/ShareGame.lua |
 | `prices` | itemID -> `{ price, quantity, lots, time }` from auction scans | Auction.lua |
 | `priceScans` | itemID -> `time()` of the last answered auction search, with a price or not on sale (spec 018: fresh prices) | Auction.lua |
@@ -140,6 +143,7 @@ new field only needs a default.
 | `fishedItems` | itemID -> true for everything ever looted from fishing | Fishing/Bags.lua |
 | `minimapAngle`, `indicatorPos` | the positions of the minimap button and the indicator | UI/Minimap.lua, UI/Indicator.lua |
 | `toastPos` | the toasts' place (spec 034): `{ point, relativePoint, x, y }` on `UIParent`, nil (or a value of another shape) for the default `TOP` at `TOP 0 -220`; written by a drop in the placement mode, cleared by "Reset" | UI/Toast.lua |
+| `contest` | spec 025: `{ [realm] = { id, shown = { [notice] = true } } }`, the Extravaganza's notices given or dropped for the contest `id` (its scheduled start in the realm's wall time), per realm (realms in other time zones hold the same Sunday's contest at other hours, and may be on another week's); replaced when the contest changes ([contest.md](contest.md)) | Contest/Notices.lua through `Contest.private.State` |
 | `errors` | the error log: `{ context, message, stack, version, first, last, count }`, at most 30, ordered by last occurrence | Core.lua |
 | `statsTab` | the last open tab of the statistics window (`"stats"`, `"here"`, `"catalog"`, `"best"`) | UI/StatsFrame.lua |
 | `statsFolded`, `statsPos` | the statistics window's compact view (spec 036): the player's fold (false by default; fishing mode's fold is not saved) and its place, `{ "TOPLEFT", "BOTTOMLEFT", left, top }` on `UIParent` (nil, or a value of another shape, for the default place) | UI/StatsFrame.lua |
@@ -157,6 +161,7 @@ new field only needs a default.
 | `receipt` | spec 035: `snapshot` (nil, `"pending"`, `"none"` or the time the catches made before the receipt were valued), `open` (the groups of catches whose value may still change once: `{ i, z, d, s, n, v, tn, tv, t, a, p, u }`), `missing` (the item IDs whose old pieces wait for their data (they read at today's prices and are valued when it comes)) | Catch/Receipt.lua; reset by `Stats.ResetAll` |
 | `session` | the current fishing session (its counts and times; `skillStart`, the Fishing rank it began with, read by Fishing/Skill.lua) | Catch/Stats.lua, Fishing/Skill.lua (`skillStart`) |
 | `bestPlaces` | `{ safe, continent }`: the best places' Safe for me (true by default) and continent (`"all"`, `"kalimdor"`, `"eastern"`), spec 024; written only by `BestPlaces.SetSafe` / `SetContinent` | Catalog/BestPlaces.lua |
+| `contest` | spec 025: `{ id, pinned, pinOwed, reached, fished, winners, won, titleUntil }`: the pin on Riggle done (or owed from a fight), the 40 toast given, the seconds fished in this contest, the winners heard, the win, the title's end (carried to the next contest while ahead) ([contest.md](contest.md)) | Contest/Progress.lua, Contest/Notices.lua |
 | `pin` | `{ mapID, x, y }` of the map pin as the addon last set it (nil by default), to tell it from a pin the player set | Core/MapPin.lua |
 | `channelSession` | the hidden channel's state across a `/reload` (joined by the addon, left by hand, locks, `generalOwed`: the comparison of its number with General's is still owed, `known`: the channel names and numbers that are not new to the repair of the numbers, spec 022) | Channel.lua |
 
@@ -164,7 +169,7 @@ new field only needs a default.
 
 `ns.COMMANDS`: every slash command in one place, sorted by name, with its English description and a `run`
 function that calls the module at runtime (constitution, Principles II and VI). Modules register no commands; the
-names, descriptions and `/okf` help are English on every client. `sound` opens the "Sound effects" page (`SettingsUI.OpenSounds`). `best` opens the best places (`StatsFrame.OpenBest`, spec 024). `catalog` passes the rest of the line through
+names, descriptions and `/okf` help are English on every client. `sound` opens the "Sound effects" page (`SettingsUI.OpenSounds`). `event` (spec 025) prints `Contest.StatusLine()` and opens the Extravaganza window (`ContestWindow.Open`), with the helper's main switch off too. `best` opens the best places (`StatsFrame.OpenBest`, spec 024). `catalog` passes the rest of the line through
 `Catalog.CommandArg` (an item link becomes its ID) to `StatsFrame.OpenCatalog`. Every command is documented in the
 player manual `OneKeyFishing/README.md` (`npm run check`), except a temporary one whose declaration carries a
 `VERIFY` marker.
@@ -175,15 +180,20 @@ Shared helpers; the game data they read is in `GameData/` ([game-data.md](game-d
 
 - Fishing: `ns.IsFishingSpell`, `ns.GetFishingSpellID` (the highest rank learned, from `GameData.FishingSpells`),
   `ns.IsPlayerDead()` (dead or a ghost, when the game refuses an equip; a hunter's Feign Death is not death; spec 033),
+  `ns.CreatureID(guid)` (the NPC ID of a creature GUID, nil for another or a secret one; spec 025),
   `ns.GameObjectID(guid)` (the object ID of a game object GUID; Forever scrambles the spawn part; nil for a secret
   value) and `ns.IsBobberTargeted()` -> `targeted, known` (the soft interact target is `GameData.Bobber`; in an
   instance its GUID is a secret value, so the answer is `false, false`: unknown, spec 012).
 - Secrets: `ns.IsSecret(value)` (`issecretvalue`, false when the game has none): a value the game hides from addon
-  code (an instance, a fight) cannot be compared, split or printed.
+  code (an instance, a fight) cannot be compared, split or printed. `ns.AurasRestricted()` (spec 025, moved from
+  `Fishing/Camp.lua`): true in a fight (the lockdown or the player's combat flag) or while the game makes auras
+  secret, when `C_UnitAuras.GetPlayerAuraBySpellID` answers nothing for an aura that is up; the camp bonus and the
+  Extravaganza's title read auras only when it is false.
 - Bags: `ns.ForEachBagItem`, the shared bag iterator.
 - Names: `ns.PlayerName()` (the own name, `GetUnitName("player", true)`: "First Last" on Forever) and
   `ns.SameCharacter(a, b)` (the same character with or without the own realm suffix; another realm is somebody else);
-  names are kept as the game gives them; `ns.CountKeys(tbl)`; `ns.Percent(value)` (a share as a percent, spec 020
+  names are kept as the game gives them; `ns.CountKeys(tbl)`; `ns.ItemDisplay(itemID)`; `ns.MapAndParents(mapID)` (the map and its parents, the one parent walk: the best places, the
+  Extravaganza's zone); `ns.Percent(value)` (a share as a percent, spec 020
   research R9: a whole number from 9.95 % up, "37%"; one decimal from 0.995 %, "3.4%"; two decimals from 0.005 %,
   "0.47%"; "<0.01%" below; "0%" only for 0; the bounds are the rounding edges, so "10.0%" and "1.00%" never appear;
   a point in every language); `ns.FormatCount(value)` (a count with one decimal, the "Per catch" column, spec 020
@@ -221,7 +231,9 @@ counts, the list's groups, the remembered items, the coverage of the last result
 "off" / "hidden (Auctionator)", with ", made" once LibAHTab made the Fish tab this session, read from the settings,
 `Prices` and the library, not from `UI/AuctionTab.lua`), the shared database (`Share.Describe()`, `Channel.Describe()`, no
 names) and the catch catalog (`Catalog.Describe()`: the state of each index, its maps and items, the build times
-and the name queue, never an item name), "Seed items without a kind" (the bundled seed's items that
+and the name queue, never an item name), "Contest" (`Contest.Describe()`, spec 025: the clock, the contest's epochs
+and their source, the phase, the calendar's last answer, the saved state, the Tastyfish in the bags,
+the contest map's size; "not loaded" before a game restart after the update), "Seed items without a kind" (the bundled seed's items that
 `GameData/ItemKinds.lua` does not list, by ID with name and class, an unloaded one asked for; "none" in a release, a
 dev build after a harvest lists them), the sections other files added through `Debug.AddSection(title, fn)` (spec 027, an
 extension point: `fn(add)` writes lines like the report's own sections, an error becomes a `!! failed` line), then

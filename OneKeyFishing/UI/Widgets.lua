@@ -146,6 +146,62 @@ function ns.FramePosition(frame)
     end
 end
 
+-- One tab: the game's panel tab, or nil when the client lacks the template.
+local function CreatePanelTab(f, text)
+    local ok, tab = pcall(CreateFrame, "Button", nil, f, "PanelTabButtonTemplate")
+    if ok and tab then
+        tab:SetText(text)
+        PanelTemplates_TabResize(tab, 0)
+        return tab
+    end
+end
+
+-- A tab per label below the window (the statistics window, the contest window): the game's panel tabs, or plain
+-- buttons for all of them when the client lacks the template or its functions (one look for every tab). A click calls
+-- onSelect(index); f.Tabs holds them, as PanelTemplates_* read.
+function ns.CreateTabs(f, labels, onSelect)
+    -- PanelTabButtonTemplate and PanelTemplates_* render tabs in Forever (V6, seen in game 2026-11-06)
+    local tabs = {}
+    if PanelTemplates_SetNumTabs and PanelTemplates_SetTab and PanelTemplates_TabResize then
+        for index, label in ipairs(labels) do
+            tabs[index] = CreatePanelTab(f, label)
+            if not tabs[index] then
+                for _, tab in ipairs(tabs) do
+                    tab:Hide()
+                end
+                tabs = {}
+                break
+            end
+        end
+    end
+    f.usesPanelTabs = #tabs == #labels
+    for index, label in ipairs(labels) do
+        local tab = tabs[index] or ns.CreateButton(f, label, 120, nil)
+        tab:SetScript("OnClick", function() onSelect(index) end)
+        if index == 1 then
+            tab:SetPoint("TOPLEFT", f, "BOTTOMLEFT", 12, 2)
+        else
+            tab:SetPoint("LEFT", tabs[index - 1], "RIGHT", 4, 0)
+        end
+        tabs[index] = tab
+    end
+    f.Tabs = tabs
+    if f.usesPanelTabs then
+        PanelTemplates_SetNumTabs(f, #tabs)
+    end
+end
+
+-- Marks the selected tab of ns.CreateTabs.
+function ns.SetTab(f, selected)
+    if f.usesPanelTabs then
+        PanelTemplates_SetTab(f, selected)
+    else
+        for index, tab in ipairs(f.Tabs) do
+            tab:SetEnabled(index ~= selected)
+        end
+    end
+end
+
 -- A standard UI panel button; shared by the settings and statistics windows. `width` is the minimum width; the
 -- button grows to its text whenever the text changes.
 function ns.CreateButton(parent, text, width, onClick)
@@ -169,10 +225,16 @@ function ns.CreateText(parent, template, justify)
     return fontString
 end
 
--- An item's link (or name, or "item:<id>" until the client knows it) and icon.
-function ns.ItemDisplay(itemID)
-    local name, link, _, _, _, _, _, _, _, icon = C_Item.GetItemInfo(itemID)
-    return link or name or ("item:" .. itemID), icon or C_Item.GetItemIconByID(itemID)
+-- A settings row: a check or radio button (`template`) with its label to the right, which wraps within `width` from
+-- the top of the button down (translations can be longer). Returns the button and the label.
+function ns.CreateCheckRow(parent, template, label, width)
+    local button = CreateFrame("CheckButton", nil, parent, template)
+    button:SetSize(26, 26)
+    local text = ns.CreateText(button, "GameFontHighlight")
+    text:SetPoint("TOPLEFT", button, "TOPRIGHT", 4, -7)
+    text:SetWidth(width)
+    text:SetText(label)
+    return button, text
 end
 
 -- A row's click with the game's chat link modifier (Shift by default, the CHATLINK binding): the item's link goes to

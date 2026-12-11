@@ -53,12 +53,7 @@ local function CreateText(parent, template, text)
 end
 
 local function CreateCheckbox(parent, label, getValue, setValue)
-    local checkbox = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
-    checkbox:SetSize(26, 26)
-    local text = CreateText(checkbox, "GameFontHighlight", label)
-    -- Translations can be longer: the label wraps inside its column, from the top of the checkbox down.
-    text:SetPoint("TOPLEFT", checkbox, "TOPRIGHT", 4, -7)
-    text:SetWidth(COLUMN_OFFSET - 40)
+    local checkbox, text = ns.CreateCheckRow(parent, "UICheckButtonTemplate", label, COLUMN_OFFSET - 40)
     checkbox.label = text
     checkbox:SetScript("OnShow", function(self) self:SetChecked(getValue()) end)
     checkbox:SetScript("OnClick", function(self) setValue(self:GetChecked()) end)
@@ -77,7 +72,7 @@ end
 
 local CreateButton = ns.CreateButton -- UI/Widgets.lua
 
-local ItemDisplay = ns.ItemDisplay -- UI/Widgets.lua
+local ItemDisplay = ns.ItemDisplay -- Core/Data.lua
 
 ---------------------------------------------------------------------------
 -- Language

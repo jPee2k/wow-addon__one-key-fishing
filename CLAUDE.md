@@ -36,7 +36,7 @@ such as `Core/Core.lua` or `Locales/enUS.lua` are inside `OneKeyFishing/`, which
   `/dump`) is at most 255 characters, the chat line's limit (a longer one is cut and fails): count it with a tool
   before giving it, and split a longer one into several. Code built on an assumption only the game can
   confirm carries `-- VERIFY(<id>): <what>`, explained in the feature's `verification.md` (features 001 to 006,
-  008, 009, 013, 016, 018, 019, 020, 022, 024, 026, 027, 028, 029, 030, 031, 032, 033, 034, 035, 036, 037 and 038 have one); a marker is removed only after the author confirms the behaviour in game, or when the
+  008, 009, 013, 016, 018, 019, 020, 022, 024, 025, 026, 027, 028, 029, 030, 031, 032, 033, 034, 035, 036, 037 and 038 have one); a marker is removed only after the author confirms the behaviour in game, or when the
   author accepts the assumption without a check (its `verification.md` row then says "Accepted" and what happens
   if it is wrong). A marker whose code is removed is withdrawn: its `verification.md` row says "Withdrawn" and why
   (V116 and V117 of spec 038).
@@ -72,7 +72,7 @@ such as `Core/Core.lua` or `Locales/enUS.lua` are inside `OneKeyFishing/`, which
 - `npm run dev` (package the working folder), `npm run build` (package the last commit; refuses uncommitted
   changes and `VERIFY` markers; `npm run build -- --force`, or a release tag whose message says `--force`, ships
   open markers with a warning, the author's choice only), `npm run link` / `unlink`, `npm run install-addon`, `npm run harvest` (the
-  bundled seed), `npm run sounds` (the volume steps of the sound files, needs ffmpeg). Details:
+  bundled seed and its contest map), `npm run textures` (the textures of `Media/Textures/`, spec 025), `npm run sounds` (the volume steps of the sound files, needs ffmpeg). Details:
   [docs/development.md](docs/development.md).
 - A new file or a TOC change needs a game restart, not just `/reload`.
 - Addon Lua and XML must not contain packager keywords (`@project-version@`, `--@debug@` blocks).
@@ -96,7 +96,7 @@ area, the same areas as `docs/architecture/` and `tests/`. The layers, the rule 
 | below 0 | `Libs/`: third-party libraries (LibStub, LibAHTab), loaded first, outside the layer rule | their own globals only |
 | 0 Core | `Core/`, `Locales/`, `GameData/` | nothing above: no module of an area |
 | 1 Game | `Fishing/`, `Catch/` | layers 0-1 |
-| 2 Data | `CatchDB/`, `Exchange/`, `Catalog/` | layers 0-2 |
+| 2 Data | `CatchDB/`, `Exchange/`, `Catalog/`, `Contest/` | layers 0-2 |
 | 3 View | `UI/` | everything |
 
 `Core/Commands.lua` is the entry that may open a window; `Core/Debug.lua` reads every module but the UI.
@@ -111,9 +111,9 @@ folder only for a new area, with its document in `docs/architecture/` and its fo
 | `Libs/LibStub/LibStub.lua`, `Libs/LibAHTab/LibAHTab.lua` (first) | third-party, unchanged (`Libs/README.md`): LibAHTab adds the auction house's Fish tab without the game's tab functions (spec 038) | [core.md](docs/architecture/core.md) |
 | `Core/Localization.lua` (after `Libs/`) | `ns.L`, the translation registry, language resolution | [core.md](docs/architecture/core.md) |
 | `Locales/*.lua` | `enUS.lua` (the keys), then one complete translation per language, before `Core/Core.lua` | [core.md](docs/architecture/core.md) |
-| `GameData/*.lua` (`FishingSpells`, `FishingRanks`, `NpcNames`, `Bobber`, `Lures`, `LureEnchants`, `LureHats`, `Luremaster`, `CampBonuses`, `FishedQuestItems`, `FishedContainers`, `AuctionUnanswered`, `ItemKinds`, `FishingPoles`, `EquipSlots`, `Icons`, `SoundKits`, `Continents`, `ZoneLevels`, `ZoneFactions`, `TownFactions`) | the game data model `ns.GameData`, one file per entity, data only, before `Core/Core.lua` | [game-data.md](docs/architecture/game-data.md) |
+| `GameData/*.lua` (`FishingSpells`, `FishingRanks`, `NpcNames`, `Bobber`, `Lures`, `LureEnchants`, `LureHats`, `Luremaster`, `CampBonuses`, `FishedQuestItems`, `FishedContainers`, `AuctionUnanswered`, `ItemKinds`, `FishingPoles`, `EquipSlots`, `Icons`, `SoundKits`, `Continents`, `ZoneLevels`, `ZoneFactions`, `TownFactions`, `Extravaganza`) | the game data model `ns.GameData`, one file per entity, data only, before `Core/Core.lua` | [game-data.md](docs/architecture/game-data.md) |
 | `Core/Core.lua` | events, the message bus `ns.On` / `ns.Fire`, each handler run through `ns.Safe` (the error log, also the actions the game blocked: `ns.RecordEntry`, `ns.NoteMenu`), chat output and popups, saved variables and migrations, the slash dispatcher | [core.md](docs/architecture/core.md) |
-| `Core/Data.lua` | shared helpers (the Fishing spell and bobber checks, bag iterator, names and the own name, text folding, base32, SHA-256, rolling counts) | [core.md](docs/architecture/core.md) |
+| `Core/Data.lua` | shared helpers (the Fishing spell and bobber checks, the aura restriction, bag iterator, names and the own name, text folding, base32, SHA-256, rolling counts) | [core.md](docs/architecture/core.md) |
 | `Core/MapPin.lua` | the game's map pin with its tracking (the minimap's arrow; the map stays closed), and chat map links: every pin of the addon (the next rank, the catalog) | [core.md](docs/architecture/core.md) |
 | `Fishing/Gear.lua`, `Fishing/Bags.lua`, `Fishing/Camera.lua` | the fishing gear swap (nothing asked while dead or a ghost: the restore waits for the revival, spec 033), the bonus by item stat, the gear page's "Your items" (`Gear.Candidates`, spec 037); lures, the worn lure hat (spec 037) and fished containers; the camera zoom | [fishing-mode.md](docs/architecture/fishing-mode.md) |
 | `Fishing/Action.lua` | the single fishing key: secure button, override bindings, `INTERACTTARGET` while channeling; the toggle key in a fight (spec 033): while the mode is on, and after it while its weapons are owed, it clicks the weapons button, whose macro text (written out of combat from the gear record) ends a Fishing channel and equips the weapons | [fishing-mode.md](docs/architecture/fishing-mode.md) |
@@ -130,9 +130,11 @@ folder only for a new area, with its document in `docs/architecture/` and its fo
 | `Catalog/Catalog.lua` | the catch catalog: the index across every map in frame steps, item names and search, places, spots (their pin through `Core/MapPin.lua`) and their subzone groups (`GroupSpots`), tooltip lines, the item kinds and the kind choice, the list's order | [catalog.md](docs/architecture/catalog.md) |
 | `Catalog/BestCatches.lua` | the Best catches list (`ns.BestCatches`, spec 036): the character's own catch of a bucket (all time or the session) without junk, in one of three orders (quality, price per piece when caught, the catalog's chance), the saved order and bucket | [catalog.md](docs/architecture/catalog.md) |
 | `Catalog/BestPlaces.lua` | the best places (`ns.BestPlaces`, specs 024 and 026): gold per hour, the top 10 zones in frame steps, a zone's subzones and spots, zone levels and factions from `GameData`, continents from the map data, the character's Safe for me (level and faction; the other faction's towns, `HostileTown`, spec 037) and continent | [catalog.md](docs/architecture/catalog.md) |
-| `UI/Widgets.lua`, `UI/CopyWindow.lua`, `UI/Indicator.lua`, `UI/Toast.lua`, `UI/CatchHere.lua`, `UI/PlaceList.lua`, `UI/CatalogTab.lua`, `UI/BestPlacesTab.lua`, `UI/StatsCompact.lua`, `UI/StatsFrame.lua`, `UI/AuctionTab.lua`, `UI/ShareNotice.lua` | the frame helpers (also the radio and checkbox menus, the skill range label, the scan button state and the price summary lines), copy window, indicator, toast (three kinds of notice, its own place and the placement mode, `ns.Toasts`, spec 034), the three-level place list with pins (both place tabs), the statistics window's tabs (what can be caught here, the catalog, the best places), its compact view of the session (spec 036: fold, saved place, opened with fishing mode) and the window, the auction house's Fish tab (spec 038: a tab made with LibAHTab, its panel with the scan, its setting `settings.auctionTab`; never selected by the addon, no game tab function on the window), the one-time notice about the exchange | [ui.md](docs/architecture/ui.md) |
+| `Contest/Schedule.lua`, `Contest/Progress.lua`, `Contest/Notices.lua`, `Contest/Map.lua` | the Stranglethorn Fishing Extravaganza helper (one module `ns.Contest`, spec 025): the realm's clock, the schedule with the calendar's correction, the texts and switches, the saved state; the Tastyfish count, the pace, the title, the checklist; the notices and their once, the winners heard, the toasts of 40 (with the pin on Riggle), a rare fish and the win; the contest map from the seed and `CatchDB.EachCountedRecord`, its bands and the places | [contest.md](docs/architecture/contest.md) |
+| `UI/Widgets.lua`, `UI/CopyWindow.lua`, `UI/Indicator.lua`, `UI/Toast.lua`, `UI/CatchHere.lua`, `UI/PlaceList.lua`, `UI/CatalogTab.lua`, `UI/BestPlacesTab.lua`, `UI/StatsCompact.lua`, `UI/StatsFrame.lua`, `UI/AuctionTab.lua`, `UI/ShareNotice.lua` | the frame helpers (also the radio and checkbox menus, the tabs below a window (spec 025), the skill range label, the scan button state and the price summary lines), copy window, indicator, toast (three kinds of notice, its own place and the placement mode, `ns.Toasts`, spec 034), the three-level place list with pins (both place tabs), the statistics window's tabs (what can be caught here, the catalog, the best places), its compact view of the session (spec 036: fold, saved place, opened with fishing mode) and the window, the auction house's Fish tab (spec 038: a tab made with LibAHTab, its panel with the scan, its setting `settings.auctionTab`; never selected by the addon, no game tab function on the window), the one-time notice about the exchange | [ui.md](docs/architecture/ui.md) |
+| `UI/ContestMapLayer.lua`, `UI/ContestWindow.lua` | the Extravaganza's catch areas on the world map, the battlefield map and the minimap (a data provider and a minimap overlay, the texture of `npm run textures`); its window (tabs "Contest" and "Guide", opened by the player only: the minimap menu, `/okf event`, the chat line's link) (spec 025) | [ui.md](docs/architecture/ui.md) |
 | `Core/Debug.lua` | the `/okf debug` report | [core.md](docs/architecture/core.md) |
-| `UI/Settings.lua`, `UI/TransferPage.lua`, `UI/ItemHooks.lua`, `UI/Minimap.lua` | settings pages (`SettingsUI.AddPage` for pages of other files; "Notifications", spec 034), the "Import and export" page (spec 027), item hooks and tooltips, the minimap button | [ui.md](docs/architecture/ui.md) |
+| `UI/Settings.lua`, `UI/TransferPage.lua`, `UI/ContestSettings.lua`, `UI/ItemHooks.lua`, `UI/Minimap.lua` | settings pages (`SettingsUI.AddPage` for pages of other files; "Notifications", spec 034), the "Import and export" page (spec 027), the "Extravaganza" page (spec 025, the last one), item hooks and tooltips, the minimap button | [ui.md](docs/architecture/ui.md) |
 | `Core/Commands.lua` (last) | `ns.COMMANDS`: every slash command, sorted, English descriptions | [core.md](docs/architecture/core.md) |
 
 Cross-module rules:
@@ -202,7 +204,9 @@ Cross-module rules:
 - Import marks (`shared.imported`, spec 027) are set only by `Share.Import` and go with their record (the store's
   `Changed`); the views read other players' cells only through `CountedOthers()` (`CatchDB/Index.lua`: every record
   with sharing on, the imported ones with it off). The one walk over the stored records themselves,
-  `EachHeldCells` (`CatchDB/Views.lua`), applies the same rule through `Share.IsImported`.
+  `EachHeldCells` (`CatchDB/Views.lua`), applies the same rule through `Share.IsImported`. A layer outside `CatchDB/`
+  reads per-player cells only through `CatchDB.EachCountedRecord(mapID, fn)` (spec 025: the views' sources of `"all"`,
+  `fn(cells, id, inSeed, own)` per player) and weights them through `CatchDB.CappedSum` (the own never capped).
 - Extension points for code loaded after the addon (spec 027, `contracts/extension-points.md`): `Share.SetSessionRules`
   / `ResetSessionRules` / `SessionRules`, `Share.AddStatusLine`, `Debug.AddSection`, `ns.MinimapMenu.AddEntries`,
   `SettingsUI.AddPage`. The addon itself sets no session rule; with none used, nothing changes.
@@ -231,7 +235,14 @@ Messages (`ns.Fire` -> `ns.On`; a new one must be listed here):
   no lure on the pole or in the bags, `Fishing/Luremaster.lua`, spec 028; shown the same way)
 - `SKILL_WARNING` (text, loud: a next-rank notice of `Fishing/Skill.lua`, loud at the cap; the toast shows it even
   with catch notifications off), `MAP_PIN_SET` (placeName, or nil when the game refused the pin: `Core/MapPin.lua`
-  answered a click; the toast shows it)
+  answered a click; the toast shows it; a second value true for the Extravaganza helper's automatic pin at 40, spec
+  025, also when it was refused, for which the toast stays silent)
+- `CONTEST_NOTICE` (text, kind, sound, castID: a notice of the Extravaganza helper, `Contest/`, spec 025, which
+  checks its switches first; castID the cast of a rare fish's notice, nil for the others; kind `"default"`, `"gain"` or `"warning"`; sound `"rare"`, `"warning"` or nil; `UI/Toast.lua` shows
+  it, the warning sound for the warning kind or sound `"warning"`; `Fishing/Sound.lua` plays the rare sound for
+  `"rare"` under its own rule, once a cast), `CONTEST_CHANGED` (what: `"phase"`, `"progress"` or `"map"`: the contest's phase, the
+  count or the winners heard, the contest map changed; the window, the map layer, the indicator; the compact view
+  follows on its tick)
 - `AUCTION_STATE` (the scan's state or progress changed: `Auction.GetState()`, `GetProgress()`), `PRICES_CHANGED` (a
   scan finished or stopped, also when the auction house stopped answering; Auctionator's prices changed, at most
   once per 0.5 s, or its first failing call turned it off for the session)

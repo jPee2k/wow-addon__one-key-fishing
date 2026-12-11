@@ -68,6 +68,7 @@ GameData\Continents.lua
 GameData\ZoneLevels.lua
 GameData\ZoneFactions.lua
 GameData\TownFactions.lua
+GameData\Extravaganza.lua
 # Core: events, the message bus, saved variables, shared data
 Core\Core.lua
 Core\Data.lua
@@ -109,6 +110,11 @@ Exchange\ShareTransfer.lua
 Catalog\Catalog.lua
 Catalog\BestPlaces.lua
 Catalog\BestCatches.lua
+# The Stranglethorn Fishing Extravaganza helper (spec 025)
+Contest\Schedule.lua
+Contest\Progress.lua
+Contest\Notices.lua
+Contest\Map.lua
 # UI
 UI\Widgets.lua
 UI\CopyWindow.lua
@@ -122,9 +128,12 @@ UI\StatsCompact.lua
 UI\StatsFrame.lua
 UI\AuctionTab.lua
 UI\ShareNotice.lua
+UI\ContestMapLayer.lua
+UI\ContestWindow.lua
 Core\Debug.lua
 UI\Settings.lua
 UI\TransferPage.lua
+UI\ContestSettings.lua
 UI\ItemHooks.lua
 UI\Minimap.lua
 # Commands: last, every slash command in one place

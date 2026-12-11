@@ -78,4 +78,9 @@ read_globals = {
     "NUM_BAG_SLOTS",
     "LE_PARTY_CATEGORY_HOME", "BNET_CLIENT_WOW", "ERR_CHAT_PLAYER_NOT_FOUND_S", "ERR_TOO_MANY_CHAT_CHANNELS",
     "NUM_CHAT_WINDOWS",
+    -- The Stranglethorn Fishing Extravaganza helper (spec 025): the realm clock, the calendar, the title, chat links
+    "C_DateAndTime", "GetServerTime", "C_Calendar", "IsTitleKnown", "EventRegistry", "GetRealmName",
+    -- the contest map (spec 025): the world map's canvas, its mixins and pools, the minimap's view
+    "WorldMapFrame", "BattlefieldMapFrame", "Mixin", "CreateFromMixins", "CreateUnsecuredObjectPool",
+    "MapCanvasDataProviderMixin", "MapCanvasPinMixin", "C_Minimap", "GetPlayerFacing",
 }

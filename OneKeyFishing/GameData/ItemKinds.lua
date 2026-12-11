@@ -393,6 +393,10 @@ GameData.ItemKinds = {
         [286288] = "other", -- Lady Jaina Proudmoore's Gold Coin (15 / 0)
         [286308] = "other", -- Attumen's Copper Coin (15 / 0)
         [286314] = "other", -- Squire Rowan's Copper Coin (15 / 0)
+        -- Other of the seed of epoch 22 (2026-12-11; classes from the client's data on wago.tools, wowf 1.60.1.71346,
+        -- the name missing there from Wowhead Classic): gear
+        [7351] = "other", -- Disciple's Boots (4 / 1)
+        [15260] = "other", -- Stone Hammer (2 / 5)
 
     },
     -- For an item not in byItem: "<classID>:<subClassID>" first, then "<classID>"; anything else is "other".
