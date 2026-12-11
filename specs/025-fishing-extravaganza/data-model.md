@@ -108,4 +108,4 @@ when `CatchDB.MapStamp(1434)` changes; the views hear `CONTEST_CHANGED("map")`.
 
 Four rows `{ key, ok, text, advice }`: `skill` (rank >= the lowest skill of the catalog's Tastyfish spots; advice names
 225 against escapes), `pole` (a fishing pole worn or in the bags, `GameData.FishingPoles`), `lure` (a lure in the bags or
-on the pole), `bags` (free slots >= 4).
+on the pole; the text "Lures: N" counts the pieces of `GameData.Lures` in the bags), `bags` (free slots >= 4).

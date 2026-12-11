@@ -633,7 +633,7 @@ ns.AddTranslation("koKR", "한국어", function(L)
     L["No Fishing skill"] = "낚시 숙련도 없음"
     L["A fishing pole"] = "낚싯대"
     L["Buy a fishing pole from a fishing supplier"] = "낚시용품 상인에게서 낚싯대를 구입하세요"
-    L["Lures"] = "미끼"
+    L["Lures: %d"] = "미끼: %d"
     L["Bring lures: they raise the catch"] = "미끼를 챙기세요: 어획량이 늘어납니다"
     L["Free bag slots: %d"] = "가방 빈칸: %d"
     L["Free at least %d bag slots"] = "가방 빈칸을 %d칸 이상 확보하세요"

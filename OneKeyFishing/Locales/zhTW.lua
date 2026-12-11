@@ -616,7 +616,7 @@ ns.AddTranslation("zhTW", "繁體中文", function(L)
     L["No Fishing skill"] = "沒有釣魚技能"
     L["A fishing pole"] = "魚竿"
     L["Buy a fishing pole from a fishing supplier"] = "向漁具商人購買魚竿"
-    L["Lures"] = "魚餌"
+    L["Lures: %d"] = "魚餌：%d"
     L["Bring lures: they raise the catch"] = "帶上魚餌：可提高漁獲"
     L["Free bag slots: %d"] = "背包空位：%d"
     L["Free at least %d bag slots"] = "至少騰出%d個背包空位"

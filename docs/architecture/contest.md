@@ -26,6 +26,9 @@ functions. A file an update adds loads only after a game restart, so every UI re
   13:00). Its `id` is the scheduled start in the realm's wall time
   (not an epoch: a daylight saving change on the Sunday keeps it); `start`, `stop`, `turnInEnd`, `dayFrom`, `phase`, `now`,
   `fromCalendar`. `Contest.Phase()` is its phase (`"before"`, `"on"`, `"turnin"`), nil without a clock.
+  Known limit: the epochs use the offset in force now, and the addon has no time zone data, so before a daylight
+  saving change on the contest's Sunday (about 2:00) the countdown and the day-before notice can be an hour off; the
+  start notice and the phases are right once the clock has changed.
 - The calendar's correction (research R3, `VERIFY(V107)`): at login, on `CALENDAR_UPDATE_EVENT_LIST`
   (`C_Calendar.OpenCalendar` asked once) and at `Contest.Check()` for a contest new to the session
   (`private.ReadCalendarFor`), the contest Sunday's day events are read; holiday 301 of type `HOLIDAY` replaces the
@@ -82,7 +85,7 @@ functions. A file an update adds loads only after a game restart, so every UI re
   `KNOWN_TITLES_UPDATE`, `PLAYER_REGEN_ENABLED`, the turn-in) with the title known (`IsTitleKnown(37)`), turned from
   the `GetTime` clock into the realm's epoch. `TitleUntil()` answers while it is ahead and the title known.
 - `Checklist()`: skill (against the lowest skill of the catalog's Tastyfish spots; 225 advised), pole, lure (on the
-  pole or in the bags), four free bag slots (`Bags.FreeSlots`). `RareHeld()`, `Winners()`.
+  pole or in the bags; the text counts the lures in the bags), four free bag slots (`Bags.FreeSlots`). `RareHeld()`, `Winners()`.
 
 ## The contest map (`Contest/Map.lua`)
 

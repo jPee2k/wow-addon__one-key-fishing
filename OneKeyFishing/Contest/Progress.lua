@@ -152,6 +152,15 @@ local function HasLure()
     return ns.Luremaster.HasLureItem()
 end
 
+-- The lures in the bags, every piece of GameData.Lures (a lure hat is no piece: its row is still ok with one).
+local function LureCount()
+    local count = 0
+    for itemID in pairs(ns.GameData.Lures) do
+        count = count + ItemCount(itemID)
+    end
+    return count
+end
+
 -- The preparation's four rows (data-model "The checklist"): { key, ok, text, advice }; advice nil when nothing is to
 -- be done.
 function Contest.Checklist()
@@ -170,7 +179,7 @@ function Contest.Checklist()
             advice = skillAdvice },
         { key = "pole", ok = pole, text = L["A fishing pole"],
             advice = not pole and L["Buy a fishing pole from a fishing supplier"] or nil },
-        { key = "lure", ok = lure, text = L["Lures"],
+        { key = "lure", ok = lure, text = L["Lures: %d"]:format(LureCount()),
             advice = not lure and L["Bring lures: they raise the catch"] or nil },
         { key = "bags", ok = free >= FREE_SLOTS, text = L["Free bag slots: %d"]:format(free),
             advice = free < FREE_SLOTS and L["Free at least %d bag slots"]:format(FREE_SLOTS) or nil },

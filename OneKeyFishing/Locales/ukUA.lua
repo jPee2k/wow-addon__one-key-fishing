@@ -663,7 +663,7 @@ ns.AddTranslation("ukUA", "Українська", function(L)
     L["No Fishing skill"] = "Немає навички риболовлі"
     L["A fishing pole"] = "Вудка"
     L["Buy a fishing pole from a fishing supplier"] = "Купіть вудку в торговця рибальським приладдям"
-    L["Lures"] = "Принади"
+    L["Lures: %d"] = "Принади: %d"
     L["Bring lures: they raise the catch"] = "Візьміть принади: вони покращують улов"
     L["Free bag slots: %d"] = "Вільних місць у сумках: %d"
     L["Free at least %d bag slots"] = "Звільніть щонайменше %d місця в сумках"

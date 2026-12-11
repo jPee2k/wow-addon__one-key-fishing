@@ -41,6 +41,7 @@ test("everything ready but the skill under 225", function()
         eq(list.lure.ok, true, "a lure on the pole")
         eq(list.bags.ok, true, "10 free slots")
         eq(list.bags.text, L["Free bag slots: %d"]:format(10), "the count")
+        eq(list.lure.text, L["Lures: %d"]:format(0), "a lure on the pole, none in the bags")
     end)
 end)
 
@@ -76,10 +77,12 @@ end)
 test("a lure in the bags counts; at 225 no skill advice", function()
     fishing_rank = 230
     bag_items[6530] = 5 -- Nightcrawlers
+    bag_items[6532] = 2 -- Bright Baubles
     local list = rows()
     eq(list.lure.ok, true, "in the bags")
+    eq(list.lure.text, L["Lures: %d"]:format(7), "every piece counted (author's check 2026-12-11)")
     eq(list.skill.advice, nil, "no advice at 230")
-    bag_items[6530] = nil
+    bag_items[6530], bag_items[6532] = nil, nil
 end)
 
 test("RareHeld: the rare contest fish in the bags with Fishbot's reward", function()

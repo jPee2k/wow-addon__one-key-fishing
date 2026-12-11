@@ -14,7 +14,7 @@ local PIN_TEMPLATE = "OneKeyFishingContestPinTemplate"
 -- VERIFY(V115): the soft spot, 1.6 squares wide at this opacity, makes patches along the coast that read well on the
 -- map and the minimap without hiding the coast's shape
 local AREA_SQUARES = 1.6
-local ALPHA = 0.55
+local ALPHA = 0.7
 -- On the minimap the areas lie over its own icons (the fishing pools, the player's arrow): fainter there.
 local MINIMAP_ALPHA = 0.35
 local PALE = 0.5 -- the alpha's factor where only one player caught (research R19)

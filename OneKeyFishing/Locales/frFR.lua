@@ -689,7 +689,7 @@ ns.AddTranslation("frFR", "Français", function(L)
     L["No Fishing skill"] = "Aucune compétence de pêche"
     L["A fishing pole"] = "Une canne à pêche"
     L["Buy a fishing pole from a fishing supplier"] = "Achetez une canne à pêche chez un fournisseur de pêche"
-    L["Lures"] = "Appâts"
+    L["Lures: %d"] = "Appâts : %d"
     L["Bring lures: they raise the catch"] = "Apportez des appâts : ils améliorent la prise"
     L["Free bag slots: %d"] = "Emplacements libres dans les sacs : %d"
     L["Free at least %d bag slots"] = "Libérez au moins %d emplacements dans vos sacs"

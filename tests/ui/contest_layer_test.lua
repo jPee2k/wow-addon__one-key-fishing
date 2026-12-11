@@ -60,9 +60,9 @@ test("one texture per square, tinted by band, pale for one player, 1.6 squares w
     eq(#list, 3, "three squares")
     eq(pin.width, 1200, "the pin covers the canvas")
     local far, here, next = list[1], list[2], list[3]
-    near_color(here, 0.1, 0.85, 0.1, 0.55, "green")
-    near_color(next, 1, 0.5, 0.05, 0.275, "orange, pale")
-    near_color(far, 1, 0.85, 0.1, 0.55, "yellow")
+    near_color(here, 0.1, 0.85, 0.1, 0.7, "green")
+    near_color(next, 1, 0.5, 0.05, 0.35, "orange, pale")
+    near_color(far, 1, 0.85, 0.1, 0.7, "yellow")
     near(here.width, 1200 / 50 * 1.6, "1.6 squares")
     local point = anchor(here, "CENTER")
     near(point[4], 15.5 / 50 * 1200, "x")
