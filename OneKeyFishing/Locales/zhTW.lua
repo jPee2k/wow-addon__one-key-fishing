@@ -643,6 +643,10 @@ ns.AddTranslation("zhTW", "繁體中文", function(L)
     L["Riggle takes fish one hour longer. The Tastyfish expire after 4 hours."] = "里格多收一小時魚。可口魚4小時後過期。"
     L["Bring lures, set your Hearthstone in Booty Bay and free a few bag slots."] = "帶上魚餌，將爐石綁定在藏寶海灣，並騰出幾個背包空位。"
     L["The coast has monsters, and on a PvP game mode other players."] = "海岸有怪物，在PvP遊戲模式中還有其他玩家。"
+    L["A farther camera shows more of the water: click %s or type %s."] = "更遠的鏡頭能看到更多水面：點擊%s或輸入%s。"
+    L["Water walking takes you to the schools on the water: %s."] = "水上行走能帶你走到水面上的魚群旁：%s。"
+    L["Farther camera"] = "更遠的鏡頭"
+    L["Default camera"] = "預設鏡頭"
     L["Rare fish"] = "稀有魚"
     L["A rare contest fish can bite at the schools; Fishbot 5000 trades it for a reward."] =
         "魚群中可能釣到稀有的大賽魚；釣魚機器人5000會用獎勵交換。"

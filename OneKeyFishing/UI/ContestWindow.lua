@@ -170,6 +170,67 @@ end
 -- The "Guide" tab
 ---------------------------------------------------------------------------
 
+-- The guide's camera buttons (the author's check of 2026-12-13): "Farther camera" raises the game's own zoom limit to
+-- 4, as the console command does, and keeps the player's value and the addon's as the game reads it back
+-- (charDB.farCamera = { before, set }: the game's slider, Max Camera Distance, sets 1.0 to 2.0; a client may cap the
+-- 4); a limit of 4 or more, or the addon's own, is left alone. "Default camera" puts the player's value back only while
+-- the limit still holds the addon's (as fishing mode's CVars), and otherwise turns a limit of 4 or more (the
+-- console's) to the game's default and leaves a lower one, the player's own, alone. Never in a fight.
+local FAR_CAMERA = 4
+local CAMERA_CVAR = "cameraDistanceMaxZoomFactor"
+local CAMERA_COMMAND = ("/console %s %d"):format(CAMERA_CVAR, FAR_CAMERA)
+
+-- VERIFY(V122): the addon's SetCVar of cameraDistanceMaxZoomFactor out of combat lets the camera zoom out as far as
+-- the console command does, its default comes back from GetCVarDefault, and nothing is tainted
+local function SetCamera(far)
+    if InCombatLockdown() then
+        return
+    end
+    local current = C_CVar.GetCVar(CAMERA_CVAR)
+    local kept = type(ns.charDB.farCamera) == "table" and ns.charDB.farCamera or nil
+    local ours = kept ~= nil and kept.set == current and tonumber(kept.before) ~= nil
+    local isFar = (tonumber(current) or 0) >= FAR_CAMERA
+    if far then
+        if ours or isFar then
+            return
+        end
+        C_CVar.SetCVar(CAMERA_CVAR, tostring(FAR_CAMERA))
+        ns.charDB.farCamera = { before = current, set = C_CVar.GetCVar(CAMERA_CVAR) }
+        return
+    end
+    ns.charDB.farCamera = nil
+    if ours then
+        C_CVar.SetCVar(CAMERA_CVAR, kept.before)
+    elseif isFar and C_CVar.GetCVarDefault then
+        C_CVar.SetCVar(CAMERA_CVAR, C_CVar.GetCVarDefault(CAMERA_CVAR))
+    end
+end
+
+-- An item as a link in the guide's text (its tooltip and chat link through the page's hyperlinks): the game's link
+-- once the item is known, one made from its name before that, nil while the game has no name for it (a hidden item:
+-- the guide's redraw on GET_ITEM_INFO_RECEIVED names it when it comes).
+local function GuideLink(itemID)
+    local text = ns.ItemDisplay(itemID)
+    if text:find("|Hitem:", 1, true) then
+        return text
+    elseif text:find("^item:") then
+        return nil
+    end
+    return ("|cffffffff|Hitem:%d|h[%s]|h|r"):format(itemID, text)
+end
+
+-- The sentence about water walking with the items the game can name, nil with none.
+local function WaterWalking()
+    local links = {}
+    for _, itemID in ipairs(ns.GameData.Extravaganza.WATER_WALKING) do
+        table.insert(links, GuideLink(itemID))
+    end
+    if #links == 0 then
+        return nil
+    end
+    return L["Water walking takes you to the schools on the water: %s."]:format(table.concat(links, " / "))
+end
+
 -- The guide's paragraphs: { title, sentences... }, built when drawn (one key per sentence: each fits a line).
 local function Guide()
     return {
@@ -181,7 +242,10 @@ local function Guide()
         { L["Preparation"],
             L["Fishing %d or more keeps the fish from escaping."]:format(ns.GameData.Extravaganza.SKILL_ADVISED),
             L["Bring lures, set your Hearthstone in Booty Bay and free a few bag slots."],
-            L["The coast has monsters, and on a PvP game mode other players."] },
+            L["The coast has monsters, and on a PvP game mode other players."],
+            L["A farther camera shows more of the water: click %s or type %s."]:format(L["Farther camera"],
+                CAMERA_COMMAND),
+            WaterWalking() },
         { L["Rare fish"],
             L["A rare contest fish can bite at the schools; Fishbot 5000 trades it for a reward."] },
         { L["Rewards"],
@@ -226,6 +290,24 @@ local function CreateGuidePage(f)
     local X_DATA = ns.GameData.Extravaganza
     local page = CreateFrame("Frame", nil, f)
     page:SetAllPoints()
+    -- The items named in the text (water walking): the tooltip on the mouse, a chat link on a modified click.
+    -- VERIFY(V123): a frame with hyperlinks on and the mouse off gets OnHyperlinkEnter and OnHyperlinkClick for the
+    -- links of its font strings, and the window still drags
+    page:SetHyperlinksEnabled(true)
+    page:SetScript("OnHyperlinkEnter", function(self, link)
+        local itemID = tonumber(tostring(link):match("^item:(%d+)"))
+        if itemID then
+            ns.ShowItemTooltip(self, itemID)
+            GameTooltip:Show()
+        end
+    end)
+    page:SetScript("OnHyperlinkLeave", function() GameTooltip:Hide() end)
+    page:SetScript("OnHyperlinkClick", function(_, link, _, button)
+        ns.LinkItemClick(tonumber(tostring(link):match("^item:(%d+)")), button)
+    end)
+    for _, itemID in ipairs(X_DATA.WATER_WALKING) do
+        C_Item.RequestLoadItemDataByID(itemID) -- the names for the next drawing
+    end
     page.paragraphs = {}
     local last
     for index = 1, GUIDE_PARAGRAPHS do
@@ -263,6 +345,15 @@ local function CreateGuidePage(f)
     Below(page.npcTitle, page.rewardIcons[1], 8)
     page.npcs = Text(page, "GameFontHighlightSmall", 0)
     Below(page.npcs, page.npcTitle, 2)
+    page.defaultCamera = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
+    page.defaultCamera:SetSize(160, 22)
+    page.defaultCamera:SetScript("OnClick", function() SetCamera(false) end)
+    page.farCamera = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
+    page.farCamera:SetSize(160, 22)
+    -- Under the last text, however long a translation runs: never over it.
+    Below(page.farCamera, page.npcs, 10)
+    page.farCamera:SetScript("OnClick", function() SetCamera(true) end)
+    page.defaultCamera:SetPoint("LEFT", page.farCamera, "RIGHT", 8, 0)
     return page
 end
 
@@ -286,7 +377,22 @@ local function RefreshGuide(page)
         table.insert(lines, ("%s (%s): %s"):format(npc.name, ns.Catalog.Coordinates(point), npc.role))
     end
     page.npcs:SetText(table.concat(lines, "\n"))
+    page.farCamera:SetText(L["Farther camera"])
+    page.defaultCamera:SetText(L["Default camera"])
 end
+
+-- A water walking item's name came: the guide shown names it at once.
+ns.RegisterEvent("GET_ITEM_INFO_RECEIVED", function(_, itemID)
+    if not (frame and frame.guidePage:IsShown()) then
+        return
+    end
+    for _, walking in ipairs(ns.GameData.Extravaganza.WATER_WALKING) do
+        if walking == itemID then
+            RefreshGuide(frame.guidePage)
+            return
+        end
+    end
+end)
 
 ---------------------------------------------------------------------------
 -- The window

@@ -721,6 +721,11 @@ ns.AddTranslation("frFR", "Français", function(L)
         "Apportez des appâts, liez votre pierre de foyer à Baie-du-Butin et libérez quelques emplacements de sac."
     L["The coast has monsters, and on a PvP game mode other players."] =
         "La côte a des monstres et, dans un mode de jeu JcJ, d'autres joueurs."
+    L["A farther camera shows more of the water: click %s or type %s."] =
+        "Une caméra plus éloignée montre plus d'eau : cliquez sur %s ou tapez %s."
+    L["Water walking takes you to the schools on the water: %s."] = "Marcher sur l'eau vous mène aux bancs : %s."
+    L["Farther camera"] = "Caméra plus éloignée"
+    L["Default camera"] = "Caméra par défaut"
     L["Rare fish"] = "Poissons rares"
     L["A rare contest fish can bite at the schools; Fishbot 5000 trades it for a reward."] =
         "Un poisson rare du concours peut mordre aux bancs ; Fishbot 5000 l'échange contre une récompense."

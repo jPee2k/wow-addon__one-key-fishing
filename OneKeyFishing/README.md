@@ -318,7 +318,9 @@ The addon helps on any character with Fishing; nothing of it plays a game action
 - **The window** (the minimap menu's **Extravaganza** entry, `/okf event` or the chat link): **Contest** shows the
   next contest or the time left, your progress, a checklist (Fishing skill, a pole, lures, free bag slots) and
   where to fish: Riggle, Jang and Fishbot 5000 with map pins, then the places by how many Tastyfish were caught
-  there. **Guide** explains the rules, the preparation, the rare fish and the rewards.
+  there. **Guide** explains the rules, the preparation, the rare fish and the rewards; its **Farther camera** button
+  lets the camera zoom out farther (the same as `/console cameraDistanceMaxZoomFactor 4`), **Default camera** puts your
+  own limit from before back (or the game's, when the limit came from the console).
 - **Settings**: the **Extravaganza** page. **Extravaganza helper** turns all of it off (the window and `/okf event`
   still work); each row turns off one part: the notices before the start or during the contest, the counter under
   the indicator or in the compact statistics, the pin at 40, the catch areas, and whether the areas show on contest
@@ -558,7 +560,7 @@ is open.
 
 ## Notifications
 
-**Options → AddOns → OneKeyFishing → Notifications**. Every notification is a short line that rises and fades.
+**Options → AddOns → OneKeyFishing → Notifications**. Every notification is a short line that rises and fades (a red one stays 10 seconds, the others 3).
 
 - **Colours**: yellow for the ordinary ones (a catch, nothing caught, the map pin), green for good news (a new trophy,
   a Fishing rank you can learn, the Extravaganza's 40 Tastyfish, rare fish and win), red for warnings (the skill cap, a camp bonus ending or ended, Luremaster without a

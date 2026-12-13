@@ -37,6 +37,9 @@ GameData.Extravaganza = {
     COIN_BAGS = { { 276278, 1 }, { 276279, 5 }, { 276280, 10 } }, -- Jang's coin bags: item, Tastyfish it takes
     POLE = 19970, -- Arcanite Fishing Pole, the winner's reward
     SKILL_ADVISED = 225, -- the Fishing skill advised against escapes
+    -- Water walking for the schools out on the water (the author's check of 2026-12-13): the Draught of Water Walking
+    -- (VERIFY(V121): 8827 is the draught in Forever, as in the classic game) and Jang's Surfer Shoes.
+    WATER_WALKING = { 8827, 276274 },
     -- Every Sunday (weekday 1, as GetCurrentCalendarTime counts) 14:00-16:00 realm time; Riggle takes fish one hour
     -- more.
     SCHEDULE = { weekday = 1, hour = 14, minute = 0, hours = 2, turnIn = 1 },

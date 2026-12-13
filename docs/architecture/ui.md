@@ -302,7 +302,12 @@ The frames of the Stranglethorn Fishing Extravaganza helper; the data and rules 
   winners heard, "Master Angler until"), the checklist's four rows with their advice, and "Where to fish": a
   `ns.PlaceList` with the one zone 1434 open, the three NPC rows with their pins first, then `Contest.Places()` in the
   bands' colours (or "No contest data yet"). "Guide": the rules, the preparation, the rare fish and the rewards in
-  paragraphs, item icons (tooltips, chat links), where the NPCs stand. A 1 s tick redraws the status and the progress, and
+  paragraphs (the preparation names the farther camera's console command and the water walking items,
+  `GameData.Extravaganza.WATER_WALKING`, as links with their tooltip and chat link; an item the game cannot name yet
+  is left out until `GET_ITEM_INFO_RECEIVED`), item icons (tooltips, chat links), where the NPCs stand, and two buttons:
+  "Farther camera" sets `cameraDistanceMaxZoomFactor` to 4 (a limit of 4 or more is left alone), "Default camera" puts the player's value from before back (`charDB.farCamera`, only while the limit still holds the addon's value; the
+  game's own slider sets 1.0 to 2.0), else turns a limit of 4 or more to `C_CVar.GetCVarDefault`'s and leaves a lower one alone
+  (neither in a fight; the player's click, a setting of the game they could type). A 1 s tick redraws the status and the progress, and
   every 10 s, on `CONTEST_CHANGED` and on opening the whole Contest tab (the checklist walks the bags, the list sorts
   the spots; `ContestWindow.Refresh(retain, light)`), the list's scroll kept. Every text is built when drawn, never at load time.
 - `UI/ContestMapLayer.lua` (`ns.ContestLayer`): a data provider of the world map and the battlefield map
@@ -412,7 +417,8 @@ The frames of the Stranglethorn Fishing Extravaganza helper; the data and rules 
   menu opens it ("Best places") and the catalog ("Catalog") next to "Statistics" (`StatsFrame.OpenBest`,
   `OpenCatalog`); its "Statistics" opens the statistics tab (`OpenStats`).
 - Toast: short messages that rise and fade at a place of their own (`ns.Toast(text, kind)`, spec 034), in one of
-  three kinds: `default` yellow `1, 0.82, 0`, `gain` green `0.1, 1, 0.1`, `warning` red `1, 0.125, 0.125`. Catches
+  three kinds: `default` yellow `1, 0.82, 0`, `gain` green `0.1, 1, 0.1`, `warning` red `1, 0.125, 0.125`. A line stays 3 s, a warning 10 s; every line rises at
+  one speed over 3 s, and an older line moves up only as far as it must to clear the newer one below it. Catches
   (`FISH_CAUGHT`, the catch line with `settings.toasts`) and misses (`FISH_MISSED` with `settings.missToasts`; no
   "Nothing caught" for a cast cut short, `ns.Catch.IsCut`, spec 032), the next-rank notices (`SKILL_WARNING`: the cap
   a warning, "can learn" a gain), the map pin answers (`MAP_PIN_SET`: set default, refused warning without a sound),

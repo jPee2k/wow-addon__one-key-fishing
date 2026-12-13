@@ -611,6 +611,10 @@ L["The schools show along the coast of Stranglethorn Vale on Sundays, 14:00 to 1
 L["Riggle takes fish one hour longer. The Tastyfish expire after 4 hours."] = true
 L["Bring lures, set your Hearthstone in Booty Bay and free a few bag slots."] = true
 L["The coast has monsters, and on a PvP game mode other players."] = true
+L["A farther camera shows more of the water: click %s or type %s."] = true
+L["Water walking takes you to the schools on the water: %s."] = true
+L["Farther camera"] = true
+L["Default camera"] = true
 L["Rare fish"] = true
 L["A rare contest fish can bite at the schools; Fishbot 5000 trades it for a reward."] = true
 L["Rewards"] = true

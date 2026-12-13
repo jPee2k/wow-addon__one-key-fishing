@@ -111,6 +111,85 @@ test("the Guide tab: paragraphs and item icons; the tab is kept", function()
     frame():Hide()
 end)
 
+test("the guide's camera buttons and water walking (the author's check of 2026-12-13)", function()
+    Window.Open()
+    frame().Tabs[2].scripts.OnClick(frame().Tabs[2])
+    local guide = frame().guidePage
+    local preparation = guide.paragraphs[2].body.text
+    assert(preparation:find("/console cameraDistanceMaxZoomFactor 4", 1, true), "the command named")
+    assert(preparation:find(L["Farther camera"], 1, true), "the button named")
+    assert(preparation:find("|Hitem:8827", 1, true), "the draught as a link")
+    assert(preparation:find("|Hitem:276274", 1, true), "the shoes as a link")
+    guide.scripts.OnHyperlinkEnter(guide, "item:8827")
+    eq(tooltip_item, 8827, "its tooltip on the mouse")
+    guide.scripts.OnHyperlinkLeave(guide)
+    eq(guide.farCamera.text, L["Farther camera"], "the far button")
+    eq(guide.defaultCamera.text, L["Default camera"], "the default button")
+    local function camera()
+        return C_CVar.GetCVar("cameraDistanceMaxZoomFactor")
+    end
+    with({ { C_CVar, "GetCVarDefault", function() return "1" end } }, function()
+        C_CVar.SetCVar("cameraDistanceMaxZoomFactor", "2") -- the player's own slider
+        click(L["Default camera"], guide)
+        eq(camera(), "2", "nothing kept and not far: the player's own value stays (review 2026-12-13)")
+        C_CVar.SetCVar("cameraDistanceMaxZoomFactor", "1.5")
+        click(L["Farther camera"], guide)
+        eq(camera(), "4", "zoomed out as far as the console command")
+        click(L["Farther camera"], guide)
+        eq(ns.charDB.farCamera.before, "1.5", "a second click keeps the player's value")
+        click(L["Default camera"], guide)
+        eq(camera(), "1.5", "the player's own value back, not the CVar's 1")
+        eq(ns.charDB.farCamera, nil, "nothing kept after")
+        click(L["Farther camera"], guide)
+        C_CVar.SetCVar("cameraDistanceMaxZoomFactor", "2") -- the player's slider afterwards
+        click(L["Default camera"], guide)
+        eq(camera(), "2", "changed by hand since: the player's newer value stays (review 2026-12-13)")
+        eq(ns.charDB.farCamera, nil, "and nothing kept")
+        C_CVar.SetCVar("cameraDistanceMaxZoomFactor", "1.5")
+        local setCVar = C_CVar.SetCVar
+        with({ { C_CVar, "SetCVar", function(name, value) -- a client that caps the limit at 2.6
+            setCVar(name, tonumber(value) > 2.6 and "2.6" or value)
+        end } }, function()
+            click(L["Farther camera"], guide)
+            click(L["Farther camera"], guide)
+            eq(ns.charDB.farCamera.before, "1.5", "a capped 4 is still the addon's: the player's value kept")
+            click(L["Default camera"], guide)
+            eq(camera(), "1.5", "and put back")
+        end)
+        C_CVar.SetCVar("cameraDistanceMaxZoomFactor", "5") -- the console's
+        click(L["Farther camera"], guide)
+        eq(camera(), "5", "already farther: left alone")
+        eq(ns.charDB.farCamera, nil, "and nothing kept")
+        click(L["Default camera"], guide)
+        eq(camera(), "1", "nothing kept and far: the game's default")
+        in_combat = true
+        click(L["Farther camera"], guide)
+        in_combat = false
+        eq(camera(), "1", "never in a fight")
+    end)
+    eq(select(2, guide.farCamera:GetPoint()), guide.npcs, "the buttons under the last text, never over it")
+    frame():Hide()
+end)
+
+test("an item the game cannot name yet is left out, then named when it comes (review 2026-12-13)", function()
+    item_info_missing[8827], unknown_items[8827] = true, true
+    item_info_missing[276274], unknown_items[276274] = true, true
+    Window.Open()
+    frame().Tabs[2].scripts.OnClick(frame().Tabs[2])
+    local guide = frame().guidePage
+    local text = guide.paragraphs[2].body.text
+    eq(text:find("item:8827]", 1, true), nil, "no raw placeholder")
+    eq(text:find(L["Water walking takes you to the schools on the water: %s."]:sub(1, 20), 1, true), nil,
+        "no sentence without an item")
+    item_info_missing[8827], unknown_items[8827] = nil, nil
+    fire("GET_ITEM_INFO_RECEIVED", 8827, true)
+    text = guide.paragraphs[2].body.text
+    assert(text:find("|Hitem:8827", 1, true), "named when its data came")
+    eq(text:find("item:276274]", 1, true), nil, "the other still left out")
+    item_info_missing[276274], unknown_items[276274] = nil, nil
+    frame():Hide()
+end)
+
 test("the chat link opens it on Contest; another addon's link does not", function()
     click_addon_link("addon:OtherAddon:event")
     eq(frame():IsShown(), false, "not another addon's")

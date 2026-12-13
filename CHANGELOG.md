@@ -19,6 +19,11 @@ After this update, restart the game: a `/reload` does not load the addon's new f
   `/okf event`) shows the status, your progress, a checklist and where to fish, and a guide to the rules and
   rewards. Everything can be tuned or turned off on the new **Extravaganza** settings page.
 
+### Changed
+
+- **Red notifications stay on the screen for 10 seconds** instead of 3, so an important warning (a camp bonus
+  ending, no lure for Luremaster, the skill cap, the contest's last minutes) is read, not glimpsed.
+
 ## [1.9.1] - 2026-12-09
 
 After this update, restart the game: a `/reload` does not load the addon's new files.

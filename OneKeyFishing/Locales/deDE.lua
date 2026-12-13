@@ -717,6 +717,12 @@ ns.AddTranslation("deDE", "Deutsch", function(L)
         "Nimm Köder mit, binde deinen Ruhestein an Beutebucht und mach ein paar Taschenplätze frei."
     L["The coast has monsters, and on a PvP game mode other players."] =
         "An der Küste gibt es Monster und in einem PvP-Spielmodus andere Spieler."
+    L["A farther camera shows more of the water: click %s or type %s."] =
+        "Eine fernere Kamera zeigt mehr vom Wasser: Klickt auf %s oder gebt %s ein."
+    L["Water walking takes you to the schools on the water: %s."] =
+        "Wasserwandeln bringt Euch über das Wasser zu den Schwärmen: %s."
+    L["Farther camera"] = "Fernere Kamera"
+    L["Default camera"] = "Standardkamera"
     L["Rare fish"] = "Seltene Fische"
     L["A rare contest fish can bite at the schools; Fishbot 5000 trades it for a reward."] =
         "An den Schwärmen kann ein seltener Wettbewerbsfisch anbeißen; Fishbot 5000 tauscht ihn gegen eine Belohnung."

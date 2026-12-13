@@ -663,6 +663,11 @@ ns.AddTranslation("koKR", "한국어", function(L)
     L["Bring lures, set your Hearthstone in Booty Bay and free a few bag slots."] =
         "미끼를 챙기고, 귀환석을 무법항에 귀속하고, 가방 빈칸을 몇 칸 확보하세요."
     L["The coast has monsters, and on a PvP game mode other players."] = "해안에는 몬스터가 있고, PvP 게임 모드에서는 다른 플레이어도 있습니다."
+    L["A farther camera shows more of the water: click %s or type %s."] =
+        "카메라를 더 멀리 두면 물이 더 많이 보입니다: %s 버튼을 누르거나 %s 명령을 입력하세요."
+    L["Water walking takes you to the schools on the water: %s."] = "수면 걷기로 물 위의 물고기 떼까지 갈 수 있습니다: %s."
+    L["Farther camera"] = "더 먼 카메라"
+    L["Default camera"] = "기본 카메라"
     L["Rare fish"] = "희귀 물고기"
     L["A rare contest fish can bite at the schools; Fishbot 5000 trades it for a reward."] =
         "물고기 떼에서 희귀한 대회 물고기가 낚일 수 있습니다. 낚시봇 5000이 보상으로 교환해 줍니다."

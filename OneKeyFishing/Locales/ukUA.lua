@@ -694,6 +694,11 @@ ns.AddTranslation("ukUA", "Українська", function(L)
         "Візьміть принади, прив'яжіть Камінь повернення до Бухти Здобичі й звільніть кілька місць у сумках."
     L["The coast has monsters, and on a PvP game mode other players."] =
         "На узбережжі є монстри, а в режимі гри з PvP ще й інші гравці."
+    L["A farther camera shows more of the water: click %s or type %s."] =
+        "Віддаленіша камера показує більше води: натисніть %s або введіть %s."
+    L["Water walking takes you to the schools on the water: %s."] = "Ходіння по воді доведе вас до косяків на воді: %s."
+    L["Farther camera"] = "Віддаленіша камера"
+    L["Default camera"] = "Типова камера"
     L["Rare fish"] = "Рідкісна риба"
     L["A rare contest fish can bite at the schools; Fishbot 5000 trades it for a reward."] =
         "Біля косяків може клюнути рідкісна риба змагання; Рибобот 5000 обміняє її на нагороду."

@@ -433,6 +433,9 @@ local CHAR_DB_DEFAULTS = {
     -- The contest's state, spec 025 (Contest/): { id, pinned, reached, fished, winners, won, titleUntil }, replaced
     -- when the contest changes (titleUntil kept while ahead).
     contest = {},
+    -- { before, set }: the camera limit before the Extravaganza guide's "Farther camera" and the addon's (spec 025),
+    -- per character like the game's camera settings.
+    farCamera = nil,
     -- The receipt of the statistics (Catch/Receipt.lua, spec 035). snapshot: nil (never looked at), "pending" (the
     -- buckets carry the pieces caught before the receipt), "none" (nothing old to value) or the time() the old
     -- catches were valued. open: the catches whose value may still change once (groups). missing: the item IDs whose
