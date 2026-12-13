@@ -4,7 +4,7 @@ All notable changes to OneKeyFishing are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.10.0] - 2026-12-13
 
 After this update, restart the game: a `/reload` does not load the addon's new files.
 
@@ -23,6 +23,7 @@ After this update, restart the game: a `/reload` does not load the addon's new f
 
 - **Red notifications stay on the screen for 10 seconds** instead of 3, so an important warning (a camp bonus
   ending, no lure for Luremaster, the skill cap, the contest's last minutes) is read, not glimpsed.
+- The bundled catch database now knows 1691 fishing places (45 new) and 13 more items, from the catches players shared.
 
 ## [1.9.1] - 2026-12-09
 

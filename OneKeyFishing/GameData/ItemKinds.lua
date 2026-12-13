@@ -230,6 +230,12 @@ GameData.ItemKinds = {
         -- Reagents of the seed of epoch 20 (2026-12-08; names and classes from the client's data on wago.tools, wowf
         -- 1.60.1.71309, the names missing there from Wowhead Classic)
         [11177] = "reagents", -- Small Radiant Shard (7 / 12)
+        -- Reagents of the seed of epoch 23 (2026-12-13; names and classes from the client's data on wago.tools, wowf
+        -- 1.60.1.71346)
+        [3857] = "reagents", -- Coal (7 / 7)
+        [7910] = "reagents", -- Star Ruby (7 / 11)
+        [14256] = "reagents", -- Felcloth (7 / 5)
+        [18256] = "reagents", -- Imbued Vial (7 / 11)
         -- Other
         [6457] = "other", -- Rusted Engineering Parts (15 / 0)
         [9754] = "other", -- Nomad Cloak (4 / 1)
@@ -393,6 +399,15 @@ GameData.ItemKinds = {
         [286288] = "other", -- Lady Jaina Proudmoore's Gold Coin (15 / 0)
         [286308] = "other", -- Attumen's Copper Coin (15 / 0)
         [286314] = "other", -- Squire Rowan's Copper Coin (15 / 0)
+        -- Other of the seed of epoch 23 (2026-12-13; names and classes from the client's data on wago.tools, wowf
+        -- 1.60.1.71346, the three names missing there from Wowhead Classic): gear, weapons and recipes
+        [2982] = "other", -- Seer's Pants (4 / 1)
+        [4293] = "other", -- Pattern: Hillman's Leather Vest (9 / 1)
+        [8247] = "other", -- Imperial Red Bracers (4 / 1)
+        [12694] = "other", -- Plans: Thorium Helm (9 / 4)
+        [15251] = "other", -- Headstriker Sword (2 / 8)
+        [15324] = "other", -- Burnside Rifle (2 / 3)
+        [16220] = "other", -- Formula: Enchant Boots - Spirit (9 / 8)
         -- Other of the seed of epoch 22 (2026-12-11; classes from the client's data on wago.tools, wowf 1.60.1.71346,
         -- the name missing there from Wowhead Classic): gear
         [7351] = "other", -- Disciple's Boots (4 / 1)

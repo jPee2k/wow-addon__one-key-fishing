@@ -466,7 +466,7 @@ end)
 
 -- The link in a contest notice's chat line (research R13): the client passes an addon link to EventRegistry's
 -- "SetItemRef"; only the addon's own link opens the window.
--- VERIFY(V112): an addon link in a chat line reaches SetItemRef and opening the window taints nothing
+-- An addon link in a chat line reaches SetItemRef, and opening the window taints nothing (V112).
 if EventRegistry and EventRegistry.RegisterCallback then
     EventRegistry:RegisterCallback("SetItemRef", function(_, link)
         if link == LINK then

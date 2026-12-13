@@ -125,8 +125,7 @@ end
 -- The calendar (research R3): corrects the contest's start and end when the game's calendar lists holiday 301 on its
 -- Sunday; a calendar that does not list it changes nothing. Never in chat lockdown (GetDayEvent's values are secret
 -- then), never with SetAbsMonth (the month offset is counted from the month the calendar shows).
--- VERIFY(V107): GetDayEvent lists holiday 301 as HOLIDAY with its realm start and end when weekly holidays are shown;
--- OpenCalendar taints nothing
+-- GetDayEvent lists holiday 301 as HOLIDAY with its realm start and end when weekly holidays are shown (V107).
 local function ReadCalendar()
     local calendar = C_Calendar
     if not (calendar and calendar.GetMonthInfo and calendar.GetNumDayEvents and calendar.GetDayEvent) then

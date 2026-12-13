@@ -11,8 +11,8 @@ ns.ContestLayer = ContestLayer
 local MAP = ns.GameData.Extravaganza.MAP
 local TEXTURE = "Interface\\AddOns\\OneKeyFishing\\Media\\Textures\\contest_area.tga"
 local PIN_TEMPLATE = "OneKeyFishingContestPinTemplate"
--- VERIFY(V115): the soft spot, 1.6 squares wide at this opacity, makes patches along the coast that read well on the
--- map and the minimap without hiding the coast's shape
+-- The soft spot, 1.6 squares wide at this opacity, makes patches along the coast that read well on the map and the
+-- minimap without hiding the coast's shape (V115).
 local AREA_SQUARES = 1.6
 local ALPHA = 0.7
 -- On the minimap the areas lie over its own icons (the fishing pools, the player's arrow): fainter there.
@@ -159,7 +159,7 @@ local function NewProvider()
     return provider
 end
 
--- VERIFY(V113): one provider with one permanent pin causes no blocked action in a later fight
+-- One provider with one permanent pin causes no blocked action in a later fight (V113).
 local function AddProvider(map)
     if map and not providers[map] and type(map.AddDataProvider) == "function" and not InCombatLockdown() then
         providers[map] = NewProvider()
