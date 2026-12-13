@@ -34,15 +34,8 @@ function Camp.Bonus(key)
     return BY_KEY[key]
 end
 
--- Auras are restricted in a fight: the call returns nothing for an aura that is up (seen 2026-11-19). The player's
--- combat flag counts too: it is set before the lockdown (PLAYER_REGEN_DISABLED runs first), and an aura event of the
--- fight's first moment must not read an empty answer as "no buff".
-local function Restricted()
-    if InCombatLockdown() or (UnitAffectingCombat ~= nil and UnitAffectingCombat("player")) then
-        return true
-    end
-    return C_Secrets ~= nil and C_Secrets.ShouldAurasBeSecret ~= nil and C_Secrets.ShouldAurasBeSecret() == true
-end
+-- Auras are restricted in a fight (Core/Data.lua).
+local Restricted = ns.AurasRestricted
 
 ---------------------------------------------------------------------------
 -- The notices (research R10): "ends in 5 minutes" and "has ended", decided by a check after every allowed read and

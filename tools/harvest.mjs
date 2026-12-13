@@ -156,6 +156,30 @@ export function seedProblems(ast) {
       problems.push(`absorbed["${id}"] is not { [epoch] = seq, ... }`);
     }
   }
+  problems.push(...contestProblems(seed.contest));
+  return problems;
+}
+
+// The contest map's table (spec 025, data-model "In the seed"), optional: an older seed has none.
+function contestProblems(contest) {
+  if (contest === undefined) {
+    return [];
+  }
+  if (typeof contest !== "object" || contest === null || !Number.isInteger(contest.map)
+    || !Number.isInteger(contest.grid) || contest.grid < 1 || typeof contest.squares !== "object"
+    || contest.squares === null) {
+    return ["ns.SeedData.contest is not { map, grid, squares }"];
+  }
+  const problems = [];
+  const last = contest.grid * contest.grid - 1;
+  for (const [index, square] of Object.entries(contest.squares)) {
+    if (!/^\d+$/.test(index) || Number(index) > last) {
+      problems.push(`contest square ${index} is not within 0..${last}`);
+    } else if (typeof square !== "object" || square === null || typeof square.t !== "number" || !(square.t > 0)
+      || !Number.isInteger(square.p) || square.p < 1) {
+      problems.push(`contest square ${index} is not { t > 0, p >= 1 }`);
+    }
+  }
   return problems;
 }
 
@@ -864,6 +888,65 @@ function sumContributions(store) {
   return cells;
 }
 
+// --- The contest map (spec 025, research R17) -------------------------------------------------------------------
+// The squares of the Stranglethorn Fishing Extravaganza's map: on map 1434, a grid of 50 x 50, each square the
+// weighted Speckled Tastyfish of the contest points in it. A contest point is one player's cell on the map whose
+// Tastyfish are at least half its catches, at the player's own point; Contest/Map.lua reads it the same way.
+export const CONTEST = { map: "1434", grid: 50, item: "19807" }; // grid: Contest/Map.lua's GRID
+
+// The square index (row * grid + col) and the Tastyfish of a cell, or null when it is no contest point.
+export function contestPoint(cell) {
+  const tasty = cell.i?.[CONTEST.item]?.["1"] || 0;
+  const n = cell.c + cell.m;
+  if (tasty <= 0 || tasty * 2 < cell.c || cell.px === undefined || cell.py === undefined || n <= 0) {
+    return null;
+  }
+  const x = cell.px / n / 1000;
+  const y = cell.py / n / 1000;
+  if (!(x >= 0 && x <= 1 && y >= 0 && y <= 1)) {
+    return null;
+  }
+  const col = Math.min(CONTEST.grid - 1, Math.floor(x * CONTEST.grid));
+  const row = Math.min(CONTEST.grid - 1, Math.floor(y * CONTEST.grid));
+  return { index: row * CONTEST.grid + col, tasty };
+}
+
+// The seed's contest table from the contributions it includes (resets honoured): per square the Tastyfish weighted
+// by the catalog's cap (from 5 players, none above a fifth of the square), one decimal, and the players.
+export function contestSquares(store) {
+  const bySquare = new Map(); // index -> Map(contributor ID -> Tastyfish)
+  for (const record of included(store)) {
+    for (const [build, buildCells] of Object.entries(record.builds)) {
+      for (const [key, cell] of Object.entries(buildCells)) {
+        const mapID = key.match(PLACE_KEY)[1];
+        const reset = store.resets[mapID];
+        if (mapID !== CONTEST.map || (reset && compareBuilds(build, reset) < 0)) {
+          continue;
+        }
+        const point = contestPoint(cell);
+        if (point) {
+          const totals = bySquare.get(point.index) || new Map();
+          totals.set(record.id, (totals.get(record.id) || 0) + point.tasty);
+          bySquare.set(point.index, totals);
+        }
+      }
+    }
+  }
+  const squares = {};
+  for (const [index, totals] of bySquare) {
+    const factors = weightFactors(totals, totals.size);
+    let t = 0;
+    for (const [id, tasty] of totals) {
+      t += tasty * (factors.has(id) ? factors.get(id) : 1);
+    }
+    t = Math.round(t * 10) / 10;
+    if (t > 0) {
+      squares[index] = { t, p: totals.size };
+    }
+  }
+  return { map: Number(CONTEST.map), grid: CONTEST.grid, squares };
+}
+
 // --- The outlier report (part 3, research R11) ----------------------------------------------------------------
 // Contributions whose numbers look odd next to the others at the same places. The author judges; the thresholds
 // only point at what to look at.
@@ -1144,7 +1227,15 @@ function seedText(seed) {
   for (const key of Object.keys(seed.cells).sort()) {
     lines.push(...cellLines(key, seed.cells[key]));
   }
-  lines.push("  },", "}", "");
+  lines.push("  },");
+  if (seed.contest) {
+    // The contest map (spec 025): one square per line, by index.
+    const squares = Object.keys(seed.contest.squares).sort(byNumber)
+      .map((index) => `      [${index}] = { t = ${seed.contest.squares[index].t}, p = ${seed.contest.squares[index].p} },`);
+    lines.push("  contest = {", `    map = ${seed.contest.map},`, `    grid = ${seed.contest.grid},`,
+      ...(squares.length > 0 ? ["    squares = {", ...squares, "    },"] : ["    squares = {},"]), "  },");
+  }
+  lines.push("}", "");
   return lines.join("\n");
 }
 
@@ -1296,7 +1387,7 @@ export function harvest(options = {}) {
   const baseEpoch = Math.max(store.epoch, Number.isInteger(previous?.epoch) ? previous.epoch : 0);
   const seed = { epoch: baseEpoch + 1, built: now.toISOString().slice(0, 10), build: newest || "", absorbed,
     proofs, blocked: Object.fromEntries(Object.keys(store.blocked).map((id) => [id, true])), resets: store.resets,
-    cells };
+    cells, contest: contestSquares(store) };
   const text = seedText(seed);
   const bytes = Buffer.byteLength(text);
   // The same seed as the current file (apart from its epoch and date): nothing to release.

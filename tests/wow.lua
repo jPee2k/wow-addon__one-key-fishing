@@ -212,6 +212,29 @@
 --   check_no_errors()                   stops the file on an error handed on outside a test (test(), load_addon
 --                                       and tests/run.mjs call it)
 --   GetErrorCallstackHeight()           what the addon last set with SetErrorCallstackHeight (nil when cleared)
+-- The Stranglethorn Fishing Extravaganza (specs/025-fishing-extravaganza):
+--   set_realm_clock(epoch, offset)      the server's epoch now (GetServerTime) and the realm's wall time ahead of it by
+--                                       `offset` seconds (C_DateAndTime.GetCurrentCalendarTime); both follow advance()
+--                                       from then on. realm_clock = nil (the default): neither gives anything
+--   realm_epoch(year, month, day, hour, minute, offset)   the epoch of a realm wall time
+--   calendar_events["Y-M-D"] = { event, ... }   C_Calendar.GetDayEvent's events of a day (startTime / endTime as
+--                                       { year, month, monthDay, hour, minute }); calendar_view = { month, year }: the
+--                                       calendar's shown month (default the realm's); calendar_opened counts
+--                                       C_Calendar.OpenCalendar, calendar_abs_month records SetAbsMonth (read)
+--   titles_known[titleID] = true        IsTitleKnown
+--   map_world_sizes[mapID] = { w, h }   C_Map.GetMapWorldSize (yards)
+--   minimap_radius = n                  C_Minimap.GetViewRadius (default 233)
+--   player_facing = r                   GetPlayerFacing (nil: no facing, as in an instance)
+--   WorldMapFrame                       a map canvas (AddDataProvider, AcquirePin from its pinPools, GetMapID,
+--                                       Denormalize*Size); world_map_id (default 1434) and world_map_size the shown map
+--                                       and the canvas; world_map_providers / world_map_acquired (read);
+--                                       WorldMapFrame:ChangeMap(id) and :ResizeCanvas(w, h) call the providers;
+--                                       make_battlefield_map() creates BattlefieldMapFrame (nil until then)
+--   Mixin, CreateFromMixins, CreateUnsecuredObjectPool, MapCanvasDataProviderMixin, MapCanvasPinMixin
+--   texture:SetVertexColor(r, g, b, a)  remembered as texture.vertexColor
+--   EventRegistry                       RegisterCallback / TriggerEvent; click_addon_link(link) clicks a chat line's
+--                                       addon link ("addon:OneKeyFishing:event")
+-- Helpers: yell(text, guid) fires CHAT_MSG_MONSTER_YELL with the sender's GUID as the 12th value.
 -- tests/run.mjs also sets read_addon_file(path): the text of an addon file (path inside the addon folder), or nil.
 -- Every global not defined here is a permissive stub: it can be called and indexed and returns nil
 -- (except the addon's own OneKeyFishing* globals, which are nil until set).
@@ -736,6 +759,11 @@ end
 
 function Frame:SetSize(width, height)
     self.width, self.height = width, height
+end
+
+-- A texture's tint (SetVertexColor), remembered as { r, g, b, a } for the tests (spec 025).
+function Frame:SetVertexColor(r, g, b, a)
+    self.vertexColor = { r, g, b, a or 1 }
 end
 
 -- Anchors are remembered as the raw SetPoint arguments, in order (specs/017-catalog-sort: the layout tests); as in
@@ -2548,6 +2576,11 @@ end
 function GetNormalizedRealmName()
     return "Realm"
 end
+-- The realm's name (spec 025 keys the account's contest notices by it): realm_name, default "Realm"
+realm_name = "Realm"
+function GetRealmName()
+    return realm_name
+end
 -- The full name, as the game gives it on Forever ("First Last"); other units: nil
 function GetUnitName(unit)
     if unit == "player" then
@@ -2993,6 +3026,267 @@ function owe_gear()
     return { slots.mainHand, slots.offHand, head }
 end
 
+---------------------------------------------------------------------------
+-- The realm clock, the calendar and the contest's game data (specs/025-fishing-extravaganza)
+---------------------------------------------------------------------------
+realm_clock = nil -- { epoch, at = GetTime() then, offset }: set_realm_clock
+calendar_events, calendar_abs_month = {}, {}
+calendar_view, calendar_opened = nil, 0
+titles_known, map_world_sizes = {}, {}
+minimap_radius = 233
+player_facing = nil
+
+-- Days since 1970-01-01 of a civil date, and back (H. Hinnant's algorithms), so the stubs need no time zone.
+local function DaysFromCivil(y, m, d)
+    y = m <= 2 and y - 1 or y
+    local era = math.floor(y / 400)
+    local yoe = y - era * 400
+    local doy = math.floor((153 * (m + (m > 2 and -3 or 9)) + 2) / 5) + d - 1
+    local doe = yoe * 365 + math.floor(yoe / 4) - math.floor(yoe / 100) + doy
+    return era * 146097 + doe - 719468
+end
+local function CivilFromDays(z)
+    z = z + 719468
+    local era = math.floor(z / 146097)
+    local doe = z - era * 146097
+    local yoe = math.floor((doe - math.floor(doe / 1460) + math.floor(doe / 36524) - math.floor(doe / 146096)) / 365)
+    local doy = doe - (365 * yoe + math.floor(yoe / 4) - math.floor(yoe / 100))
+    local mp = math.floor((5 * doy + 2) / 153)
+    local d = doy - math.floor((153 * mp + 2) / 5) + 1
+    local m = mp < 10 and mp + 3 or mp - 9
+    return yoe + era * 400 + (m <= 2 and 1 or 0), m, d
+end
+
+function realm_epoch(year, month, day, hour, minute, offset)
+    return DaysFromCivil(year, month, day) * 86400 + hour * 3600 + minute * 60 - (offset or 0)
+end
+
+function set_realm_clock(epoch, offset)
+    realm_clock = { epoch = epoch, at = now, offset = offset or 0 }
+end
+
+function GetServerTime()
+    local clock = rawget(_G, "realm_clock")
+    if clock then
+        return math.floor(clock.epoch + now - clock.at)
+    end
+end
+
+-- The realm's wall time now: { year, month, monthDay, weekday (1 = Sunday), hour, minute }.
+local function RealmWallTime()
+    local epoch = GetServerTime()
+    if not epoch then
+        return nil
+    end
+    local wall = epoch + realm_clock.offset
+    local days = math.floor(wall / 86400)
+    local year, month, day = CivilFromDays(days)
+    local rest = wall - days * 86400
+    return { year = year, month = month, monthDay = day, weekday = (days + 4) % 7 + 1,
+        hour = math.floor(rest / 3600), minute = math.floor(rest % 3600 / 60) }
+end
+
+C_DateAndTime = {
+    GetCurrentCalendarTime = function()
+        return RealmWallTime()
+    end,
+}
+
+local function CalendarMonth(offset)
+    local view = rawget(_G, "calendar_view") or RealmWallTime()
+    if not view then
+        return nil
+    end
+    local index = view.year * 12 + (view.month - 1) + (offset or 0)
+    return math.floor(index / 12), index % 12 + 1
+end
+
+C_Calendar = {
+    OpenCalendar = function()
+        calendar_opened = calendar_opened + 1
+    end,
+    GetMonthInfo = function(offset)
+        local year, month = CalendarMonth(offset)
+        if year then
+            return { month = month, year = year, numDays = 31, firstWeekday = 1 }
+        end
+    end,
+    SetAbsMonth = function(month, year)
+        table.insert(calendar_abs_month, { month, year })
+    end,
+    GetNumDayEvents = function(offset, day)
+        local year, month = CalendarMonth(offset)
+        local list = year and calendar_events[("%d-%d-%d"):format(year, month, day)]
+        return list and #list or 0
+    end,
+    GetDayEvent = function(offset, day, index)
+        local year, month = CalendarMonth(offset)
+        local list = year and calendar_events[("%d-%d-%d"):format(year, month, day)]
+        return list and list[index]
+    end,
+}
+
+function IsTitleKnown(titleID)
+    return titles_known[titleID] == true
+end
+
+C_Map.GetMapWorldSize = function(mapID)
+    local size = map_world_sizes[mapID]
+    if size then
+        return size[1], size[2]
+    end
+    return 0, 0
+end
+
+C_Minimap = {
+    GetViewRadius = function()
+        return minimap_radius
+    end,
+}
+
+function GetPlayerFacing()
+    return player_facing
+end
+
+
+WithStubFallback("C_DateAndTime", C_DateAndTime)
+WithStubFallback("C_Calendar", C_Calendar)
+
+-- The world map's canvas (Blizzard_MapCanvas, spec 025 research R20): data providers, pin pools, the shown map.
+-- world_map_id: the map the canvas shows (default 1434); world_map_size: the canvas in pixels.
+-- world_map_providers: every provider added, in order; world_map_acquired: the pins acquired, in order.
+world_map_id = 1434
+world_map_size = { 1000, 667 }
+world_map_providers, world_map_acquired = {}, {}
+
+function Mixin(object, ...)
+    for i = 1, select("#", ...) do
+        for key, value in pairs((select(i, ...))) do
+            object[key] = value
+        end
+    end
+    return object
+end
+
+function CreateFromMixins(...)
+    return Mixin({}, ...)
+end
+
+function CreateUnsecuredObjectPool(create, reset)
+    local pool = { active = {}, free = {} }
+    function pool:Acquire()
+        local object = table.remove(self.free)
+        local new = object == nil
+        object = object or create(self)
+        self.active[object] = true
+        return object, new
+    end
+    function pool:Release(object)
+        self.active[object] = nil
+        if reset then
+            reset(self, object)
+        end
+        table.insert(self.free, object)
+    end
+    return pool
+end
+
+MapCanvasDataProviderMixin = {}
+function MapCanvasDataProviderMixin:OnAdded(map) self.owningMap = map end
+function MapCanvasDataProviderMixin:OnRemoved() self.owningMap = nil end
+function MapCanvasDataProviderMixin:GetMap() return self.owningMap end
+function MapCanvasDataProviderMixin:RemoveAllData() end
+function MapCanvasDataProviderMixin:RefreshAllData() end
+function MapCanvasDataProviderMixin:OnMapChanged() self:RefreshAllData() end
+
+MapCanvasPinMixin = {}
+function MapCanvasPinMixin:OnLoad() end
+function MapCanvasPinMixin:OnAcquired() end
+function MapCanvasPinMixin:GetMap() return self.owningMap end
+function MapCanvasPinMixin:SetPosition(x, y)
+    self.normalizedX, self.normalizedY = x, y
+    self:GetMap():SetPinPosition(self, x, y)
+end
+function MapCanvasPinMixin:UseFrameLevelType(levelType) self.frameLevelType = levelType end
+
+-- A map canvas frame (the world map, the zone map) with the canvas's own functions.
+local function MapCanvas(name)
+    local map = CreateFrame("Frame", name, UIParent)
+    map.pinPools, map.dataProviders = {}, {}
+    map.canvas = CreateFrame("Frame", nil, map)
+    function map:GetCanvas() return self.canvas end
+    function map:GetMapID() return world_map_id end
+    function map:AddDataProvider(provider)
+        self.dataProviders[provider] = true
+        table.insert(world_map_providers, provider)
+        provider:OnAdded(self)
+    end
+    function map:AcquirePin(template, ...)
+        local pool = assert(self.pinPools[template], "no pin pool for " .. tostring(template))
+        local pin, new = pool:Acquire()
+        pin.pinTemplate, pin.owningMap = template, self
+        if new and pin.OnLoad then
+            pin:OnLoad()
+        end
+        if pin.CheckMouseButtonPassthrough then
+            pin:CheckMouseButtonPassthrough("LeftButton")
+        end
+        pin:OnAcquired(...)
+        table.insert(world_map_acquired, pin)
+        return pin
+    end
+    function map:DenormalizeHorizontalSize(size) return size * world_map_size[1] end
+    function map:DenormalizeVerticalSize(size) return size * world_map_size[2] end
+    function map:SetPinPosition(pin, x, y)
+        pin:ClearAllPoints()
+        pin:SetPoint("CENTER", self.canvas, "TOPLEFT", x * world_map_size[1], -y * world_map_size[2])
+    end
+    -- What the canvas does on a map change or a resize: every provider's callback.
+    function map:ChangeMap(mapID)
+        world_map_id = mapID
+        for provider in pairs(self.dataProviders) do
+            provider:OnMapChanged()
+        end
+    end
+    function map:ResizeCanvas(width, height)
+        world_map_size = { width, height }
+        for provider in pairs(self.dataProviders) do
+            if provider.OnCanvasSizeChanged then
+                provider:OnCanvasSizeChanged()
+            end
+        end
+    end
+    return map
+end
+WorldMapFrame = MapCanvas("WorldMapFrame")
+
+-- The game's callback registry (CallbackRegistryMixin): a function callback gets its owner first, then the event's
+-- values. The chat's addon links trigger "SetItemRef" (ItemRefHandlersShared.lua); click_addon_link(link) does that.
+EventRegistry = { callbacks = {} }
+function EventRegistry:RegisterCallback(event, func, owner)
+    self.callbacks[event] = self.callbacks[event] or {}
+    table.insert(self.callbacks[event], { func = func, owner = owner or #self.callbacks[event] + 1 })
+end
+function EventRegistry:TriggerEvent(event, ...)
+    for _, callback in ipairs(self.callbacks[event] or {}) do
+        callback.func(callback.owner, ...)
+    end
+end
+function click_addon_link(link, text)
+    EventRegistry:TriggerEvent("SetItemRef", link, text or "[link]", "LeftButton", DEFAULT_CHAT_FRAME)
+end
+-- The zone map (Blizzard_BattlefieldMap, load on demand): make_battlefield_map() creates it, as its ADDON_LOADED would.
+function make_battlefield_map()
+    BattlefieldMapFrame = MapCanvas("BattlefieldMapFrame")
+    return BattlefieldMapFrame
+end
+WithStubFallback("C_Minimap", C_Minimap)
+
+-- A monster yell with its sender's GUID (the 12th value of CHAT_MSG_MONSTER_YELL).
+function yell(text, guid)
+    fire("CHAT_MSG_MONSTER_YELL", text, "Riggle Bassbait", "", "", "", "", 0, 0, "", 0, 0, guid)
+end
+
 -- Loads the whole addon in TOC order and logs in: ADDON_LOADED, PLAYER_LOGIN, PLAYER_ENTERING_WORLD.
 -- The tests run on an empty bundled seed, whatever the harvest wrote into SeedData.lua (kept as bundled_seed for the
 -- tests that check it); beforeLogin runs between the files and the login, e.g. to set a test's own seed (ns.SeedData).
@@ -3063,6 +3357,10 @@ local NIL_GAME_DATA = { player_map_id = true, player_map_position = true, fishin
     no_window_template = true,
     channel_info = true, channel_off = true, player_full_name = true, map_at_position = true,
     player_map_positions = true, auction_key_info = true,
+    -- The contest's clock and data (spec 025): nil until a test sets them.
+    realm_clock = true, calendar_view = true, player_facing = true, BattlefieldMapFrame = true,
+    -- InCombatLockdown answers in_combat: nil means out of a fight, as false does.
+    in_combat = true,
     -- Another addon's global: nil while that addon is not loaded, as in the game (spec 031: Prices.AuctionatorStatus).
     Auctionator = true,
     -- The library stub's global: nil until the first LibStub.lua loads (spec 038, the addon's Libs/).

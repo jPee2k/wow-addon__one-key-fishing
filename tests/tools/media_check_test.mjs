@@ -1,8 +1,10 @@
 // tools/addon.mjs mediaProblems and packageEntries: the sound files under OneKeyFishing/Media/ (constitution 1.5.4,
-// spec 013 research R5): only .ogg there, every master with its nine volume steps, every step with its master, and
-// the .ogg files packaged without a TOC line. Run by tests/run.mjs (exports `tests`).
+// spec 013 research R5): .ogg sounds, every master with its nine volume steps, every step with its master; the .tga
+// textures of Media/Textures/ (constitution 1.9.0, spec 025); both packaged without a TOC line. tools/textures.mjs
+// writes the same texture on every run. Run by tests/run.mjs (exports `tests`).
 import assert from "node:assert/strict";
 import { mediaProblems, packageEntries, VOLUME_STEPS } from "../../tools/addon.mjs";
+import { contestArea } from "../../tools/textures.mjs";
 
 const master = "Media/Sounds/bell.ogg";
 const steps = VOLUME_STEPS.map((step) => `Media/Sounds/Volume${step}/bell.ogg`);
@@ -58,6 +60,43 @@ export const tests = [
       assert.ok(targets.includes("Core/Core.lua"), "the TOC files");
       assert.deepEqual(entries.find((entry) => entry.to === master),
         { from: `OneKeyFishing/${master}`, to: master });
+    },
+  },
+  {
+    name: "a lower-case .tga in Media/Textures/ is fine; another place, case or type is a problem",
+    fn: () => {
+      assert.deepEqual(mediaProblems(["Media/Textures/contest_area.tga"]), []);
+      const bad = ["Media/Textures/area.png", "Media/Textures/Area.tga", "Media/area.tga", "Media/Sounds/area.tga",
+        "Media/Textures/area.ogg"];
+      assert.deepEqual(mediaProblems(bad).map((p) => p.file).sort(), [...bad].sort());
+    },
+  },
+  {
+    name: "the textures are packaged next to the sounds",
+    fn: () => {
+      const toc = "## Interface: 16001\nCore\\Core.lua\n";
+      const targets = packageEntries(toc, ["Media/Textures/contest_area.tga", "Media/Textures/area.png"])
+        .map((entry) => entry.to);
+      assert.ok(targets.includes("Media/Textures/contest_area.tga"), "the texture");
+      assert.ok(!targets.includes("Media/Textures/area.png"), "no other file");
+    },
+  },
+  {
+    name: "the contest area texture: a 64 x 64 TGA of 32 bits, white, opaque in the centre, clear at the edge",
+    fn: () => {
+      const image = contestArea();
+      assert.deepEqual(image, contestArea(), "the same bytes on every run");
+      assert.equal(image.length, 18 + 64 * 64 * 4);
+      assert.equal(image[2], 2, "uncompressed true colour");
+      assert.equal(image.readUInt16LE(12), 64);
+      assert.equal(image.readUInt16LE(14), 64);
+      assert.equal(image[16], 32);
+      assert.equal(image[17] & 0x0f, 8, "8 alpha bits");
+      const alpha = (x, y) => image[18 + (y * 64 + x) * 4 + 3];
+      assert.ok(alpha(31, 31) > 250, "opaque centre");
+      assert.equal(alpha(0, 0), 0, "clear corner");
+      assert.ok(alpha(31, 10) < alpha(31, 20), "a falloff");
+      assert.equal(image[18], 255, "white");
     },
   },
 ];

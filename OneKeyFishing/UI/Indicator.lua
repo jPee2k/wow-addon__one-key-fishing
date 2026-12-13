@@ -69,6 +69,35 @@ bar:Hide()
 frame.timer = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 frame.timer:SetPoint("TOP", frame.label, "BOTTOM", 0, -14)
 
+-- The Extravaganza's counter (spec 025, research R15): two lines under the session time, in its place with the timer
+-- off, while Contest.ShowsCounter("indicator").
+frame.contest1 = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+frame.contest2 = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+frame.contest2:SetPoint("TOP", frame.contest1, "BOTTOM", 0, -2)
+
+local COLORS = { green = { 0.1, 1, 0.1 }, red = { 1, 0.27, 0.27 } }
+local function Paint(text, color)
+    local c = COLORS[color] or { 1, 1, 1 }
+    text:SetTextColor(c[1], c[2], c[3])
+end
+
+local function FillContest(timerShown)
+    local line1, line2, color2, color1
+    if ns.Contest and ns.Contest.ShowsCounter("indicator") then
+        line1, line2, color2, color1 = ns.Contest.CounterLines()
+    end
+    frame.contest1:ClearAllPoints()
+    if timerShown then
+        frame.contest1:SetPoint("TOP", frame.timer, "BOTTOM", 0, -2)
+    else
+        frame.contest1:SetPoint("TOP", frame.label, "BOTTOM", 0, -14)
+    end
+    frame.contest1:SetText(line1 or "")
+    frame.contest2:SetText(line2 or "")
+    Paint(frame.contest1, color1)
+    Paint(frame.contest2, color2)
+end
+
 local timerElapsed = 0
 frame:SetScript("OnUpdate", function(self, delta)
     timerElapsed = timerElapsed + delta
@@ -76,11 +105,13 @@ frame:SetScript("OnUpdate", function(self, delta)
         return
     end
     timerElapsed = 0
-    if ns.db.settings.sessionTimer then
+    local timerShown = ns.db.settings.sessionTimer
+    if timerShown then
         self.timer:SetText(ns.Stats.FormatTime(ns.Stats.GetSessionTime()))
     else
         self.timer:SetText("")
     end
+    FillContest(timerShown)
 end)
 
 bar:SetScript("OnUpdate", function(self)
@@ -225,6 +256,10 @@ end)
 ns.On("SETTINGS_CHANGED", function()
     ApplyLock()
     Indicator.Update()
+    FillContest(ns.db.settings.sessionTimer) -- a contest row switched: at once, not at the next second
+end)
+ns.On("CONTEST_CHANGED", function()
+    FillContest(ns.db.settings.sessionTimer)
 end)
 ns.On("MODE_CHANGED", Indicator.Update)
 ns.On("ACTION_STATE", Indicator.Update)

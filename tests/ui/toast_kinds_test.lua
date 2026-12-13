@@ -51,3 +51,49 @@ test("red: the cap, the camp bonus, Luremaster and the refused pin", function()
     ns.Fire("MAP_PIN_SET", nil)
     eq(color(L["The game did not accept the map pin."]), RED, "the refused pin")
 end)
+
+test("a warning stays 10 s, a notice 3 s (the author's check of 2026-12-13)", function()
+    ns.Fire("CAMP_BONUS_WARNING", "a long warning")
+    local container = find_frame("a long warning").parent
+    now = now + 11
+    tick(container, 11) -- the earlier tests' lines are gone
+    ns.Fire("MAP_PIN_SET", "There")
+    ns.Fire("CAMP_BONUS_WARNING", "a long warning")
+    local notice = find_frame(L["Map pin: %s. Open the world map to see it."]:format("There"))
+    local warning = find_frame("a long warning")
+    now = now + 5
+    tick(container, 5)
+    eq(notice.shown, false, "the notice gone after 3 s")
+    eq(warning.shown, true, "the warning still up at 5 s")
+    now = now + 5
+    tick(container, 5)
+    eq(warning.shown, false, "the warning gone at 10 s")
+end)
+
+-- The line's height above the container's bottom, from its last anchor.
+local function height(line)
+    return line.points[#line.points][5]
+end
+
+test("lines rise at one speed and stay apart; a warning keeps within the pool's height (review 2026-12-13)", function()
+    ns.Fire("CAMP_BONUS_WARNING", "clear the pool")
+    local container = find_frame("clear the pool").parent
+    now = now + 11
+    tick(container, 11)
+    ns.Fire("CAMP_BONUS_WARNING", "a warning to read")
+    local warning = find_frame("a warning to read")
+    now = now + 1
+    tick(container, 1)
+    ns.Fire("MAP_PIN_SET", "Below")
+    local notice = find_frame(L["Map pin: %s. Open the world map to see it."]:format("Below"))
+    now = now + 2.5
+    tick(container, 2.5)
+    assert(height(warning) - height(notice) >= 18, "the newer line never catches up with the warning")
+    for i = 1, 6 do
+        ns.Fire("MAP_PIN_SET", "Spot " .. i)
+        now = now + 1
+        tick(container, 1)
+    end
+    eq(warning.shown, true, "the warning still up")
+    assert(warning.offset <= 3 * 18, "at most three lines up, not pushed by every notice: " .. warning.offset)
+end)

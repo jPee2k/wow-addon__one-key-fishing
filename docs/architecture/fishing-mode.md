@@ -108,8 +108,8 @@ The fishing sounds of the "Sound effects" page (spec 013), `ns.Sound`, loaded af
   event, the event's previous sound stopped first: `bell` on `FISHING_CAST_START` (once per cast), `hook` on the
   result of the hook press (`FISH_CAUGHT` or `FISH_ESCAPED` of the cast, Catch.lua, once per cast), `rare` 0.4 s
   after the hook sound when an item of the loot has `quality >= Enum.ItemQuality.Uncommon` or when
-  `ITEM_FIRST_CAUGHT` names a trophy (`GameData.ItemKinds`, spec 023; it comes after Sound's own `FISH_CAUGHT`), at
-  most once per cast. The fishing key runs the game's
+  `ITEM_FIRST_CAUGHT` names a trophy (`GameData.ItemKinds`, spec 023; it comes after Sound's own `FISH_CAUGHT`) or a
+  `CONTEST_NOTICE` asks for `"rare"` with the cast's ID (a rare contest fish, spec 025), at most once per cast. The fishing key runs the game's
   interact action while the line is out, so no addon code sees the press; its result is what the addon hears.
 - Only while `settings.fishingSounds` is on, fishing mode is on and no fight is running (`Mode.InFight()`);
   `MODE_CHANGED(false)`, `Sound.SetEnabled(false)` and `PLAYER_REGEN_DISABLED` stop every sound (a delayed rare sound
@@ -226,6 +226,7 @@ Lures and fished containers.
   item not in `GameData.Lures`). Every reader asks `ns.IsLureHat(itemID)` (Gear.lua): `LureHats.lua` came with an
   update, and until a game restart loads it no item is a hat and nothing breaks.
 - "Secret" Bait (268880, spec 037) is a lure of `GameData.Lures`: +25, no skill, after the Shiny Bauble.
+- `Bags.FreeSlots()`: the free slots of the regular bags (the container rule; the Extravaganza's checklist, spec 025).
 - `Bags.DescribeLures` feeds the debug report, with the worn hat's line (`worn lure hat <id>: ready`, `cooldown N s`
   or `skipped`).
 - A container's loot window is matched to the open attempt by the item GUID (`GetLootSourceInfo`); nothing is
@@ -334,7 +335,8 @@ P1 to P18 of [specs/028-luremaster](../../specs/028-luremaster/research.md).
 - The lure: `Luremaster.LureEnchant()` is the main hand's temporary enchant ID with a fishing pole equipped
   (`C_PaperDollInfo.GetTemporaryEnchantmentInfo`, else `GetWeaponEnchantInfo`'s fourth value), false without one
   (an empty answer of the first counts as none only on the second's explicit answer), nil when not readable; `IsLure` matches it against `GameData.LureEnchants`. The time left is never read (it read 0
-  for lures the key applied).
+  for lures the key applied). `Luremaster.HasLureItem()`: an item of `LureEnchants` (a lure, a lure hat) in the bags
+  or worn (the notice without a lure; the Extravaganza's checklist, spec 025).
 - A cast's state: `FISHING_CAST_START` keeps `{ rank, enchant }` under the cast's ID (eight casts kept);
   `CastState(castID)` answers `{ rank, lure }`, the lure nil when not readable or changed by the settle, the first
   answer kept; `CouldProc(state)` is a lure and rank 1 or 2.

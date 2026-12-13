@@ -4,6 +4,27 @@ All notable changes to OneKeyFishing are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [1.10.0] - 2026-12-13
+
+After this update, restart the game: a `/reload` does not load the addon's new files.
+
+### Added
+
+- **The Stranglethorn Fishing Extravaganza helper.** Notices before the Sunday contest (a day, an hour, 30 and 5
+  minutes ahead), at its start, at the first winner and at its end, once per contest, each with a chat link that
+  opens the new contest window. During the contest in Stranglethorn Vale a Speckled Tastyfish counter with your pace
+  sits under the indicator and in the compact statistics; at 40 a loud notification and a map pin on Riggle Bassbait.
+  Rare contest fish and your win get loud notifications. On contest day the world map, the battlefield map and the
+  minimap show where players caught Tastyfish, coloured from green (the most) to red. The window (minimap menu,
+  `/okf event`) shows the status, your progress, a checklist and where to fish, and a guide to the rules and
+  rewards. Everything can be tuned or turned off on the new **Extravaganza** settings page.
+
+### Changed
+
+- **Red notifications stay on the screen for 10 seconds** instead of 3, so an important warning (a camp bonus
+  ending, no lure for Luremaster, the skill cap, the contest's last minutes) is read, not glimpsed.
+- The bundled catch database now knows 1691 fishing places (45 new) and 13 more items, from the catches players shared.
+
 ## [1.9.1] - 2026-12-09
 
 After this update, restart the game: a `/reload` does not load the addon's new files.

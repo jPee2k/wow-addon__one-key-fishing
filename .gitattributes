@@ -1,8 +1,9 @@
 # Text files are stored and checked out with LF line endings on every OS.
 * text=auto eol=lf
 
-# Sound files are binary
+# Sound and texture files are binary
 *.ogg binary
+*.tga binary
 
 # Third-party libraries (constitution 1.8.0): unchanged copies, byte for byte (their own line endings: LibStub.lua is CRLF)
 OneKeyFishing/Libs/*/** -text

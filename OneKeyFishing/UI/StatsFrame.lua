@@ -352,58 +352,17 @@ local function SelectTab(key)
     for index, page in ipairs(pages) do
         page.frame:SetShown(index == selected)
     end
-    if frame.usesPanelTabs then
-        PanelTemplates_SetTab(frame, selected)
-    else
-        for index, tab in ipairs(frame.Tabs) do
-            tab:SetEnabled(index ~= selected)
-        end
-    end
+    ns.SetTab(frame, selected)
     pages[selected].refresh()
 end
 
--- One tab: the game's panel tab, or nil when the client lacks the template.
-local function CreatePanelTab(f, text)
-    local ok, tab = pcall(CreateFrame, "Button", nil, f, "PanelTabButtonTemplate")
-    if ok and tab then
-        tab:SetText(text)
-        PanelTemplates_TabResize(tab, 0)
-        return tab
-    end
-end
-
--- A tab per page below the window: the game's panel tabs, or plain buttons for all of them when the client
--- lacks the template or its functions (one look for every tab).
+-- A tab per page below the window (UI/Widgets.lua).
 local function CreateTabs(f)
-    -- PanelTabButtonTemplate and PanelTemplates_* render tabs in Forever (V6, seen in game 2026-11-06)
-    local tabs = {}
-    if PanelTemplates_SetNumTabs and PanelTemplates_SetTab and PanelTemplates_TabResize then
-        for index, page in ipairs(pages) do
-            tabs[index] = CreatePanelTab(f, page.label)
-            if not tabs[index] then
-                for _, tab in ipairs(tabs) do
-                    tab:Hide()
-                end
-                tabs = {}
-                break
-            end
-        end
-    end
-    f.usesPanelTabs = #tabs == #pages
+    local labels = {}
     for index, page in ipairs(pages) do
-        local tab = tabs[index] or ns.CreateButton(f, page.label, 120, nil)
-        tab:SetScript("OnClick", function() SelectTab(page.key) end)
-        if index == 1 then
-            tab:SetPoint("TOPLEFT", f, "BOTTOMLEFT", 12, 2)
-        else
-            tab:SetPoint("LEFT", tabs[index - 1], "RIGHT", 4, 0)
-        end
-        tabs[index] = tab
+        labels[index] = page.label
     end
-    f.Tabs = tabs -- what PanelTemplates_* read
-    if f.usesPanelTabs then
-        PanelTemplates_SetNumTabs(f, #tabs)
-    end
+    ns.CreateTabs(f, labels, function(index) SelectTab(pages[index].key) end)
 end
 
 -- The window's name in the game's Escape list (UISpecialFrames, where ns.SetupWindow put it): out while folded, so
@@ -458,7 +417,7 @@ local function ShowView(compact)
         f.title:SetText(L["Session"])
         -- BasicFrameTemplateWithInset draws right at the compact size (title bar, inset, close button; V106, seen
         -- 2026-12-08)
-        f:SetSize(ns.StatsCompact.Width(), ns.StatsCompact.HEIGHT)
+        f:SetSize(ns.StatsCompact.Width(), ns.StatsCompact.HEIGHT) -- Refresh adds the contest's lines (spec 025)
         f.compact:Show()
         ns.StatsCompact.ResetScroll()
         -- With its name out of UISpecialFrames, Escape leaves the compact view open and nothing is tainted for a later
@@ -977,8 +936,8 @@ function StatsFrame.Tick()
     if folded then
         if Behind() then
             RefreshCompact()
-        else
-            ns.StatsCompact.Tick()
+        elseif ns.StatsCompact.Tick() then
+            KeepOnScreen(frame) -- a contest line came: the window grew down
         end
         return
     end

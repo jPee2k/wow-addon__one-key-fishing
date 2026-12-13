@@ -225,6 +225,18 @@ local function BuildReport()
         end
     end)
 
+    -- The Stranglethorn Fishing Extravaganza (spec 025): the schedule, the calendar's answer, the switches, the saved
+    -- state, the contest map's size. None before a game restart after the update (a new file).
+    Section(lines, "Contest", function()
+        if not ns.Contest then
+            add("not loaded (restart the game after the update)")
+            return
+        end
+        for _, line in ipairs(ns.Contest.Describe()) do
+            add("%s", line)
+        end
+    end)
+
     -- The items of the bundled seed that GameData/ItemKinds.lua does not list (a harvest brought them), with their
     -- names and classes, so each gets its kind by ID (spec 014). A release has none (tests/catalog/kinds_test.lua);
     -- after a harvest, a dev build lists them. An item the client does not know yet is asked for, once per report.

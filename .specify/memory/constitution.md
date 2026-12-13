@@ -151,12 +151,15 @@ with Auctionator through LibStub (spec 038).
 ## Technical Constraints
 
 - Shipped files live in `OneKeyFishing/` and are exactly the TOC, the files it lists,
-  `Bindings.xml`, the player manual `README.md` and the sound files (`.ogg` only) under
-  `OneKeyFishing/Media/`, and the third-party libraries under `OneKeyFishing/Libs/<Library>/` (the Lua
-  files the TOC lists and each library's license file) with one `Libs/README.md` naming each
-  library, its source repository, commit and license; the package adds only `LICENSE` and
-  `CHANGELOG.md` from the repository root. The game plays an addon's sound only from the addon folder, and a TOC cannot list sound
-  files; `Media/` holds no code and no other file type.
+  `Bindings.xml`, the player manual `README.md`, the sound files (`.ogg`) under
+  `OneKeyFishing/Media/` and the textures (lower-case `.tga` files) under
+  `OneKeyFishing/Media/Textures/`, and the third-party libraries under
+  `OneKeyFishing/Libs/<Library>/` (the Lua files the TOC lists and each library's license file)
+  with one `Libs/README.md` naming each library, its source repository, commit and license; the
+  package adds only `LICENSE` and `CHANGELOG.md` from the repository root. The game plays an
+  addon's sound and draws an addon's texture only from the addon folder, and a TOC cannot list
+  either; the textures are written by `npm run textures` (`tools/textures.mjs`) and committed.
+  `Media/` holds no code and no other file type.
 - Lua, TOC and XML files are ASCII-only and lines are at most 120 characters, with four
   exceptions:
   - translation files (`Locales/<code>.lua` other than `enUS.lua`): UTF-8 text in their own
@@ -171,6 +174,12 @@ with Auctionator through LibStub (spec 038).
   this holds for the files under `Libs/` too.
 - Every repository root entry is either packaged or listed in the `.pkgmeta` `ignore` list.
 - Tooling requires Node.js 18+; `npm run check` enforces the rules above.
+
+Rationale for the textures (1.9.0): the Stranglethorn Fishing Extravaganza's contest map (spec
+025) draws soft round areas tinted by band, and no texture of the game fits (a hard rim, a glow
+with a hole, or a size the map scales badly; `docs/research/extravaganza-research.md`, section
+14). A texture is data like a sound, so it follows the same rule: no code, no TOC line, refused
+by `npm run check` in any other place or format.
 
 ## Development Workflow
 
@@ -198,4 +207,4 @@ development guidance and MUST stay consistent with it.
 - Every spec, plan and review MUST check compliance with the principles above; a deviation
   MUST be justified in the plan's complexity tracking, and Principle I allows no deviation.
 
-**Version**: 1.8.0 | **Ratified**: 2026-10-24 | **Last Amended**: 2026-12-09
+**Version**: 1.9.0 | **Ratified**: 2026-10-24 | **Last Amended**: 2026-12-11

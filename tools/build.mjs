@@ -4,8 +4,8 @@
 //              runs tools/check.mjs --release (which also refuses open VERIFY markers) and the tests
 //   --force    with --release (`npm run build -- --force`): open VERIFY markers ship, listed as a warning; every
 //              other refusal stays
-// Only the TOC, the files it lists, Bindings.xml, the .ogg files under Media/ and LICENSE / README.md / CHANGELOG.md
-// are packaged (tools/addon.mjs), so nothing else can slip in.
+// Only the TOC, the files it lists, Bindings.xml, the .ogg sounds and .tga textures under Media/ and LICENSE /
+// README.md / CHANGELOG.md are packaged (tools/addon.mjs), so nothing else can slip in.
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
@@ -58,7 +58,7 @@ if (release) {
   version = `${JSON.parse(readFile("package.json").toString("utf8")).version}-dev+${commit}`;
 }
 
-// The sound files under Media/ and the libraries' files under Libs/ (their license files and README are packaged
+// The sound and texture files under Media/ and the libraries' files under Libs/ (their license files and README are packaged
 // without a TOC line): in a release from the last commit, like every other file, so the list and the contents come
 // from the same place; in a dev build from the working folder.
 const committed = (folder) => gitText("ls-tree", "-r", "--name-only", "HEAD", "--", `${ADDON}/${folder}`)

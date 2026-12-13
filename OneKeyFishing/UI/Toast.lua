@@ -8,6 +8,9 @@ ns.Toasts = Toasts
 
 local POOL_SIZE = 4
 local DURATION = 3
+-- A warning stays longer: the important notices (the contest's start in 5 minutes, a camp bonus's end) are read, not
+-- glimpsed (the author's check of 2026-12-13).
+local WARNING_DURATION = 10
 local FADE_TIME = 1
 local RISE = 24
 local LINE_SPACING = 18
@@ -72,12 +75,15 @@ local function OnUpdate()
     for _, line in ipairs(lines) do
         if line:IsShown() then
             local elapsed = now - line.start
-            if elapsed >= DURATION then
+            if elapsed >= line.duration then
                 line:Hide()
             else
                 anyShown = true
-                line:SetPoint("BOTTOM", container, "BOTTOM", 0, line.offset + RISE * elapsed / DURATION)
-                line:SetAlpha(math.min(1, (DURATION - elapsed) / FADE_TIME))
+                -- Every line rises at one speed, over the usual time, then holds (a warning only stays longer): a
+                -- newer line never catches up with an older one.
+                local rise = RISE * math.min(elapsed, DURATION) / DURATION
+                line:SetPoint("BOTTOM", container, "BOTTOM", 0, line.offset + rise)
+                line:SetAlpha(math.min(1, (line.duration - elapsed) / FADE_TIME))
             end
         end
     end
@@ -89,19 +95,17 @@ end
 -- One line in the colour of its kind: "default" (nil), "gain" or "warning" (spec 034, research R2). Each notice checks
 -- its own switch before it calls this: the handlers below for the catches, the source modules for the warnings.
 function ns.Toast(text, kind)
-    -- Reuse a free line, or the oldest one; push the visible ones up.
+    -- Reuse a free line, or the one that ends first.
     local target
     for _, line in ipairs(lines) do
         if not line:IsShown() then
             target = target or line
-        else
-            line.offset = line.offset + LINE_SPACING
         end
     end
     if not target then
         target = lines[1]
         for _, line in ipairs(lines) do
-            if line.start < target.start then
+            if line.start + line.duration < target.start + target.duration then
                 target = line
             end
         end
@@ -109,9 +113,24 @@ function ns.Toast(text, kind)
     target:SetText(text)
     target:SetTextColor(unpack(COLORS[kind] or COLORS.default))
     target.start = GetTime()
+    target.duration = kind == "warning" and WARNING_DURATION or DURATION
     target.offset = 0
     target:SetAlpha(1)
     target:Show()
+    -- The older lines move up only as far as they must to clear the newer one below them, newest first: a warning that
+    -- outlives several short notices stays within the pool's height (its offset at most 3 lines up).
+    local shown = {}
+    for _, line in ipairs(lines) do
+        if line:IsShown() and line ~= target then
+            table.insert(shown, line)
+        end
+    end
+    table.sort(shown, function(a, b) return a.start > b.start end)
+    local below = target
+    for _, line in ipairs(shown) do
+        line.offset = math.max(line.offset, below.offset + LINE_SPACING)
+        below = line
+    end
     container:SetScript("OnUpdate", OnUpdate)
 end
 
@@ -296,10 +315,27 @@ ns.On("CAMP_BONUS_WARNING", Warn)
 -- Luremaster without a lure at hand (Fishing/Luremaster.lua, spec 028, which checks its setting).
 ns.On("LURE_WARNING", Warn)
 
+-- A notice of the Extravaganza helper (Contest/, spec 025 R12), which checks its switches: the toast in its kind's
+-- colour; the warning sound for the warning kind or when the notice asks for it (the own win, a gain). The rare sound
+-- is Fishing/Sound.lua's.
+ns.On("CONTEST_NOTICE", function(text, kind, sound)
+    if kind == "warning" then
+        Warn(text)
+        return
+    end
+    ns.Toast(text, kind)
+    if sound == "warning" then
+        ns.Sound.PlayWarning()
+    end
+end)
+
 -- Core/MapPin.lua set the game's map pin at placeName, or the game refused it (nil): the answer to a click, so no
--- switch; the refusal is red but plays no warning sound (the player is looking already, spec 034 clarifications).
-ns.On("MAP_PIN_SET", function(placeName)
-    if placeName then
+-- switch; the refusal is red but plays no warning sound (the player is looking already, spec 034 clarifications). The
+-- contest's automatic pin at 40 (auto true, spec 025 R11) shows no toast: its own notice already says where to go.
+ns.On("MAP_PIN_SET", function(placeName, auto)
+    if auto then
+        return
+    elseif placeName then
         ns.Toast((L["Map pin: %s. Open the world map to see it."]):format(placeName), "default")
     else
         ns.Toast(L["The game did not accept the map pin."], "warning")
