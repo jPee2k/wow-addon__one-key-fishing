@@ -248,7 +248,7 @@ function Action.Enable()
     end
     if not ReadKeys() then
         ns.Print(
-            L["No key is bound to 'Fishing action'. Bind one in Options -> Keybindings -> AddOns -> OneKeyFishing."])
+            L["No key is bound to 'Fishing action'. Bind one in Options -> Keybindings -> OneKeyFishing."])
         return false
     end
     fishingSpellID = spellID

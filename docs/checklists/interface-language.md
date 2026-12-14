@@ -63,7 +63,7 @@ After the reload, everything below is in Ukrainian:
 - [x] Item tooltip line (fishing gear / Alt+Click hint).
 - [x] Chat messages (for example `/okf toggle` twice: fishing mode on / off).
 - [x] `/okf` help: command names and descriptions stay in English (they are not translated on purpose). 2026-11-11: as expected.
-- [x] Options -> Keybindings -> AddOns -> OneKeyFishing: both binding names.
+- [x] Options -> Keybindings -> OneKeyFishing: both binding names.
 
 ## 4. The choice is kept
 

@@ -318,8 +318,11 @@ if type(DisplayInterfaceActionBlockedMessage) == "function" and hooksecurefunc t
     end)
 end
 
--- Key binding labels (Options -> Keybindings -> AddOns). The names are translated in ADDON_LOADED, once the
--- language is known; the Keybindings panel reads them when it opens.
+-- Key binding labels (Options -> Keybindings -> OneKeyFishing). The names are translated in ADDON_LOADED, once the
+-- language is known; the Keybindings panel reads them when it opens. The group's title is this global: Bindings.xml
+-- gives both bindings the category BINDING_HEADER_ONEKEYFISHING, which the window shows as _G[category] (spec 039),
+-- so it is set while the file loads, before the window builds the addon's group (V125, confirmed 2026-12-14: the
+-- keys bound before were kept).
 BINDING_HEADER_ONEKEYFISHING = "OneKeyFishing"
 
 -- Saved variables
@@ -360,6 +363,9 @@ local DB_DEFAULTS = {
         cameraDistance = 10,
         minimapButton = true,
         tooltipChances = true, -- "Show catch chances in tooltips": item tooltips and the minimap tooltip (Catalog.lua)
+        -- Alt+Click on items adds or removes fishing gear (UI/ItemHooks.lua, spec 039); written by the "Fishing gear"
+        -- page's checkbox. Off: the click, its tooltip lines and its hints are gone; the page's own ways stay.
+        gearAltClick = true,
         language = "auto", -- "auto" (the game client's language) or a language code, see Localization.lua
         languageHintShown = false, -- the one-time hint for clients without a translation was shown
         shareDB = true, -- exchange catch data with guild, group and friends (Share.lua); off: nothing sent or received

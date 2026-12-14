@@ -137,3 +137,36 @@ test("a tagged item's tooltip has the tag's explanation under Caught in:", funct
     eq(index(tooltip_lines, tip), nil, "setting off")
     ns.db.settings.tooltipChances = true
 end)
+
+-- The fishing gear lines follow the Alt+Click switch (specs/039-gear-alt-click, FR-005).
+test("with the Alt+Click switch off the gear lines do not mention Alt+Click", function()
+    local gear, has, bonus = ns.Gear.IsFishingGear, ns.Gear.Has, ns.GetFishingBonus
+    local instant = C_Item.GetItemInfoInstant
+    C_Item.GetItemInfoInstant = function(item) return item, nil, nil, "INVTYPE_HEAD" end
+    local listed = true
+    ns.Gear.IsFishingGear = function() return listed end
+    ns.Gear.Has = function() return true end
+    ns.GetFishingBonus = function() return 5 end
+    local REMOVE = L["OneKeyFishing: fishing gear (Alt+Click to remove)"]
+    local ADD = L["OneKeyFishing: Alt+Click to add to fishing gear"]
+    local PLAIN = L["OneKeyFishing: fishing gear"]
+
+    ns.db.settings.gearAltClick = false
+    show_item_tooltip(GameTooltip, FISH)
+    assert(index(tooltip_lines, PLAIN), "off: a listed item is fishing gear")
+    eq(index(tooltip_lines, REMOVE), nil, "off: no Alt+Click to remove")
+    listed = false
+    show_item_tooltip(GameTooltip, FISH)
+    eq(index(tooltip_lines, ADD), nil, "off: no add hint")
+
+    ns.db.settings.gearAltClick = true
+    show_item_tooltip(GameTooltip, FISH)
+    assert(index(tooltip_lines, ADD), "on: the add hint")
+    listed = true
+    show_item_tooltip(GameTooltip, FISH)
+    assert(index(tooltip_lines, REMOVE), "on: the remove hint")
+    eq(index(tooltip_lines, PLAIN), nil, "on: not the plain line")
+
+    C_Item.GetItemInfoInstant = instant
+    ns.Gear.IsFishingGear, ns.Gear.Has, ns.GetFishingBonus = gear, has, bonus
+end)

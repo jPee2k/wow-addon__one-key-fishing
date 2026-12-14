@@ -412,6 +412,12 @@ GameData.ItemKinds = {
         -- the name missing there from Wowhead Classic): gear
         [7351] = "other", -- Disciple's Boots (4 / 1)
         [15260] = "other", -- Stone Hammer (2 / 5)
+        -- Other of the seed of epoch 24 (2026-12-14; classes from the client's data on wago.tools, wowf 1.60.1.71346,
+        -- the names, missing there, from Wowhead Classic): gear
+        [3645] = "other", -- Seer's Cuffs (4 / 1)
+        [8118] = "other", -- Heraldic Bracers (4 / 2)
+        [9832] = "other", -- Scaled Leather Gloves (4 / 2)
+        [10159] = "other", -- Mercurial Cloak (4 / 1)
 
     },
     -- For an item not in byItem: "<classID>:<subClassID>" first, then "<classID>"; anything else is "other".

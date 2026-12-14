@@ -1,9 +1,9 @@
 <Bindings>
 	<!-- While fishing mode is on this key is overridden by Action.lua; this body runs only when the mode is off. -->
-	<Binding name="ONEKEYFISHING_ACTION" header="ONEKEYFISHING" category="ADDONS">
+	<Binding name="ONEKEYFISHING_ACTION" category="BINDING_HEADER_ONEKEYFISHING">
 		OneKeyFishing_ActionKeyIdle()
 	</Binding>
-	<Binding name="ONEKEYFISHING_TOGGLE" category="ADDONS">
+	<Binding name="ONEKEYFISHING_TOGGLE" category="BINDING_HEADER_ONEKEYFISHING">
 		OneKeyFishing_ToggleMode()
 	</Binding>
 </Bindings>

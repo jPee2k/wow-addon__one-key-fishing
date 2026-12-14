@@ -14,7 +14,7 @@ you pick in the settings.
 
 1. Install the addon into `World of Warcraft\_forever_\Interface\AddOns\OneKeyFishing` (the CurseForge app does
    this for you) and restart the game. A `/reload` does not pick up a newly installed addon.
-2. Open **Options → Keybindings → AddOns → OneKeyFishing** and bind two keys:
+2. Open **Options → Keybindings → OneKeyFishing** and bind two keys:
    - **Fishing action (cast / hook)**: a letter key such as `R`, or a mouse side button;
    - **Toggle fishing mode**: for example `Shift+F`.
 3. Go to the water and press **Toggle fishing mode**. Your pole goes on, the camera zooms in and the indicator
@@ -94,9 +94,12 @@ To choose your own items:
   **Add** puts one into your fishing gear (a pole becomes your chosen pole); **Add all** adds every item but the
   poles. **Extra fishing gear** above it scrolls, so any number of items fits; **Remove** takes one out. **Use the
   best pole automatically** clears the chosen pole. You can also type an item name or paste a link and press **Add**.
-- Or **Alt+Click** an item in your bags or on the character panel (with the settings closed, or in a bag addon's
-  window) to add it to your fishing gear; Alt+Click it again to remove it. Only items you have can be added: an
-  Alt+Click on an item link in chat says "Not in your bags.".
+- Or **Alt+Click** an item with the left mouse button in your bags or on the character panel (with the settings
+  closed, or in a bag addon's window) to add it to your fishing gear; Alt+Click it again to remove it. Only items you
+  have can be added: an Alt+Click on an item link in chat says "Not in your bags.". If another addon of yours uses
+  Alt+Click on items (ItemRack, for example), untick **Alt+Click items to add or remove fishing gear** on the
+  **Fishing gear** page: Alt+Click then never changes your fishing gear, and the tooltips stop mentioning it. The
+  page itself works as before.
 - Two items for one slot (a Lucky Fishing Hat and a Wide-Brimmed Fishing Hat, or a third trinket): the first one in
   the list is worn, and the other one is greyed, with "Slot taken by" and the item that takes its slot. Remove the
   first one to wear the other.
@@ -681,7 +684,7 @@ Typing commands is optional: everything is also available from the menus. `/onek
 
 ## Troubleshooting
 
-- **"No key is bound to 'Fishing action'"**: bind it in Options → Keybindings → AddOns → OneKeyFishing.
+- **"No key is bound to 'Fishing action'"**: bind it in Options → Keybindings → OneKeyFishing.
 - **"Fishing mode is off"**: the action key only works in fishing mode. Press your toggle key first.
 - **"The fishing key is paused in combat"** (the indicator shows "Paused in combat"): the mode is on, but the game
   does not let addons keep the key bound in combat, so it neither casts nor hooks a bobber that is still out. It

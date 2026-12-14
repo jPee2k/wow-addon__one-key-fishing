@@ -35,10 +35,13 @@ it shows "Paused in combat" instead of the next action, with no pulse, bar or ke
   top to bottom the pole, "Extra fishing gear" (a scroll list of `ns.CreateList` with `opts`, 24-pixel rows of icon,
   name, bonus, slot and "Remove"; a row of `Gear.Conflicts()` greyed, its slot column "Slot taken by %s"), "Your
   items" with "Add all" (a second list of `Gear.Candidates()`: "+N" or "Lure hat", the slot and "Add"; "Add" on a pole
-  chooses it), then "Add an item" with the two advice lines, the name box and the status line. It redraws while
-  visible on `GEAR_LIST_CHANGED`, `BAG_UPDATE_DELAYED`, `PLAYER_EQUIPMENT_CHANGED` and `GET_ITEM_INFO_RECEIVED`. A
-  row's chat link click gives the item's link (`ns.LinkItemClick`); its button keeps its own click. Alt+Click in the
-  bags (ItemHooks) still works with the panel closed, or with a bag addon open over it.
+  chooses it), then "Add an item" with the checkbox "Alt+Click items to add or remove fishing gear"
+  (`settings.gearAltClick`, spec 039, on by default), the advice, the name box and the status line. The advice and
+  the message for an unknown name mention Alt+Click only while the checkbox is on (set in `Refresh`). It redraws while
+  visible on `GEAR_LIST_CHANGED`, `BAG_UPDATE_DELAYED`, `PLAYER_EQUIPMENT_CHANGED`, `GET_ITEM_INFO_RECEIVED` and
+  `SETTINGS_CHANGED("gearAltClick")`. A row's chat link click gives the item's link (`ns.LinkItemClick`); its button
+  keeps its own click. Alt+Click in the bags (ItemHooks) still works with the panel closed, or with a bag addon open
+  over it.
 - The "Sound effects" subcategory (spec 013, `SettingsUI.OpenSounds()`, `/okf sound`), top to bottom: "Play fishing
   sounds" (`Sound.IsEnabled` / `Sound.SetEnabled`), the volume (Blizzard's `MinimalSliderWithSteppersTemplate`,
   0-100 in steps of 10, greyed while the sounds are off; a value the player picks is stored and plays
@@ -480,8 +483,12 @@ The frames of the Stranglethorn Fishing Extravaganza helper; the data and rules 
   arguments (`ns.ColoredText`, `ns.AddColoredLine`): the game once reset the line colours (every line white) while
   text codes survived (spec 012).
 - ItemHooks: Alt+Click on items through `HandleModifiedItemClick` (`Gear.ToggleItem`: an item the player does not
-  have is not added, spec 037), plus a tooltip line (the add hint only for a held pole, lure hat or item with a bonus); the item post call adds
-  "Caught in:" and `Catalog.TooltipLines(itemID)` for `GameTooltip` and `ItemRefTooltip` before the gear line, with
+  have is not added, spec 037), plus a tooltip line (the add hint only for a held pole, lure hat or item with a bonus).
+  The hook checks, in order (spec 039): `settings.gearAltClick` (off: nothing at all), the left mouse button on a slot
+  (a call with an item location: `GetMouseButtonClicked()`, another non-empty name stops it, an empty one passes,
+  V124; a chat link is not asked), Alt alone, the item ID. With the switch off the gear line reads "OneKeyFishing:
+  fishing gear" and no item gets the add hint; the minimap tooltip drops its Alt+Click line too. The item post call
+  adds "Caught in:" and `Catalog.TooltipLines(itemID)` for `GameTooltip` and `ItemRefTooltip` before the gear line, with
   `settings.tooltipChances` (V38). A tagged place's chance is in the bonus form, and for a tagged item (the second
   value of `TooltipLines`) one more line, the tag's explanation (`Catalog.BonusTip(bonus.key, bonus.several)`),
   unless `ns.TooltipHasBonus(tooltip, itemID)` says the addon's row tooltip already holds it. "Caught in:" and the
