@@ -35,8 +35,8 @@ ns.AddTranslation("ukUA", "Українська", function(L)
 
     -- Action.lua
     L["You have not learned Fishing."] = "Ви ще не вивчили риболовлю."
-    L["No key is bound to 'Fishing action'. Bind one in Options -> Keybindings -> AddOns -> OneKeyFishing."] =
-        "На «Дію риболовлі» не призначено клавішу. Призначте її в Options -> Keybindings -> AddOns -> " ..
+    L["No key is bound to 'Fishing action'. Bind one in Options -> Keybindings -> OneKeyFishing."] =
+        "На «Дію риболовлі» не призначено клавішу. Призначте її в Options -> Keybindings -> " ..
         "OneKeyFishing."
 
     -- Mode.lua
@@ -238,8 +238,8 @@ ns.AddTranslation("ukUA", "Українська", function(L)
     L["Show the minimap button"] = "Показувати кнопку біля мінікарти"
     L["not bound"] = "не призначено"
     L["Keys"] = "Клавіші"
-    L["Change them in Options -> Keybindings -> AddOns -> OneKeyFishing."] =
-        "Змінити їх можна в Options -> Keybindings -> AddOns -> OneKeyFishing."
+    L["Change them in Options -> Keybindings -> OneKeyFishing."] =
+        "Змінити їх можна в Options -> Keybindings -> OneKeyFishing."
     L["WoW names punctuation keys (' ; [ , .) by keyboard language: bind them in both slots, once per language."] =
         "WoW називає клавіші з розділовими знаками (' ; [ , .) за мовою клавіатури: " ..
         "призначте їх в обидва слоти, по разу для кожної мови."
@@ -266,8 +266,14 @@ ns.AddTranslation("ukUA", "Українська", function(L)
         "Додайте предмет зі списку «Ваші предмети» вище або зробіть Alt+клік по ньому в сумках, коли це вікно закрите."
     L["Alt+Click it again to remove it. You can also type an item's name."] =
         "Ще один Alt+клік прибирає предмет. Можна також ввести назву предмета."
+    L["Add an item from Your items above, or type its name. Remove it with Remove in the list."] =
+        "Додайте предмет зі списку «Ваші предмети» вище або введіть його назву. Прибрати його можна кнопкою " ..
+        "«Прибрати» у списку."
+    L["Alt+Click items to add or remove fishing gear"] =
+        "Alt+клік по предметах додає або прибирає рибальське спорядження"
     L["Item not found. Check the name, or Alt+Click the item in your bags."] =
         "Предмет не знайдено. Перевірте назву або зробіть Alt+клік по предмету в сумках."
+    L["Item not found. Check the name."] = "Предмет не знайдено. Перевірте назву."
     L["Add"] = "Додати"
     L["Added %d item(s)."] = "Додано предметів: %d."
     L["No new items with a fishing bonus found."] = "Нових предметів із бонусом до риболовлі не знайдено."
@@ -294,6 +300,7 @@ ns.AddTranslation("ukUA", "Українська", function(L)
     -- UI/ItemHooks.lua
     L["OneKeyFishing: fishing gear (Alt+Click to remove)"] =
         "OneKeyFishing: рибальське спорядження (Alt+клік, щоб прибрати)"
+    L["OneKeyFishing: fishing gear"] = "OneKeyFishing: рибальське спорядження"
     L["OneKeyFishing: Alt+Click to add to fishing gear"] =
         "OneKeyFishing: Alt+клік, щоб додати до рибальського спорядження"
 

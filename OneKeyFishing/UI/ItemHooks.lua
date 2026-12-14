@@ -1,6 +1,7 @@
 -- ItemHooks: Alt+Click an item (bags, character panel) to add it to or remove it from the fishing gear (an item the
 -- player has: specs/037-simple-batch research R11), a line in item tooltips showing its fishing gear status, and the
--- zones an item is caught in (Catalog.lua).
+-- zones an item is caught in (Catalog.lua). The switch settings.gearAltClick (the "Fishing gear" page, spec 039) turns
+-- the click and its tooltip hints off, for players whose other addons use Alt.
 local _, ns = ...
 local L = ns.L
 
@@ -8,8 +9,22 @@ local function IsOnlyAltDown()
     return IsAltKeyDown() and not IsShiftKeyDown() and not IsControlKeyDown()
 end
 
--- Bag and character panel buttons pass every modified click through HandleModifiedItemClick.
-local function OnModifiedItemClick(link)
+-- Bag and character panel buttons pass every modified click through HandleModifiedItemClick, with the slot's item
+-- location; a chat link (SetItemRef) passes the link alone.
+local function OnModifiedItemClick(link, itemLocation)
+    if ns.db.settings.gearAltClick ~= true then
+        return
+    end
+    -- Only the left button on an item slot (spec 039): the handler gets no button, so it is asked of the slot's
+    -- OnClick, which is running; an empty answer passes. A call without an item location (a chat link comes from
+    -- OnHyperlinkClick, no OnClick) is not asked: the answer there could be an earlier click's button. V124,
+    -- confirmed 2026-12-14 for a bag slot, a character panel slot and Baganator's slot.
+    if itemLocation ~= nil then
+        local button = GetMouseButtonClicked and GetMouseButtonClicked()
+        if type(button) == "string" and button ~= "" and button ~= "LeftButton" then
+            return
+        end
+    end
     if not IsOnlyAltDown() then
         return
     end
@@ -69,9 +84,12 @@ local function OnItemTooltip(tooltip, data)
     if not equipLoc or equipLoc == "" then
         return
     end
+    -- With Alt+Click off (spec 039) the line names the gear only, and no item gets the add hint.
+    local altClick = ns.db.settings.gearAltClick == true
     if ns.Gear.IsFishingGear(itemID) then
-        AddColored(tooltip, L["OneKeyFishing: fishing gear (Alt+Click to remove)"])
-    elseif ns.Gear.Has(itemID) and (ns.IsFishingPole(itemID) or ns.IsLureHat(itemID)
+        AddColored(tooltip, altClick and L["OneKeyFishing: fishing gear (Alt+Click to remove)"]
+            or L["OneKeyFishing: fishing gear"])
+    elseif altClick and ns.Gear.Has(itemID) and (ns.IsFishingPole(itemID) or ns.IsLureHat(itemID)
         or ns.GetFishingBonus(itemID) > 0) then
         -- Only for an item the player has: the Alt+Click adds nothing else (FR-010).
         AddColored(tooltip, L["OneKeyFishing: Alt+Click to add to fishing gear"])

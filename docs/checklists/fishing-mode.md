@@ -11,7 +11,7 @@ water where mobs can attack (for the combat steps); the auction house for the pr
 
 1. Install the build (`npm run install-addon`), or link the working folder once (`npm run link`).
 2. Restart the game completely when a file was added to the TOC; otherwise `/reload` is enough.
-3. Bind both keys: Options -> Keybindings -> AddOns -> OneKeyFishing.
+3. Bind both keys: Options -> Keybindings -> OneKeyFishing.
 
 ## 0. The folder layout (once, after the files moved into one folder per area)
 

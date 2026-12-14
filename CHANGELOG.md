@@ -4,6 +4,24 @@ All notable changes to OneKeyFishing are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+After this update, restart the game: a `/reload` does not load the changed key bindings.
+
+### Added
+
+- **Alt+Click can be turned off.** A new checkbox **Alt+Click items to add or remove fishing gear** on the **Fishing
+  gear** settings page, on by default. Untick it when another addon uses Alt+Click on items (ItemRack, for example):
+  Alt+Click then never changes your fishing gear, and the tooltips and hints stop mentioning it. The page's own
+  **Add**, **Add all**, **Remove** and typed names work either way.
+
+### Changed
+
+- Alt+Click on items in the bags and on the character panel adds or removes fishing gear with the left mouse button
+  only.
+- The addon's keys have their own group in **Options → Keybindings → OneKeyFishing** instead of the shared "AddOns"
+  group. Keys you bound before stay bound.
+
 ## [1.10.0] - 2026-12-13
 
 After this update, restart the game: a `/reload` does not load the addon's new files.

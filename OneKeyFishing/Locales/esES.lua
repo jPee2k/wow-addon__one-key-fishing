@@ -34,9 +34,9 @@ ns.AddTranslation("esES", "Español (EU)", function(L)
 
     -- Action.lua
     L["You have not learned Fishing."] = "No has aprendido Pesca."
-    L["No key is bound to 'Fishing action'. Bind one in Options -> Keybindings -> AddOns -> OneKeyFishing."] =
+    L["No key is bound to 'Fishing action'. Bind one in Options -> Keybindings -> OneKeyFishing."] =
         "No hay ninguna tecla asignada a 'Acción de pesca'. Asigna una en " ..
-        "Opciones -> Asignación de teclas -> Accesorios -> OneKeyFishing."
+        "Opciones -> Asignación de teclas -> OneKeyFishing."
 
     -- Mode.lua
     L["Cannot enter fishing mode in combat."] = "No puedes entrar en el modo pesca en combate."
@@ -241,8 +241,8 @@ ns.AddTranslation("esES", "Español (EU)", function(L)
     L["Show the minimap button"] = "Mostrar el botón del minimapa"
     L["not bound"] = "sin asignar"
     L["Keys"] = "Teclas"
-    L["Change them in Options -> Keybindings -> AddOns -> OneKeyFishing."] =
-        "Cámbialas en Opciones -> Asignación de teclas -> Accesorios -> OneKeyFishing."
+    L["Change them in Options -> Keybindings -> OneKeyFishing."] =
+        "Cámbialas en Opciones -> Asignación de teclas -> OneKeyFishing."
     L["WoW names punctuation keys (' ; [ , .) by keyboard language: bind them in both slots, once per language."] =
         "WoW nombra las teclas de puntuación (' ; [ , .) según el idioma del teclado: " ..
         "asígnalas en ambas casillas, una vez por idioma."
@@ -270,8 +270,12 @@ ns.AddTranslation("esES", "Español (EU)", function(L)
         "Añade un objeto desde «Tus objetos», arriba, o haz Alt+clic en él en tus bolsas con esta ventana cerrada."
     L["Alt+Click it again to remove it. You can also type an item's name."] =
         "Haz Alt+clic de nuevo para quitarlo. También puedes escribir el nombre de un objeto."
+    L["Add an item from Your items above, or type its name. Remove it with Remove in the list."] =
+        "Añade un objeto desde «Tus objetos», arriba, o escribe su nombre. Quítalo con «Quitar» en la lista."
+    L["Alt+Click items to add or remove fishing gear"] = "Alt+clic en objetos para añadir o quitar equipo de pesca"
     L["Item not found. Check the name, or Alt+Click the item in your bags."] =
         "Objeto no encontrado. Revisa el nombre o haz Alt+clic en el objeto en tus bolsas."
+    L["Item not found. Check the name."] = "Objeto no encontrado. Revisa el nombre."
     L["Add"] = "Añadir"
     L["Added %d item(s)."] = "Añadido(s) %d objeto(s)."
     L["No new items with a fishing bonus found."] = "No se han encontrado objetos nuevos con bonificación de pesca."
@@ -298,6 +302,7 @@ ns.AddTranslation("esES", "Español (EU)", function(L)
 
     -- UI/ItemHooks.lua
     L["OneKeyFishing: fishing gear (Alt+Click to remove)"] = "OneKeyFishing: equipo de pesca (Alt+clic para quitar)"
+    L["OneKeyFishing: fishing gear"] = "OneKeyFishing: equipo de pesca"
     L["OneKeyFishing: Alt+Click to add to fishing gear"] = "OneKeyFishing: Alt+clic para añadir al equipo de pesca"
 
     -- UI/Minimap.lua

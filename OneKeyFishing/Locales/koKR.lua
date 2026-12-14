@@ -34,8 +34,8 @@ ns.AddTranslation("koKR", "한국어", function(L)
 
     -- Action.lua
     L["You have not learned Fishing."] = "낚시를 배우지 않았습니다."
-    L["No key is bound to 'Fishing action'. Bind one in Options -> Keybindings -> AddOns -> OneKeyFishing."] =
-        "'낚시 동작'에 지정된 키가 없습니다. 설정 -> 단축키 -> 애드온 -> OneKeyFishing에서 지정하세요."
+    L["No key is bound to 'Fishing action'. Bind one in Options -> Keybindings -> OneKeyFishing."] =
+        "'낚시 동작'에 지정된 키가 없습니다. 설정 -> 단축키 -> OneKeyFishing에서 지정하세요."
 
     -- Mode.lua
     L["Cannot enter fishing mode in combat."] = "전투 중에는 낚시 모드를 켤 수 없습니다."
@@ -230,8 +230,8 @@ ns.AddTranslation("koKR", "한국어", function(L)
     L["Show the minimap button"] = "미니맵 버튼 표시"
     L["not bound"] = "지정 안 됨"
     L["Keys"] = "키"
-    L["Change them in Options -> Keybindings -> AddOns -> OneKeyFishing."] =
-        "설정 -> 단축키 -> 애드온 -> OneKeyFishing에서 변경하세요."
+    L["Change them in Options -> Keybindings -> OneKeyFishing."] =
+        "설정 -> 단축키 -> OneKeyFishing에서 변경하세요."
     L["WoW names punctuation keys (' ; [ , .) by keyboard language: bind them in both slots, once per language."] =
         "WoW는 문장 부호 키(' ; [ , .)를 키보드 언어에 따라 다르게 인식합니다. 언어마다 한 번씩, 두 칸 모두에 지정하세요."
     L["Features"] = "기능"
@@ -256,8 +256,12 @@ ns.AddTranslation("koKR", "한국어", function(L)
     L["Add an item from Your items above, or Alt+Click it in your bags when this window is closed."] =
         "위의 '내 아이템'에서 아이템을 추가하거나, 이 창을 닫은 뒤 가방에서 Alt+클릭하세요."
     L["Alt+Click it again to remove it. You can also type an item's name."] = "다시 Alt+클릭하면 제거됩니다. 아이템 이름을 입력할 수도 있습니다."
+    L["Add an item from Your items above, or type its name. Remove it with Remove in the list."] =
+        "위의 '내 아이템'에서 아이템을 추가하거나 이름을 입력하세요. 목록의 '제거'로 제거할 수 있습니다."
+    L["Alt+Click items to add or remove fishing gear"] = "아이템을 Alt+클릭하여 낚시 장비에 추가하거나 제거"
     L["Item not found. Check the name, or Alt+Click the item in your bags."] =
         "아이템을 찾을 수 없습니다. 이름을 확인하거나 가방에서 아이템을 Alt+클릭하세요."
+    L["Item not found. Check the name."] = "아이템을 찾을 수 없습니다. 이름을 확인하세요."
     L["Add"] = "추가"
     L["Added %d item(s)."] = "아이템 %d개를 추가했습니다."
     L["No new items with a fishing bonus found."] = "낚시 보너스가 있는 새 아이템이 없습니다."
@@ -283,6 +287,7 @@ ns.AddTranslation("koKR", "한국어", function(L)
 
     -- UI/ItemHooks.lua
     L["OneKeyFishing: fishing gear (Alt+Click to remove)"] = "OneKeyFishing: 낚시 장비 (Alt+클릭으로 제거)"
+    L["OneKeyFishing: fishing gear"] = "OneKeyFishing: 낚시 장비"
     L["OneKeyFishing: Alt+Click to add to fishing gear"] = "OneKeyFishing: Alt+클릭으로 낚시 장비에 추가"
 
     -- UI/Minimap.lua
