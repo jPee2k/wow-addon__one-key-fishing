@@ -166,6 +166,23 @@ Facts read from the client export (build 1.60.1) and LibAHTab's source for the a
   chained left to right; selecting one calls `SetDisplayMode({})` and sets `displayMode = nil`, and a
   `hooksecurefunc` on `SetDisplayMode` hides its panels when a game mode is chosen. Whether this holds in Forever,
   and the tab's place after Auctionator's, was V118 and V119: confirmed in game 2026-12-09 ("Verified in game").
+- Item clicks and key bindings (spec 039, research R1, R3, R7):
+  - A bag slot (`Mainline/ContainerFrame.lua`, `ContainerFrameItemButtonMixin:OnClick`), a character panel slot
+    (`Camelot/PaperDollFrame.lua`) and a chat link (`SetItemRef`) call `HandleModifiedItemClick` only while
+    `IsModifiedClick()` is true, that is with Alt, Ctrl or Shift held. A click with another key held is a plain click
+    (it picks the item up or uses it), so an addon's item click can only take a modifier.
+  - `HandleModifiedItemClick(link, itemLocation)` gets no mouse button. A bag slot and a character panel slot pass
+    `itemLocation` from their `OnClick`; `SetItemRef` passes the link alone, from the chat frame's
+    `OnHyperlinkClick`. `GetMouseButtonClicked()` exists (a string, not nilable); whether it names the button inside
+    that handler for the slots is V124, and the addon does not ask it for a chat link.
+  - The Keybindings window ignores a modifier pressed alone (`IsKeyPressIgnoredForBinding` is true for
+    `IsMetaKey`), so no binding is Alt, Ctrl or Shift by itself. An addon's `<ModifiedClick>` has no row in Forever's
+    Settings; the game shows only a few of its own, through game drop-downs.
+  - The window groups bindings by their `category` and titles a group `_G[category]` when that is a string
+    (`Blizzard_SettingsDefinitions_Frame/Keybindings.lua`, `GetBindingCategoryName`); a `header` attribute adds a
+    `HEADER_<name>` entry drawn as an empty spacer row. It is built at the Settings registration and again at each
+    `ADDON_LOADED` of an addon with bindings. The client keeps a key by its binding's name, not its group. The
+    addon's group "OneKeyFishing" (`category="BINDING_HEADER_ONEKEYFISHING"`) is V125.
 
 ## Verified in game
 

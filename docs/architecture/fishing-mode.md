@@ -148,7 +148,9 @@ The fishing sounds of the "Sound effects" page (spec 013), `ns.Sound`, loaded af
   missing items (a list, named by link in fishing mode's "Not in your bags: %s") and these blocked items.
 - Alt+Click (`Gear.ToggleItem`, from `UI/ItemHooks.lua`) removes a listed item or the chosen pole wherever it is
   clicked, and adds only an item the player has: the game routes an Alt+Click on a chat link, or on another
-  character's item in a bag addon, the same way ("Not in your bags.").
+  character's item in a bag addon, the same way ("Not in your bags."). The UI asks it only for a left click while
+  `settings.gearAltClick` is on (spec 039); the gear page's own buttons call `AddItem`, `RemoveItem`, `AddAll` and
+  `ClearPole` whatever the switch.
 - Weapons return before the combat lockdown (`PLAYER_REGEN_DISABLED`), or in the fight on the toggle key's press
   (Action, the weapons button); a restore asked for in the lockdown waits for `PLAYER_REGEN_ENABLED` (Gear's
   `restoreAfterCombat`: only a restore the lockdown refused, done there when fishing mode is off; Mode's exit does it

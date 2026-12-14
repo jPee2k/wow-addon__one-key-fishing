@@ -34,7 +34,7 @@ L["Cannot open %s, skipping it for this session."] = true
 
 -- Action.lua
 L["You have not learned Fishing."] = true
-L["No key is bound to 'Fishing action'. Bind one in Options -> Keybindings -> AddOns -> OneKeyFishing."] =
+L["No key is bound to 'Fishing action'. Bind one in Options -> Keybindings -> OneKeyFishing."] =
     true
 
 -- Mode.lua
@@ -216,7 +216,7 @@ L["Zoom the camera while fishing"] = true
 L["Show the minimap button"] = true
 L["not bound"] = true
 L["Keys"] = true
-L["Change them in Options -> Keybindings -> AddOns -> OneKeyFishing."] = true
+L["Change them in Options -> Keybindings -> OneKeyFishing."] = true
 L["WoW names punctuation keys (' ; [ , .) by keyboard language: bind them in both slots, once per language."] = true
 L["Features"] = true
 L["Auto loot, bobber icon and gear changes apply the next time you enter fishing mode."] = true
@@ -238,7 +238,10 @@ L["Slot taken by %s"] = true
 L["No fishing gear in your bags."] = true
 L["Add an item from Your items above, or Alt+Click it in your bags when this window is closed."] = true
 L["Alt+Click it again to remove it. You can also type an item's name."] = true
+L["Add an item from Your items above, or type its name. Remove it with Remove in the list."] = true
+L["Alt+Click items to add or remove fishing gear"] = true
 L["Item not found. Check the name, or Alt+Click the item in your bags."] = true
+L["Item not found. Check the name."] = true
 L["Add"] = true
 L["Added %d item(s)."] = true
 L["No new items with a fishing bonus found."] = true
@@ -263,6 +266,7 @@ L["Cancel"] = true
 
 -- UI/ItemHooks.lua
 L["OneKeyFishing: fishing gear (Alt+Click to remove)"] = true
+L["OneKeyFishing: fishing gear"] = true
 L["OneKeyFishing: Alt+Click to add to fishing gear"] = true
 
 -- UI/Minimap.lua

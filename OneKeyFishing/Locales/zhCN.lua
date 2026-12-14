@@ -34,8 +34,8 @@ ns.AddTranslation("zhCN", "简体中文", function(L)
 
     -- Action.lua
     L["You have not learned Fishing."] = "你还没有学会钓鱼。"
-    L["No key is bound to 'Fishing action'. Bind one in Options -> Keybindings -> AddOns -> OneKeyFishing."] =
-        "“钓鱼动作”没有绑定按键。请在 选项 -> 快捷键 -> 插件 -> OneKeyFishing 中绑定。"
+    L["No key is bound to 'Fishing action'. Bind one in Options -> Keybindings -> OneKeyFishing."] =
+        "“钓鱼动作”没有绑定按键。请在 选项 -> 快捷键 -> OneKeyFishing 中绑定。"
 
     -- Mode.lua
     L["Cannot enter fishing mode in combat."] = "战斗中无法进入钓鱼模式。"
@@ -224,8 +224,8 @@ ns.AddTranslation("zhCN", "简体中文", function(L)
     L["Show the minimap button"] = "显示小地图按钮"
     L["not bound"] = "未绑定"
     L["Keys"] = "按键"
-    L["Change them in Options -> Keybindings -> AddOns -> OneKeyFishing."] =
-        "可在 选项 -> 快捷键 -> 插件 -> OneKeyFishing 中更改。"
+    L["Change them in Options -> Keybindings -> OneKeyFishing."] =
+        "可在 选项 -> 快捷键 -> OneKeyFishing 中更改。"
     L["WoW names punctuation keys (' ; [ , .) by keyboard language: bind them in both slots, once per language."] =
         "魔兽世界按键盘语言命名标点键（' ; [ , .）：请在两个栏位中各绑定一次，每种语言一次。"
     L["Features"] = "功能"
@@ -250,8 +250,12 @@ ns.AddTranslation("zhCN", "简体中文", function(L)
     L["Add an item from Your items above, or Alt+Click it in your bags when this window is closed."] =
         "从上方的“你的物品”中添加物品，或关闭此窗口后在背包中 Alt+点击 该物品。"
     L["Alt+Click it again to remove it. You can also type an item's name."] = "再次 Alt+点击 即可移除。也可以输入物品名称。"
+    L["Add an item from Your items above, or type its name. Remove it with Remove in the list."] =
+        "从上方的“你的物品”中添加物品，或输入其名称。在列表中点击“移除”即可移除。"
+    L["Alt+Click items to add or remove fishing gear"] = "Alt+点击 物品以添加或移除钓鱼装备"
     L["Item not found. Check the name, or Alt+Click the item in your bags."] =
         "未找到物品。请检查名称，或在背包中 Alt+点击 该物品。"
+    L["Item not found. Check the name."] = "未找到物品。请检查名称。"
     L["Add"] = "添加"
     L["Added %d item(s)."] = "已添加%d件物品。"
     L["No new items with a fishing bonus found."] = "没有找到新的带钓鱼加成的物品。"
@@ -277,6 +281,7 @@ ns.AddTranslation("zhCN", "简体中文", function(L)
 
     -- UI/ItemHooks.lua
     L["OneKeyFishing: fishing gear (Alt+Click to remove)"] = "OneKeyFishing：钓鱼装备（Alt+点击移除）"
+    L["OneKeyFishing: fishing gear"] = "OneKeyFishing：钓鱼装备"
     L["OneKeyFishing: Alt+Click to add to fishing gear"] = "OneKeyFishing：Alt+点击添加到钓鱼装备"
 
     -- UI/Minimap.lua

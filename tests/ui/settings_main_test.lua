@@ -31,3 +31,8 @@ test("a click writes the setting and fires SETTINGS_CHANGED", function()
     eq(ns.db.settings.compactWithMode, false, "written")
     eq(keys[#keys], "compactWithMode", "the message")
 end)
+
+-- The keys sit in their own group of the Keybindings window (specs/039-gear-alt-click, FR-008).
+test("the keys hint names Options -> Keybindings -> OneKeyFishing", function()
+    assert(find_frame(L["Change them in Options -> Keybindings -> OneKeyFishing."], page), "the new place")
+end)

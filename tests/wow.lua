@@ -15,6 +15,8 @@
 --   item_stats[itemID] = { ITEM_MOD_FISHING_SHORT = 5 }   C_Item.GetItemStats (nil: the stats are not given)
 --   item_tooltip_lines[itemID] = { "...", ... }   C_TooltipInfo.GetItemByID's left texts (nil: no tooltip data)
 --   modified_clicks[action] = true      IsModifiedClick(action), e.g. "CHATLINK" (specs/037-simple-batch)
+--   mouse_button = "RightButton"        GetMouseButtonClicked (default "LeftButton"; "" for a click path with none,
+--                                       specs/039-gear-alt-click)
 --   inserted_links, insert_link_result  ChatFrameUtil.InsertLink's calls (read) and its answer (default true)
 
 --   item_cooldowns[itemID] = { start, duration }   C_Container.GetItemCooldown
@@ -2181,6 +2183,12 @@ ChatFrameUtil = {
 modified_clicks = {}
 function IsModifiedClick(action)
     return modified_clicks[action] == true
+end
+
+-- The mouse button of the click being handled (specs/039-gear-alt-click): the left one unless a test sets another.
+mouse_button = "LeftButton"
+function GetMouseButtonClicked()
+    return mouse_button
 end
 
 -- True when a chat filter added for `event` hides a line with these event arguments (the text first).

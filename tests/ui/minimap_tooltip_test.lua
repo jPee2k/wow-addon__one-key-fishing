@@ -145,3 +145,24 @@ test("the addon compartment's tooltip too", function()
     OneKeyFishing_OnAddonCompartmentEnter(nil, nil)
     CheckColours("compartment")
 end)
+
+-- The Alt+Click line follows its switch (specs/039-gear-alt-click, FR-005).
+test("the Alt+Click line shows only while the switch is on", function()
+    ns.language = "enUS"
+    local line = ns.L["Alt+Click items in your bags to add fishing gear."]
+    local function has()
+        local button = assert(_G.OneKeyFishingMinimapButton, "the minimap button")
+        button.scripts.OnEnter(button)
+        for _, text in ipairs(recorded) do
+            if plain(text) == line then
+                return true
+            end
+        end
+        return false
+    end
+    assert(has(), "on by default")
+    ns.db.settings.gearAltClick = false
+    eq(has(), false, "off")
+    ns.db.settings.gearAltClick = true
+    assert(has(), "on again")
+end)

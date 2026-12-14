@@ -265,3 +265,86 @@ test("the main page shows both keys of each action on its first view, within the
     assert(found, "the key line names both keys")
     eq(found:GetWidth(), 560, "key line width")
 end)
+
+-- The Alt+Click switch (specs/039-gear-alt-click, FR-001, FR-007).
+local SWITCH = L["Alt+Click items to add or remove fishing gear"]
+
+local function nameBox()
+    for _, frame in ipairs(frames) do
+        if frame.objectType == "EditBox" and frame.parent == page then
+            return frame
+        end
+    end
+end
+
+test("the Alt+Click checkbox sits under Add an item, on by default, and writes its setting", function()
+    local label = assert(find_frame(SWITCH, page), "the checkbox label")
+    local box = label.parent
+    -- The game shows the page's children with it; the stub's Show runs only the frame's own OnShow.
+    box.scripts.OnShow(box)
+    eq(box:GetChecked(), true, "on by default")
+    local changed
+    ns.On("SETTINGS_CHANGED", function(key) changed = key end)
+    box:SetChecked(false)
+    box.scripts.OnClick(box)
+    eq(ns.db.settings.gearAltClick, false, "written off")
+    eq(changed, "gearAltClick", "SETTINGS_CHANGED with its key")
+    box:SetChecked(true)
+    box.scripts.OnClick(box)
+    eq(ns.db.settings.gearAltClick, true, "written on")
+end)
+
+test("with the switch off the page's own ways still change the gear", function()
+    ns.db.settings.gearAltClick = false
+    ns.charDB.gear.items, ns.charDB.gear.pole = {}, nil
+    ns.Fire("GEAR_LIST_CHANGED")
+    Carry({ LUCKY_HAT, BOOTS })
+    fire("BAG_UPDATE_DELAYED")
+    local row = rowOf(ownRows(), LUCKY_HAT)
+    row.button.scripts.OnClick(row.button, "LeftButton")
+    eq(ns.charDB.gear.items[1], LUCKY_HAT, "Add")
+    row = rowOf(gearRows(), LUCKY_HAT)
+    row.button.scripts.OnClick(row.button, "LeftButton")
+    eq(#ns.charDB.gear.items, 0, "Remove")
+    click(L["Add all"], page)
+    eq(#ns.charDB.gear.items, 2, "Add all")
+    ns.charDB.gear.items = {}
+    local box = assert(nameBox(), "the name box")
+    box:SetText(tostring(BOOTS))
+    box.scripts.OnEnterPressed(box)
+    eq(ns.charDB.gear.items[1], BOOTS, "a typed item")
+    ns.charDB.gear.items = {}
+    ns.db.settings.gearAltClick = true
+    Carry({})
+    fire("BAG_UPDATE_DELAYED")
+end)
+
+test("the hint and the unknown-name message follow the switch at once (FR-006)", function()
+    local HINT_ON = L["Add an item from Your items above, or Alt+Click it in your bags when this window is closed."]
+        .. "\n" .. L["Alt+Click it again to remove it. You can also type an item's name."]
+    local HINT_OFF = L["Add an item from Your items above, or type its name. Remove it with Remove in the list."]
+    local box = assert(nameBox(), "the name box")
+    local function unknown()
+        box:SetText("No Such Item At All")
+        box.scripts.OnEnterPressed(box)
+    end
+    page:Hide()
+    page:Show()
+    assert(visible(find_frame(HINT_ON, page)), "on: the Alt+Click hint")
+    unknown()
+    assert(find_frame("|cffff5555" .. L["Item not found. Check the name, or Alt+Click the item in your bags."] .. "|r",
+        page), "on: the message names Alt+Click")
+
+    ns.db.settings.gearAltClick = false
+    ns.Fire("SETTINGS_CHANGED", "gearAltClick")
+    eq(find_frame("|cffff5555" .. L["Item not found. Check the name, or Alt+Click the item in your bags."] .. "|r",
+        page), nil, "off: the old message is cleared")
+    assert(visible(find_frame(HINT_OFF, page)), "off: redrawn at once, without Alt+Click")
+    eq(find_frame(HINT_ON, page), nil, "off: the Alt+Click hint is gone")
+    unknown()
+    assert(find_frame("|cffff5555" .. L["Item not found. Check the name."] .. "|r", page), "off: the short message")
+
+    ns.db.settings.gearAltClick = true
+    ns.Fire("SETTINGS_CHANGED", "gearAltClick")
+    assert(visible(find_frame(HINT_ON, page)), "on again")
+end)

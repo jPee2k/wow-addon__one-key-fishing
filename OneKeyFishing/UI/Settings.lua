@@ -176,7 +176,7 @@ local function CreateMainPage()
     keys:SetPoint("TOPLEFT", keysHeader, "BOTTOMLEFT", 0, -6)
     keys:SetWidth(560) -- up to two keys per action
     local keysHint = CreateText(page, "GameFontDisableSmall",
-        L["Change them in Options -> Keybindings -> AddOns -> OneKeyFishing."])
+        L["Change them in Options -> Keybindings -> OneKeyFishing."])
     keysHint:SetPoint("TOPLEFT", keys, "BOTTOMLEFT", 0, -4)
     keysHint:SetWidth(560)
     -- WoW behaviour: punctuation keys are named by the character the current Windows layout types.
@@ -376,21 +376,26 @@ local function CreateGearPage()
     -- Add by name, and the advice
     local addHeader = CreateText(page, "GameFontNormal", L["Add an item"])
     addHeader:SetPoint("TOPLEFT", PADDING, -440)
-    local addHint = CreateText(page, "GameFontDisableSmall",
-        L["Add an item from Your items above, or Alt+Click it in your bags when this window is closed."] .. "\n" ..
-        L["Alt+Click it again to remove it. You can also type an item's name."])
-    addHint:SetPoint("TOPLEFT", PADDING, -458)
+    -- The switch of Alt+Click (spec 039): off for players whose other addons use Alt; the page's ways stay.
+    local altClick = CreateSettingCheckbox(page, "gearAltClick", L["Alt+Click items to add or remove fishing gear"])
+    altClick:SetPoint("TOPLEFT", PADDING - 2, -458)
+    altClick.label:SetWidth(530)
+    -- The hint names Alt+Click only while the switch is on (set in Refresh).
+    local addHint = CreateText(page, "GameFontDisableSmall")
+    addHint:SetPoint("TOPLEFT", PADDING, -486)
     addHint:SetWidth(560)
 
     local input = CreateFrame("EditBox", nil, page, "InputBoxTemplate")
     input:SetSize(320, 22)
     input:SetAutoFocus(false)
-    input:SetPoint("TOPLEFT", PADDING + 6, -492)
+    input:SetPoint("TOPLEFT", PADDING + 6, -526) -- room for a hint of three lines (German)
 
     local function AddItem(itemID)
         if not itemID then
-            status:SetText("|cffff5555" .. L["Item not found. Check the name, or Alt+Click the item in your bags."]
-                .. "|r")
+            local message = ns.db.settings.gearAltClick == true
+                and L["Item not found. Check the name, or Alt+Click the item in your bags."]
+                or L["Item not found. Check the name."]
+            status:SetText("|cffff5555" .. message .. "|r")
             return
         end
         local ok, message = ns.Gear.AddItem(itemID)
@@ -403,7 +408,7 @@ local function CreateGearPage()
 
     local addButton = CreateButton(page, L["Add"], 80, function() AddItem(ns.ParseItem(input:GetText())) end)
     addButton:SetPoint("LEFT", input, "RIGHT", 8, 0)
-    status:SetPoint("TOPLEFT", PADDING, -520)
+    status:SetPoint("TOPLEFT", PADDING, -554)
     status:SetWidth(560)
 
     input:SetScript("OnEnterPressed", function(self) AddItem(ns.ParseItem(self:GetText())) end)
@@ -412,6 +417,14 @@ local function CreateGearPage()
     local function Refresh()
         if not page:IsVisible() then -- the OnShow refresh catches up
             return
+        end
+        if ns.db.settings.gearAltClick == true then
+            addHint:SetText(
+                L["Add an item from Your items above, or Alt+Click it in your bags when this window is closed."]
+                .. "\n" .. L["Alt+Click it again to remove it. You can also type an item's name."])
+        else
+            addHint:SetText(
+                L["Add an item from Your items above, or type its name. Remove it with Remove in the list."])
         end
         local chosen = ns.Gear.GetChosenPole()
         if chosen then
@@ -451,6 +464,12 @@ local function CreateGearPage()
         Refresh()
     end)
     ns.On("GEAR_LIST_CHANGED", Refresh)
+    ns.On("SETTINGS_CHANGED", function(key)
+        if key == "gearAltClick" then
+            status:SetText("") -- a message may name Alt+Click
+            Refresh()
+        end
+    end)
     -- Item names and icons load asynchronously the first time; the bags and the worn items change "Your items".
     ns.RegisterEvent("GET_ITEM_INFO_RECEIVED", Refresh)
     ns.RegisterEvent("BAG_UPDATE_DELAYED", Refresh)
