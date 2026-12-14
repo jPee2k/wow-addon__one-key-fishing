@@ -4,7 +4,7 @@ All notable changes to OneKeyFishing are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.10.1] - 2026-12-14
 
 After this update, restart the game: a `/reload` does not load the changed key bindings.
 
@@ -21,6 +21,7 @@ After this update, restart the game: a `/reload` does not load the changed key b
   only.
 - The addon's keys have their own group in **Options → Keybindings → OneKeyFishing** instead of the shared "AddOns"
   group. Keys you bound before stay bound.
+- The bundled catch database now knows 1708 fishing places (17 new) and 4 more items, from the catches players shared.
 
 ## [1.10.0] - 2026-12-13
 
