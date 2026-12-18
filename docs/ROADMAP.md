@@ -7,28 +7,13 @@ to the bobber by itself.
 
 The items are in two groups (the author's order, 2026-12-02): what players need most, and improvements; the third,
 what was simple to build, was built in spec 037. A statistics window the player can resize (left out of spec 036)
-was dropped by the author on 2026-12-09. Within a group the most important item comes first. Items that one spec can take together are one
-entry with its parts. An item marked "an idea, not decided" needs a decision before its spec.
+was dropped by the author on 2026-12-09. Within a group the most important item comes first. Items that one spec can
+take together are one entry with its parts. An item marked "an idea, not decided" needs a decision before its spec.
 
 ## Open items
 
 ### What players need most
 
-- **A helper for the Stranglethorn Fishing Extravaganza** (spec 025, built on its branch; the item leaves this list when
-  it is released):
-  notices before and during the contest, the Tastyfish counter with pace, rare fish and win notices, a pin on Riggle,
-  a window of its own with a guide, the catch areas on the world map and the minimap, a settings page, a minimap menu
-  entry, `/okf event`. Research and the agreed decisions:
-  [research/extravaganza-research.md](research/extravaganza-research.md), sections 11 to 17.
-- **Fishing pools** (one spec for both parts: they need the same detection, found in game first):
-  - *Pool catches apart from open water*: a cell has its pool part `p` and the Water filter reads it, but no catch
-    writes it: a pool's loot has the bobber as its source, like open water (V3). Pools have loot of their own (Azshara's
-    water essences come only from its pool) and draw recasts, so mixed with open water they skew a place's chances and
-    misses. To find in game first: what tells a cast into a pool (the pool's game object near the bobber or as the soft
-    target, the bobber's position against the pool's, a loot table no open water has); then `Settle` writes `p`, and the
-    Water filter, the catalog and the best places follow. Finding pools (below) uses the same detection.
-  - *Finding pools* (an idea, not decided): notice and point out nearby pools. The catch database already tells pool
-    catches apart when the game does (the "Water" filter).
 - **Controller support** (an idea, not decided): fish with a gamepad, the two bindings on its buttons. Other fishing
   addons for WoW Forever offer it (seen on their CurseForge pages, 2026-11-20). To check in game before a spec: whether
   the game's gamepad mode (`GamePadEnable`) lets the addon's two bindings take a pad button; whether the override

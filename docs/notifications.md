@@ -25,7 +25,8 @@ How they differ:
   the next rank goes to both.
 - **Switches.** Every toast has a switch of its own on the "Notifications" page (spec 034): the catch line
   (`toasts`), "Nothing caught" (`missToasts`), a new trophy (`trophyToasts`), the rank (`skillCapWarning`), the camp
-  bonus (`campBonusWarning`), Luremaster (`luremasterWarning`). The map pin's answers have none: they answer the
+  bonus (`campBonusWarning`), Luremaster (`luremasterWarning`), the fishing pools' tip and notice (`poolNotices`, spec
+  040, checked by `Pools/Hover.lua`). The map pin's answers have none: they answer the
   player's click. The source modules check the warning switches before they fire; `UI/Toast.lua` checks the others.
 - **Kinds and colours of a toast** (spec 034, one style): **default**, yellow (`1, 0.82, 0`): a fact (a catch, a miss,
   the map pin). **gain**, green (`0.1, 1, 0.1`): a new trophy, a rank that can be learned. **warning**, red
@@ -35,7 +36,7 @@ How they differ:
   a deprecation fallback, loaded only with the CVar `loadDeprecationFallbacks` (on in the author's client, seen
   2026-12-02 in `/okf debug`, so the warning did show there). Spec 034 removed it for one style of notice: the red toast, its sound and the chat line carry the cap.
 - **Layers.** A module of layers 1 and 2 never shows a frame: it fires a message (`SKILL_WARNING`,
-  `CAMP_BONUS_WARNING`, `LURE_WARNING`, `MAP_PIN_SET`, `ITEM_FIRST_CAUGHT`) and `UI/Toast.lua` shows it. `ns.Print`
+  `CAMP_BONUS_WARNING`, `LURE_WARNING`, `MAP_PIN_SET`, `ITEM_FIRST_CAUGHT`, `POOL_NOTICE`) and `UI/Toast.lua` shows it. `ns.Print`
   and `ns.ShowPopup` are layer 0 and may be called from any layer.
 - **Language.** Every text goes through `ns.L`, except the `/okf` command list and the debug report.
 
@@ -53,6 +54,8 @@ How they differ:
 | A camp bonus ends soon | "The Fishing Rack bonus ends in 5 minutes." / "The Fishing Hut bonus ends in 5 minutes." | warning, with the warning sound | `CAMP_BONUS_WARNING` (`Fishing/Camp.lua`, spec 020) | "Warn when a camp bonus is ending" (`campBonusWarning`) |
 | A camp bonus ended | "The Fishing Rack bonus has ended." / "The Fishing Hut bonus has ended." | warning, with the warning sound | `CAMP_BONUS_WARNING` | `campBonusWarning` |
 | Luremaster has no lure | "Luremaster works only with a lure on the pole, and there is none in your bags." (the first cast of fishing mode once the rank and the pole's enchant are read) | warning, with the warning sound | `LURE_WARNING` (`Fishing/Luremaster.lua`, spec 028) | "Warn when Luremaster has no lure" (`luremasterWarning`) |
+| The fishing pools tip | "Hover a fishing pool with the mouse before you cast: its catches are then counted apart." (once per session, fishing mode on within 60 yards of a spot; also in the chat) | default, 10 s like a warning | `POOL_NOTICE` (`Pools/Hover.lua`, spec 040) | "Fishing pool notices" (`poolNotices`) |
+| A fishing pool nearby | "Fishing pool nearby: %s" (the name under the mouse; once per spot and session) | default | `POOL_NOTICE` (`Pools/Hover.lua`, spec 040) | `poolNotices` |
 | The map pin is set | "Map pin: %s. Open the world map to see it." | default | `MAP_PIN_SET(placeName)` (`Core/MapPin.lua`) | always (answers a click) |
 | The map pin was refused | "The game did not accept the map pin." | warning, no sound | `MAP_PIN_SET(nil)` | always |
 

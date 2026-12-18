@@ -6,8 +6,8 @@ import os from "node:os";
 import path from "node:path";
 import zlib from "node:zlib";
 import luaparse from "luaparse";
-import { checkCell, contestPoint, contestSquares, harvest, parseArgs, parseSeed, proofStep, seedProblems }
-  from "../../tools/harvest.mjs";
+import { checkCell, checkKnowledge, contestPoint, contestSquares, foldCase, harvest, parseArgs, parseSeed,
+  poolCheckReport, proofStep, seedProblems } from "../../tools/harvest.mjs";
 
 // A JS value as Lua source, the way the game writes saved variables (string and number keys in brackets).
 function toLua(value) {
@@ -95,7 +95,7 @@ function readSeed(outDir) {
 function seedCells(text) {
   const items = (table) => Object.fromEntries(Object.entries(table).map(([id, entry]) => [id, [entry[1], entry[2]]]));
   return Object.fromEntries(Object.entries(parseSeed(text).cells).map(([key, cell]) => [key, {
-    ...cell, i: items(cell.i), ...(cell.p ? { p: { c: cell.p.c, i: items(cell.p.i) } } : {}),
+    ...cell, i: items(cell.i), ...(cell.p ? { p: { ...cell.p, i: items(cell.p.i) } } : {}),
   }]));
 }
 
@@ -239,6 +239,68 @@ export const tests = [
         assert.ok(pieces - poolPieces <= 20 * (withItem - poolWith), `${itemID}: at most 20 open pieces per catch`);
       }
       assert.ok(c.i["6303"], "the open item is kept");
+    },
+  },
+  {
+    name: "the pool part's misses and cut casts: checked, summed and written (spec 040)",
+    fn() {
+      for (const [p, reason] of [
+        [{ c: 1, m: 5, i: {} }, /the pool part's misses do not fit the totals/],
+        [{ c: 1, m: 2, u: 3, i: {} }, /the pool part's cut casts do not fit its misses/],
+        [{ c: 1, m: 4, u: 2, i: {} }, /the pool part's cut casts do not fit its misses/],
+        [{ c: 1, m: 4, u: 0, i: {} }, /the pool part's cut casts do not fit its misses/],
+      ]) {
+        // the cell: 4 misses, 1 cut; a part's u above the cell's, or open water's u above its misses, is refused
+        assert.throws(() => checkCell(cell(1, 4, {}, { u: 1, p }), "k"), reason);
+      }
+      checkCell(cell(1, 4, {}, { u: 1, p: { c: 1, m: 4, u: 1, i: {} } }), "all in the pool");
+      checkCell(cell(1, 4, {}, { u: 1, p: { c: 0, i: {} } }), "an older build's part");
+      const env = setup();
+      const P = "pppppppp";
+      const Q = "qqqqqqqq";
+      fs.writeFileSync(env.friend, savedFile({
+        [P]: record(P, 0, 9, { "1.60.1": {
+          "1446:4:62": cell(3, 4, { 6358: [3, 3] }, { u: 2, p: { c: 2, m: 3, u: 1, i: { 6358: [2, 2] } } }),
+          "1446:4:63": cell(1, 1, { 6358: [1, 1] }, { p: { c: 1, m: 1, i: { 6358: [1, 1] } } }),
+        } }),
+        [Q]: record(Q, 0, 2, { "1.60.1": {
+          "1446:4:62": cell(1, 1, { 6358: [1, 1] }, { p: { c: 1, m: 1, i: { 6358: [1, 1] } } }),
+          "1446:4:63": cell(1, 0, { 6358: [1, 1] }, { p: { c: 1, i: { 6358: [1, 1] } } }),
+        } }),
+      }));
+      run(env);
+      const text = readSeed(env.outDir).text;
+      const cells = seedCells(text);
+      assert.equal(cells["1446:4:62"].p.m, 4, "the misses summed");
+      assert.equal(cells["1446:4:62"].p.u, 1, "the cut casts summed");
+      assert.match(text, /p = \{ c = 3, m = 4, u = 1, i = \{/, "written with m and u");
+      assert.equal(cells["1446:4:63"].p.m, undefined, "an older build's part leaves the misses unknown");
+      checkCell(parseSeed(text).cells["1446:4:62"], "1446:4:62");
+    },
+  },
+  {
+    name: "a weighted pool part beside bonus parts is clamped to the scaled cell (spec 040)",
+    fn() {
+      const root = fs.mkdtempSync(path.join(os.tmpdir(), "okf-harvest-pool-bonus-"));
+      const file = path.join(root, "author.lua");
+      const records = {};
+      for (const id of ["caaaaaa2", "daaaaaa2", "eaaaaaa2", "faaaaaa2"]) {
+        records[id] = oneCell(id, 0, 3, "1446:4:62", cell(10, 10, { 6291: [10, 10] }));
+      }
+      // Weighted to about a third: rounding alone would give p.c above the open water's room, an open item below 0,
+      // p.m above m and open water's cut casts above its misses; the clamps keep checkCell's rules.
+      records.gaaaaaa2 = oneCell("gaaaaaa2", 0, 9, "1446:4:62", cell(29, 7, { 6358: [14, 15], 6303: [15, 15] }, {
+        u: 4,
+        p: { c: 14, m: 5, u: 2, i: { 6358: [14, 15] } },
+        q: { 1: { c: 2, m: 1, i: { 6303: [2, 2] } } },
+      }));
+      const outDir = path.join(root, "out");
+      fs.writeFileSync(file, savedFile(records));
+      harvest({ files: [file], outDir, now: NOW });
+      const c = parseSeed(readSeed(outDir).text).cells["1446:4:62"];
+      assert.ok(c.p && c.q, "both parts");
+      assert.ok(c.p.m <= c.m, "p.m within m");
+      checkCell(c, "1446:4:62");
     },
   },
   {
@@ -1018,7 +1080,7 @@ export const tests = [
     },
   },
   {
-    name: "a weighted contributor's bonus parts and the rest are scaled apart; p beside q is dropped",
+    name: "a weighted contributor's bonus parts and the rest are scaled apart; p beside q is kept (spec 040)",
     fn() {
       const root = fs.mkdtempSync(path.join(os.tmpdir(), "okf-harvest-bonus-scale-"));
       const file = path.join(root, "author.lua");
@@ -1026,7 +1088,7 @@ export const tests = [
       for (const id of ["caaaaaa2", "daaaaaa2", "eaaaaaa2", "faaaaaa2"]) {
         records[id] = oneCell(id, 0, 3, "1415:3:47", cell(10, 10, { 6291: [10, 10] }));
       }
-      // One of the four with a pool part (from before spec 011): beside the big one's q it is dropped.
+      // One of the four with a pool part (from before spec 011): beside the big one's q it is kept, without misses.
       records.caaaaaa2.builds["1.60.1"]["1415:3:47"].p = { c: 2, i: { 6291: [2, 2] } };
       // 27 catches and 6 misses: capped by catches at 10 (10 / 27), by casts at 20 (20 / 33); a pool part beside q.
       records.gaaaaaa2 = oneCell("gaaaaaa2", 0, 3, "1415:3:47", cell(27, 6, { 6291: [20, 22], 6643: [5, 5],
@@ -1042,7 +1104,9 @@ export const tests = [
       const f = 10 / 27;
       const mf = 20 / 33;
       checkCell(c, "1415:3:47");
-      assert.equal(c.p, undefined, "no pool part beside the bonus parts");
+      assert.ok(c.p, "the pool part beside the bonus parts");
+      assert.equal(c.p.m, undefined, "older builds' parts know no misses");
+      assert.equal(c.p.c, 2 + Math.round(2 * f), "the small one's whole, the big one's scaled");
       assert.equal(c.q["1"].c, Math.round(9 * f), "part 1 catches");
       assert.equal(c.q["3"].c, Math.round(7 * f), "part 3 catches");
       assert.equal(c.c, 40 + Math.round(9 * f) + Math.round(7 * f) + Math.round(11 * f), "the parts plus the rest");
@@ -1297,6 +1361,130 @@ export const tests = [
         "index out of range");
       assert.equal(problems("{ map = 1434, grid = 50, squares = { [3] = { t = 0, p = 1 } } }").length, 1, "t <= 0");
       assert.equal(problems("{ map = 1434, grid = 50, squares = { [3] = { t = 2, p = 0 } } }").length, 1, "p < 1");
+    },
+  },
+  {
+    name: "checkKnowledge keeps a valid k, drops unknown object IDs in its copy and rejects a broken one",
+    fn() {
+      const k = { n: { 1: { l: "deDE", t: "Lachsschwarm", i: { 1: 180656, 2: 999999 }, v: 2 } },
+        s: { 1: { m: 1421, x: 5000, y: 5000, i: { 1: 999998 }, v: 3 } } };
+      assert.deepEqual(checkKnowledge(k), { n: [{ l: "deDE", t: "Lachsschwarm", i: [180656], v: 2 }], s: [] });
+      assert.equal(k.n[1].i[2], 999999, "the input is not changed");
+      assert.equal(checkKnowledge(undefined), undefined);
+      assert.equal(checkKnowledge({ n: [], s: [{ m: 1, x: 1, y: 1, i: [999998], v: 1 }] }), undefined, "nothing left");
+      const broken = [
+        { n: [{ l: 1, t: "a", i: [180656], v: 1 }] },
+        { n: [{ l: "enUS", t: 2, i: [180656], v: 1 }] },
+        { n: [{ l: "enUS", t: "a", i: [], v: 1 }] },
+        { n: [{ l: "enUS", t: "a", i: [1.5], v: 1 }] },
+        { n: [{ l: "enUS", t: "a", i: [180656], v: 0 }] },
+        { s: [{ m: 0, x: 1, y: 1, i: [180656], v: 1 }] },
+        { s: [{ m: 1, x: 10001, y: 1, i: [180656], v: 1 }] },
+        { s: { 2: { m: 1, x: 1, y: 1, i: [180656], v: 1 } } },
+        "k",
+      ];
+      for (const value of broken) {
+        assert.throws(() => checkKnowledge(value), undefined, JSON.stringify(value).slice(0, 60));
+      }
+    },
+  },
+  {
+    name: "checkKnowledge cuts what a later version may widen instead of refusing the record",
+    fn() {
+      const name = (l, t) => ({ l, t, i: [180656], v: 1 });
+      const cleaned = checkKnowledge({
+        n: [name("xxXX", "a"), name("enUS", ""), name("enUS", "a".repeat(65)), name("enUS", "a\nb"),
+          { l: "enUS", t: "Ok", i: [999999, 180184, 180248, 180369, 180582, 180655, 180656, 180657, 180658, 180661],
+            v: 20000 }, ...Array.from({ length: 40 }, () => name("enUS", "b"))],
+        s: Array.from({ length: 250 }, () => ({ m: 1, x: 1, y: 1, i: [180656], v: 1 })),
+      });
+      assert.deepEqual(cleaned.n[0], { l: "enUS", t: "Ok",
+        i: [180184, 180248, 180369, 180582, 180655, 180656, 180657, 180658], v: 10000 });
+      assert.equal(cleaned.n.length, 32, "at most 32 names");
+      assert.equal(cleaned.s.length, 200, "at most 200 points");
+    },
+  },
+  {
+    name: "foldCase gives ns.FoldCase's results on bytes: ASCII, Latin-1 and Cyrillic capitals",
+    fn() {
+      const bytes = (text) => Buffer.from(text, "utf8").toString("latin1");
+      assert.equal(foldCase("Deviate FISH 12-a"), "deviate fish 12-a");
+      assert.equal(foldCase(bytes("\u00c9CLAIR")), bytes("\u00e9clair"), "U+00C9");
+      assert.equal(foldCase(bytes("\u00d7")), bytes("\u00d7"), "the multiplication sign stays");
+      assert.equal(foldCase(bytes("\u0429\u0443\u043a\u0430")), bytes("\u0449\u0443\u043a\u0430"), "U+0429");
+      assert.equal(foldCase(bytes("\u0400")), bytes("\u0450"), "U+0400");
+      assert.equal(foldCase(bytes("\u0410")), bytes("\u0430"), "U+0410");
+      assert.equal(foldCase(bytes("\u0420\u042f")), bytes("\u0440\u044f"), "U+0420, U+042F");
+    },
+  },
+  {
+    name: "the seed's pools: names and spots of 3 players, not 2, nor on the blocklist; ASCII with escapes",
+    fn() {
+      const root = fs.mkdtempSync(path.join(os.tmpdir(), "okf-harvest-pools-"));
+      const outDir = path.join(root, "out");
+      const russian = "\u041a\u043e\u0441\u044f\u043a"; // a made-up ruRU name, in UTF-8 in the saved file
+      const name = (t, i) => ({ l: "ruRU", t, i, v: 2 });
+      const ids = ["paaaaaaa", "qaaaaaaa", "raaaaaaa"];
+      const records = {};
+      ids.forEach((id, index) => {
+        records[id] = { ...oneCell(id, 0, 1, "1421:3:55", cell(2, 0, { 6291: [2, 2] })), k: {
+          n: [name(russian, [180663, 180656]), ...(index < 2 ? [name("Rare", [180656])] : []),
+            name("Blocked", [180656])],
+          s: [{ m: 1421, x: 5000 + index * 5, y: 5000, i: [180656], v: 2 },
+            ...(index < 2 ? [{ m: 1421, x: 2000, y: 2000, i: [180656], v: 2 }] : [])],
+        } };
+      });
+      const file = path.join(root, "players.lua");
+      fs.writeFileSync(file, savedFile(records));
+      fs.mkdirSync(path.join(outDir, "seed"), { recursive: true });
+      fs.writeFileSync(path.join(outDir, "seed", "pool-blocklist.json"), JSON.stringify({
+        names: { ruRU: [{ name: "Blocked", why: "a crate" }] }, spots: { 1421: [{ x: 900, y: 900, why: "a rock" }] },
+      }));
+      const result = harvest({ files: [file], outDir, now: NOW });
+      assert.equal(result.ok, true, result.report.join("\n"));
+      const { text } = readSeed(outDir);
+      assert.doesNotMatch(text, /[^\x00-\x7f]/, "the seed is ASCII");
+      assert.match(text, /\{ "\\208\\154\\208\\190/, "the name's bytes as decimal escapes");
+      const pools = parseSeed(text).pools;
+      const bytes = (value) => Buffer.from(value, "utf8").toString("latin1");
+      assert.deepEqual(Object.values(pools.names.ruRU).map(Object.values), [[bytes(russian), 180656, 180663]],
+        "three players' name only, read back as its UTF-8 bytes");
+      assert.deepEqual(Object.values(pools.spots[1421]), [500, 500, 2 ** 5], "the merged spot of three players (at the first point)");
+      assert.deepEqual(Object.values(pools.blocked.names.ruRU), ["Blocked"]);
+      assert.deepEqual(Object.values(pools.blocked.spots[1421]), [900, 900]);
+      assert.deepEqual(seedProblems(luaparse.parse(text, { luaVersion: "5.1" })), [], "npm run check is happy");
+      const seedWith = (value) => "local _, ns = ...\nns.SeedData = { epoch = 1, built = \"\", build = \"\", "
+        + `absorbed = {}, resets = {}, cells = {}, pools = ${value} }\n`;
+      const problems = (value) => seedProblems(luaparse.parse(seedWith(value), { luaVersion: "5.1" }));
+      assert.deepEqual(problems("{ names = {}, spots = {}, blocked = {} }"), []);
+      assert.equal(problems("{ names = { enUS = { { \"a\" } } } }").length, 1, "a name without IDs");
+      assert.equal(problems("{ names = { xxXX = { { \"a\", 1 } } } }").length, 1, "an unknown locale");
+      assert.equal(problems("{ spots = { [1421] = { 1, 2 } } }").length, 1, "not triples");
+      assert.equal(problems("{ blocked = { spots = { [1421] = { 1 } } } }").length, 1, "not pairs");
+    },
+  },
+  {
+    name: "--pool-check prints the differences against an export and writes nothing",
+    fn() {
+      assert.equal(parseArgs(["--pool-check", "tdb.csv"]).poolCheck, "tdb.csv");
+      assert.ok(parseArgs(["--pool-check"]).error);
+      const spots = "local _, ns = ...\nlocal GameData = ns.GameData or {}\nns.GameData = GameData\n"
+        + "GameData.PoolSpots = {\n  [1421] = { 500, 500, 32, 100, 100, 32 },\n}\n";
+      const report = poolCheckReport("180656,1421,50.0,50.05\n180582,1421,50.0,50.0\n180656,1421,80,80\n", spots);
+      assert.match(report[0], /3 export point\(s\), 2 bundled spot\(s\), 3 difference\(s\)/);
+      assert.ok(report.some((line) => /kind .*180582/.test(line)), "a kind the spot lacks");
+      assert.ok(report.some((line) => /missing .*80\.0, 80\.0/.test(line)), "an export point without a spot");
+      assert.ok(report.some((line) => /extra .*10\.0, 10\.0/.test(line)), "a spot without an export point");
+    },
+  },
+  {
+    name: "--pool-check matches a point the bundled spot's rounding moved by up to 8 yards",
+    fn() {
+      const spots = "local _, ns = ...\nlocal GameData = ns.GameData or {}\nns.GameData = GameData\n"
+        + "GameData.PoolSpots = {\n  [1421] = { 500, 500, 32 },\n}\n";
+      // 0.13 % of Silverpine's 4200 yards: 5.5 yards, within the rounding of one tenth of a percent and a half.
+      const report = poolCheckReport("180656,1421,50.13,50.0\n", spots);
+      assert.match(report[0], /1 export point\(s\), 1 bundled spot\(s\), 0 difference\(s\)/);
     },
   },
 ];

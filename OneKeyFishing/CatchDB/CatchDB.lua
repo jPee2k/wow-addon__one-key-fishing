@@ -275,7 +275,7 @@ end
 -- Records
 ---------------------------------------------------------------------------
 -- The bundled seed (SeedData.lua) as read at runtime; a missing or malformed one counts as empty.
-local EMPTY_SEED = { epoch = 0, absorbed = {}, proofs = {}, blocked = {}, resets = {}, cells = {} }
+local EMPTY_SEED = { epoch = 0, absorbed = {}, proofs = {}, blocked = {}, resets = {}, cells = {}, pools = {} }
 
 local function Seed()
     local seed = ns.SeedData
@@ -735,6 +735,26 @@ local function BonusPart(cell, mask)
     return part
 end
 
+-- The pool part of a cell (spec 040, data-model.md): p = { c, m, u, i }, made on first use. Inclusive like q (already
+-- in c, m, u, i); a cast may be in both a bonus part and p (the views read them apart).
+-- A part of an older build (catches without m) stays one: it takes the catch, never a miss (its misses are not
+-- known, and an m from now on would read as all of them; the views show no miss rate for it, research R17).
+local function PoolPart(cell, caught)
+    if type(cell.p) ~= "table" then
+        cell.p = { c = 0, m = 0, i = {} }
+    end
+    local old = cell.p.m == nil and (tonumber(cell.p.c) or 0) > 0
+    if old and not caught then
+        return nil
+    end
+    cell.p.c, cell.p.i = cell.p.c or 0, cell.p.i or {}
+    if not old then
+        cell.p.m = cell.p.m or 0
+    end
+    P.poolData = true -- CatchDB.HasPoolData answers yes from now on
+    return cell.p
+end
+
 -- The talent's part of a cell for a rank (spec 028, data-model.md): l["<rank>"] = { c, i }, made on first use.
 -- Exclusive of c, i and q: the talent's pieces are only here.
 local function TalentPart(cell, rank)
@@ -752,7 +772,8 @@ end
 -- Adds a settled cast (caught: item ID -> pieces, or nil for a miss) to both tables. A cast with a camp bonus mask
 -- (cast.mask > 0, from Camp.CastMask) also adds to the part of that mask: parts are inclusive (already in c, m, i)
 -- and disjoint (a cast is in one part only), spec 020.
--- No catch writes a pool part: the source is not known (V3); a received pool part is still read.
+-- A pool cast (Pools.IsPoolCast, spec 040: judged by Pools/Judge.lua, asked here, never sent) also adds to the pool
+-- part p of both tables, as a bonus part: c and i, or m and u.
 -- cut (spec 032): the miss was a cast cut short (Catch.IsCut): it is written as a miss (m, t, position, subzone) and
 -- counted in u of the cell and of its bonus part (u <= m, inclusive like q; written only once above 0).
 -- An item new to the account's own catch fires ITEM_FIRST_CAUGHT(itemID, castID) once the cast is written (spec 023);
@@ -761,10 +782,26 @@ end
 -- that could have had a proc); its items count as the own catch's too (a trophy that came as an extra). The talent's
 -- slots of a cast whose state was not known are recorded nowhere (FR-012), so they are not the own catch's either:
 -- the limit of spec 023 research R3 for a catch the database does not record; the item counts when caught again.
+-- The own record's pool knowledge k (spec 040): written at a settled cast when Pools.Stamp() moved since the last write
+-- to that record (the learning and the own points change only at a settled cast, so the change rides on its seq).
+local knowledgeWritten = {} -- { record, stamp }
+
+local function WriteKnowledge()
+    if not ns.Pools then
+        return -- Pools/ is new in 040: loaded only after a game restart
+    end
+    local own, stamp = OwnRecord(), ns.Pools.Stamp()
+    if own and (knowledgeWritten.record ~= own or knowledgeWritten.stamp ~= stamp) then
+        own.k = ns.Pools.OwnKnowledge()
+        knowledgeWritten = { record = own, stamp = stamp }
+    end
+end
+
 local function Settle(cast, caught, castID, talent, cut)
     local own = caught and P.OwnItems()
     local seconds = math.max(1, math.floor((cast.stop or GetTime()) - cast.start + 0.5))
     local cells, build = TargetCells(cast.key)
+    local pool = ns.Pools ~= nil and ns.Pools.IsPoolCast(castID)
     for _, cell in ipairs(cells) do
         cell.t = cell.t + seconds
         if cast.x then
@@ -776,6 +813,10 @@ local function Settle(cast, caught, castID, talent, cut)
             end
         end
         local targets = { cell, (cast.mask or 0) > 0 and BonusPart(cell, cast.mask) or nil }
+        local part = pool and PoolPart(cell, caught)
+        if part then
+            table.insert(targets, part) -- after a nil bonus slot ipairs would stop: insert, never index 3
+        end
         for _, target in ipairs(targets) do
             if caught then
                 target.c = target.c + 1
@@ -816,6 +857,7 @@ local function Settle(cast, caught, castID, talent, cut)
         AddToOwnIndex(cast.key)
     end
     BumpMap(KeyMapID(cast.key))
+    WriteKnowledge()
     Changed(CatchDB.IsBuild(build))
     for _, itemID in ipairs(first) do
         ns.Fire("ITEM_FIRST_CAUGHT", itemID, castID)

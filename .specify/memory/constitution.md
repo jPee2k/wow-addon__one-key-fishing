@@ -34,6 +34,10 @@ Rationale: a policy breach can get the addon removed or players banned; no featu
 The game client can run in any language, so the addon MUST NOT depend on localized names.
 
 - Spells, items, skill lines, game objects and zones MUST be matched by ID, never by name.
+- A world object the game gives an addon no ID for (a fishing pool) MAY be recognised by its
+  localized name, turned at once into the object's ID through a table of names (bundled, learned
+  by the client, or shared); the cells, the points, the judgments, the exchange's counts and the
+  views hold the ID only. A name table keeps the name with the ID it stands for.
 - Where only localized text exists (tooltips), parsing MUST derive the needle from the client's
   own localized data and MUST tolerate case changes in non-ASCII text.
 - Every visible string MUST go through `ns.L` with a literal English key; color codes stay
@@ -170,6 +174,11 @@ with Auctionator through LibStub (spec 038).
     game names per client language (for example NPC names, which no API provides): they MAY be
     UTF-8. Code, identifiers, table keys and comments in those files stay ASCII;
   - files under `OneKeyFishing/Libs/`: unchanged copies of their source, kept as they are.
+- Game data from another project's files (a fishing pool's spawn points) MAY be bundled in
+  `OneKeyFishing/GameData/` when its license allows redistribution: converted by a tool of the
+  repository into the addon's own format (never a copied file), its license notices kept in the
+  file's header and in the credits; data under a license that does not allow it (GPL) is only
+  read by checks.
 - Addon Lua and XML MUST NOT contain packager keywords (`@project-version@`, `--@debug@` blocks);
   this holds for the files under `Libs/` too.
 - Every repository root entry is either packaged or listed in the `.pkgmeta` `ignore` list.
@@ -180,6 +189,12 @@ Rationale for the textures (1.9.0): the Stranglethorn Fishing Extravaganza's con
 with a hole, or a size the map scales badly; `docs/research/extravaganza-research.md`, section
 14). A texture is data like a sound, so it follows the same rule: no code, no TOC line, refused
 by `npm run check` in any other place or format.
+
+Rationale for the names and the third-party data (1.10.0): a fishing pool is a server object the
+client gives an addon no ID for: its world cursor tooltip is the localized name only, and no
+other signal names it (spec 040, the spikes of 2026-12-17). The name is the only input, so it is
+allowed at the input and nowhere else. The pools' spawn points exist only in other projects'
+data; MIT data is converted into the addon's own format with its notices, GPL data only checked.
 
 ## Development Workflow
 
@@ -207,4 +222,4 @@ development guidance and MUST stay consistent with it.
 - Every spec, plan and review MUST check compliance with the principles above; a deviation
   MUST be justified in the plan's complexity tracking, and Principle I allows no deviation.
 
-**Version**: 1.9.0 | **Ratified**: 2026-10-24 | **Last Amended**: 2026-12-11
+**Version**: 1.10.0 | **Ratified**: 2026-10-24 | **Last Amended**: 2026-12-17

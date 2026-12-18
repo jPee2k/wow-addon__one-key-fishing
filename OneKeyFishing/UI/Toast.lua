@@ -92,9 +92,10 @@ local function OnUpdate()
     end
 end
 
--- One line in the colour of its kind: "default" (nil), "gain" or "warning" (spec 034, research R2). Each notice checks
--- its own switch before it calls this: the handlers below for the catches, the source modules for the warnings.
-function ns.Toast(text, kind)
+-- One line in the colour of its kind: "default" (nil), "gain" or "warning" (spec 034, research R2), for DURATION (a
+-- warning, or a notice asked `long`, for WARNING_DURATION). Each notice checks its own switch before it calls this:
+-- the handlers below for the catches, the source modules for the warnings.
+function ns.Toast(text, kind, long)
     -- Reuse a free line, or the one that ends first.
     local target
     for _, line in ipairs(lines) do
@@ -113,7 +114,7 @@ function ns.Toast(text, kind)
     target:SetText(text)
     target:SetTextColor(unpack(COLORS[kind] or COLORS.default))
     target.start = GetTime()
-    target.duration = kind == "warning" and WARNING_DURATION or DURATION
+    target.duration = (kind == "warning" or long) and WARNING_DURATION or DURATION
     target.offset = 0
     target:SetAlpha(1)
     target:Show()
@@ -314,6 +315,12 @@ ns.On("CAMP_BONUS_WARNING", Warn)
 
 -- Luremaster without a lure at hand (Fishing/Luremaster.lua, spec 028, which checks its setting).
 ns.On("LURE_WARNING", Warn)
+
+-- A fishing pool notice (Pools/Hover.lua, spec 040, which checks its switch and the fight): the tip once per account,
+-- a pool nearby once per spot and session.
+ns.On("POOL_NOTICE", function(text, isTip)
+    ns.Toast(text, "default", isTip) -- the tip stays as long as a warning: it is read, not glimpsed
+end)
 
 -- A notice of the Extravaganza helper (Contest/, spec 025 R12), which checks its switches: the toast in its kind's
 -- colour; the warning sound for the warning kind or when the notice asks for it (the own win, a gain). The rare sound

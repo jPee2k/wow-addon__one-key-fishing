@@ -50,6 +50,13 @@ end
 -- Client locales that are a variant of a shipped language.
 local LOCALE_ALIASES = { enGB = "enUS", ptPT = "ptBR" }
 
+-- The game client's locale with the aliases above (enGB reads as enUS, ptPT as ptBR): the locale of the game's own
+-- texts the addon looks up, such as a fishing pool's name (spec 040). Runtime only.
+function ns.ClientLocale()
+    local locale = GetLocale()
+    return LOCALE_ALIASES[locale] or locale
+end
+
 -- preference is "auto" or a language code; a code that is not registered (any more) counts as "auto".
 function ns.ResolveLanguage(preference, clientLocale)
     if preference ~= "auto" and ns.translations[preference] then

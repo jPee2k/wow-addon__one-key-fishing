@@ -25,7 +25,8 @@ it shows "Paused in combat" instead of the next action, with no pulse, bar or ke
   with "Show catch notifications" (`toasts`), "Show a notice when nothing is caught" (`missToasts`), "Show a notice for
   a new trophy" (`trophyToasts`); "Warnings" with "Remind me about the next Fishing rank" (`skillCapWarning`), "Warn
   when a camp bonus is ending" (`campBonusWarning`, the notices of `Fishing/Camp.lua`,
-  [fishing-mode.md](fishing-mode.md)) and "Warn when Luremaster has no lure" (`luremasterWarning`); "Sound effects"
+  [fishing-mode.md](fishing-mode.md)) and "Warn when Luremaster has no lure" (`luremasterWarning`); "Fishing pools"
+  with "Fishing pool notices" (`poolNotices`, spec 040: the tip and the notice of `Pools/Hover.lua`); "Sound effects"
   with the line "Fishing sounds: %s. Warning sound: %s." (redrawn on show and on `SETTINGS_CHANGED` of
   `fishingSounds` and `warningSound`) and a button that opens that page. The four warning and catch switches moved
   here from the main page's Features with their keys; the main page keeps the indicator's rows and "Reset indicator
@@ -167,7 +168,9 @@ The "What can be caught here" page ([catch-db.md](catch-db.md)):
 - the layout, top to bottom (spec 020 decisions 22, 28 and 29; the y offsets are constants at the top of the file):
   the place (one line, 540 wide), the scope line, the hints (`page.hint`, up to three lines, their room always
   kept, so nothing below moves), the exchange line (`Share.StatusLine()`, updated on the tick), the counts, row A
-  (Skill, Source), row B (the slot of Water or Camp bonus, then Kinds), the column headers and the list;
+  (Skill, Source), row B (Water with pool data, then Kinds), row C (Luremaster with talent data, then Camp bonus with
+  bonus data; spec 040, the author's check of 2026-12-18: Water hid behind the Camp bonus in one slot, and four
+  buttons did not fit in one row), the column headers and the list;
 - the list is `ns.CreateList` (`UI/Widgets.lua`, the catalog's too): a scroll list whose initializer draws an item
   row or a kind header; only its fallback without the scroll templates has "and N more";
 - "N catches from K players" under "All" from 2 players on;
@@ -181,12 +184,15 @@ The "What can be caught here" page ([catch-db.md](catch-db.md)):
 - the miss line uses the view's `missRate` (weighted, the chosen range's alone), "Nothing caught: little data" when
   `missLittleData`, and is left out under a water filter;
 - the Water button shows only while `CatchDB.HasPoolData()`, in memory only like the other filters;
-- the Camp bonus button (spec 020, research R8) takes the Water button's slot at the start of row B: shown while
-  `CatchDB.HasBonusData()`, and then the Water button is hidden and the water reads as "all" (the two filters do not
-  combine). Both tabs make the slot's buttons with `CatchHere.CreateWaterButton(parent, x, y, current, choose)` and
+- the Camp bonus button (spec 020, research R8) shows while `CatchDB.HasBonusData()`, after the Luremaster button in
+  row C (at the row's start without it); the Water button shows while `CatchDB.HasPoolData()` at the start of row B,
+  Kinds after it (spec 040: before, the two shared one slot and Water hid behind any bonus data). The two filters do
+  not combine: a choice other than "all" in one sets the other to "all", and should both hold a value the water reads
+  as "all". Both tabs make the slot's buttons with `CatchHere.CreateWaterButton(parent, x, y, current, choose)` and
   `CatchHere.CreateBonusButton(parent, x, y, current, choose)`, and `CatchHere.UpdateFilterSlot(waterButton,
-  bonusButton, water, bonus, nextButton)` shows the right one, sets both texts, places `nextButton` (Kinds) right of
-  the shown one, or at the slot when none shows, and returns the water and the bonus the tab keeps. The value
+  bonusButton, water, bonus, nextButton, talentButton)` (after `UpdateTalentButton`) shows each with its data, sets
+  both texts, places `nextButton` (Kinds) right of Water or at its place, the Camp bonus button right of the shown
+  Luremaster button or at its place, and returns the water and the bonus the tab keeps. The value
   (`"all"`, `"none"`, `"bonusOnly"` or a bonus key) is in memory only; the button reads "Camp bonus: " with the value
   in short, a whole text per value (`Catalog.BonusButtonText`: "Camp bonus: All", "No bonus", "Bonus only",
   "Rack", "Hut"). `CatchHere.OpenBonusMenu(owner, current, choose)` (also the catalog's) is a radio menu of the full
@@ -208,7 +214,7 @@ The "What can be caught here" page ([catch-db.md](catch-db.md)):
 - a click on a known item row opens the catalog on it (`StatsFrame.OpenCatalog(itemID)`);
 - the items are grouped under kind headers (`Catalog.Group`, spec 014): a header is a row in header mode (the kind's
   text only, no item, so its hover and click do nothing), elements of the scroll list like the items; the Kinds
-  button is the second of row B (spec 020 decision 22; before it stood at the top right, beside the place's name);
+  button follows Water in row B (spec 020 decision 22; before it stood at the top right, beside the place's name);
 - the Kinds button reads "Kinds: All" or "Kinds: N of 7" and opens `CatchHere.OpenKindMenu`: `ns.OpenCheckboxMenu`
   (`UI/Widgets.lua`, which shares its body with `ns.OpenRadioMenu`) with one checkbox per kind; a click goes
   through `Catalog.SetKindShown`, and each tab redraws itself at once on `SETTINGS_CHANGED("hiddenKinds")` (a hidden
@@ -216,9 +222,18 @@ The "What can be caught here" page ([catch-db.md](catch-db.md)):
   (`settings.hiddenKinds`) and shared with the catalog; with items in the view and every kind hidden the message
   is "The kind filter hides every item."
 
+The filter rows of the three tabs follow one rule (spec 040, the author's check of 2026-12-18; at most three rows):
+row A whose data and how much skill (Skill, Source; Safe for me in the best places), row B the water, the items and
+their order or region (Water, Kinds; Sort in the catalog, Continent in the best places), row C the bonuses
+(Luremaster, Camp bonus). A button without data hides and the next one of its row takes its place. The minimum widths
+stay (150, Kinds 120), so a long translation grows its button; `tests/ui/filter_rows_fit_test.lua` sets the longest
+text of every button in each of the ten languages (the continent's name in its clients' languages) and checks that
+every row ends inside the 580-wide window, on an estimate of the font a little wider than the game's. A translation
+that does not fit is shortened (French "Only mine": "Les miennes").
+
 The Luremaster switch (spec 028): `CatchHere.CreateTalentButton` makes a filter button worded like the others
-("Luremaster: Off / Rank N", `Catalog.TalentLabel`), after Source in row A of What can be caught here and the
-catalog, and in a row C of its own in the best places (its rows A and B are full), shown once
+("Luremaster: Off / Rank N", `Catalog.TalentLabel`), at the start of row C on the three tabs, the Camp bonus button
+after it (spec 040; before, after Source in row A of What can be caught here and the catalog), shown once
 `CatchDB.HasTalentData` holds a rank; its tooltip names the state and what it does; `CatchHere.OpenTalentMenu` (`ns.OpenRadioMenu`) offers Off and each
 rank with data, the own rank as "Rank N (yours)"; the choice is in memory, per tab. A row of an item that came as a
 talent slot shows the talent's icon left of the camp tag, or in its place when there is none (`ns.ShowTalentTag`,
@@ -241,8 +256,8 @@ The "Catch catalog" page (`specs/005-catch-catalog`, contracts/ui.md), drawn fro
 
 - the list, top to bottom (spec 017; spec 020 decisions 22 and 30): a `SearchBoxTemplate` box (its `OnTextChanged`
   hooked, not set); the status line (two lines: the index being counted and the empty states); row A, the Skill and
-  Source buttons (CatchHere's labels and menus); row B, the slot of Water or Camp bonus (CatchHere's
-  `CreateWaterButton`, `CreateBonusButton`, `UpdateFilterSlot`), the Kinds button and the Sort button (a radio menu
+  Source buttons (CatchHere's labels and menus); row B, Water (CatchHere's `CreateWaterButton`,
+  `UpdateFilterSlot`), the Kinds button and the Sort button (a radio menu
   of `Catalog.SORTS`, the choice through `Catalog.SetSort`), each right of the one before, so a longer translation
   pushes the next along; then the list of `Catalog.Items` through `ns.CreateList`. On an item's page the same status
   line sits where the zones begin;
@@ -321,7 +336,31 @@ The frames of the Stranglethorn Fishing Extravaganza helper; the data and rules 
   `Contest.AreasShown()`; follows `CONTEST_CHANGED`, `SETTINGS_CHANGED`, the zoom and the zone. The texture is
   `Media/Textures/contest_area.tga`, written by `npm run textures` ([development.md](../development.md)).
   `ContestLayer.COLORS` (band -> `{ r, g, b }`) are the bands' colours, read by the window's list and the settings
-  page's legend too.
+  page's legend too. The minimap's math is shared with the pools layer: `ns.MinimapView(mapID)` (`UI/Widgets.lua`:
+  the player's map position, `GetMapWorldSize`, `C_Minimap.GetViewRadius`, the minimap's size, the `rotateMinimap`
+  CVar and the facing, or nil) once per placement, then `ns.MinimapOffset(view, x, y, margin)` per area or spot (yards
+  from the player turned with the minimap and pixels per yard, nil beyond the radius plus `margin`).
+- `UI/PoolMapLayer.lua` (`ns.PoolLayer`, spec 040, [pools.md](pools.md)): on the contest layer's pattern, a data
+  provider of the world map and the battlefield map (one permanent pin of template `OneKeyFishingPoolPinTemplate`
+  taking no mouse, textures pooled on it) and a masked, clipping minimap overlay (`PoolLayer.overlay`), placed every
+  0.05 s while the current map has spots. Each spot of `Pools.Spots(mapID)` is the icon of its first kind's `sign`
+  item, 14 px on the world map and 10 px on the minimap, alpha 1 when confirmed and 0.45 desaturated when faint
+  (`VERIFY(V129)`). The world map's tooltip comes from the canvas's normalized cursor position every 0.1 s
+  (`PoolLayer.ShowTooltip`: the kinds' items and "Confirmed by players" or "Possible spot", for the nearest spot within
+  8 px; closing the map hides it with the pin, since it is anchored to the cursor); the pin keeps taking no mouse
+  (`VERIFY(V130)`). `settings.poolMap` ("Show fishing pools on the maps", the main
+  page's Features) removes both layers. Follows `POOLS_CHANGED`, `SETTINGS_CHANGED("poolMap")`, the zone (also
+  `ZONE_CHANGED` and `ZONE_CHANGED_INDOORS` when the player's map changed: a cave reports the continent), the zoom and
+  the `rotateMinimap` CVar; the providers are added out of combat, owed to `PLAYER_REGEN_ENABLED`.
+- The pools in the lists (spec 040, research R21): "What can be caught here" shows at the right end of the place line,
+  on a map with spots, the kinds' signature icons, "Fishing pools: %d spots" and a pin to the spot nearest the player
+  ("Nearest fishing pool", `ns.MapPin`); the best places tag a spot or subzone with pool catches (`place.pools`,
+  `CatchDB.PoolPlaces`) with the icon of `GameData.Pools.TAG_ITEM` (`ns.ShowPoolTag`, beside the camp tag) and the
+  tooltip line "This spot / subzone has fishing pools."; a zone with spots or pool catches gets only the line "This
+  zone has fishing pools." (`UI/PlaceList.lua` shows no tag on a zone row: the author's check of 2026-12-18, nearly
+  every fishing zone has spots, so the tag told nothing); the shown best places page redraws on
+  `POOLS_CHANGED` (the tag is not in the ranking's version). `POOL_NOTICE` is a `"default"` toast, the tip's (its second value true) as long as a warning's
+  (`ns.Toast(text, kind, long)`).
 - `UI/ContestSettings.lua`: the "Extravaganza" page through `SettingsUI.AddPage`, the last page (after "Import and
   export", TOC order): the main switch, then `contestBefore`, `contestDuring`, `contestIndicator`, `contestCompact`,
   `contestPin`, `contestAreas` and "When" as two radio rows (`contestAreasWhen`); each row writes its key and fires
@@ -410,7 +449,7 @@ The frames of the Stranglethorn Fishing Extravaganza helper; the data and rules 
   with no element shows it as one line (kind `"note"`: no toggle, pin, tag or numbers). Expanded zones and groups
   live in memory (`Toggle(key)`, `Fold()`).
 - Best places tab (`UI/BestPlacesTab.lua`, the window's fourth page `best`, spec 024): row A Skill, Source, Safe for
-  me; row B Water or Camp bonus, Kinds, Continent; the columns Place, Skill, Level (red above the character's level),
+  me; row B Water, Kinds, Continent; row C Luremaster, Camp bonus; the columns Place, Skill, Level (red above the character's level),
   Gold per hour ("*" when much of the catch has no price, "Little data"), Catches; the tooltip of a row lists the
   items that bring the gold, the players and the unpriced share. A place in a town of the other faction (`town`, spec
   037) has its name in red and the tooltip line "A town of the Alliance" or "A town of the Horde"; a zone whose every

@@ -47,6 +47,7 @@ local SWITCHES = {
     { key = "skillCapWarning", label = "Remind me about the next Fishing rank" },
     { key = "campBonusWarning", label = "Warn when a camp bonus is ending" },
     { key = "luremasterWarning", label = "Warn when Luremaster has no lure" },
+    { key = "poolNotices", label = "Fishing pool notices" }, -- spec 040
 }
 
 test("the page sits between Shared database and Sound effects", function()

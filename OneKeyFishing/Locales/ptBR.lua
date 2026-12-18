@@ -770,4 +770,19 @@ ns.AddTranslation("ptBR", "Português", function(L)
     L["Saturday"] = "sábado"
     L["%d:%02d AM"] = "%d:%02d AM"
     L["%d:%02d PM"] = "%d:%02d PM"
+
+    -- Fishing pools (spec 040)
+    L["Fishing pools"] = "Cardumes"
+    L["Fishing pool notices"] = "Avisos de cardumes"
+    L["Hover a fishing pool with the mouse before you cast: its catches are then counted apart."] =
+        "Passe o mouse sobre um cardume antes de lançar: as capturas dele passam a ser contadas à parte."
+    L["Fishing pool nearby: %s"] = "Cardume por perto: %s"
+    L["This zone has fishing pools."] = "Esta zona tem cardumes."
+    L["This subzone has fishing pools."] = "Esta subzona tem cardumes."
+    L["This spot has fishing pools."] = "Este local tem cardumes."
+    L["Show fishing pools on the maps"] = "Mostrar cardumes nos mapas"
+    L["Fishing pools: %d spots"] = "Cardumes: %d pontos"
+    L["Nearest fishing pool"] = "Cardume mais próximo"
+    L["Confirmed by players"] = "Confirmado por jogadores"
+    L["Possible spot"] = "Ponto possível"
 end)

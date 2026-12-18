@@ -720,4 +720,19 @@ ns.AddTranslation("koKR", "한국어", function(L)
     L["Saturday"] = "토요일"
     L["%d:%02d AM"] = "오전 %d:%02d"
     L["%d:%02d PM"] = "오후 %d:%02d"
+
+    -- Fishing pools (spec 040)
+    L["Fishing pools"] = "물고기 떼"
+    L["Fishing pool notices"] = "물고기 떼 알림"
+    L["Hover a fishing pool with the mouse before you cast: its catches are then counted apart."] =
+        "던지기 전에 마우스를 물고기 떼 위에 올리세요. 그러면 그 어획이 따로 집계됩니다."
+    L["Fishing pool nearby: %s"] = "근처 물고기 떼: %s"
+    L["This zone has fishing pools."] = "이 지역에는 물고기 떼가 있습니다."
+    L["This subzone has fishing pools."] = "이 하위 지역에는 물고기 떼가 있습니다."
+    L["This spot has fishing pools."] = "이 장소에는 물고기 떼가 있습니다."
+    L["Show fishing pools on the maps"] = "지도에 물고기 떼 표시"
+    L["Fishing pools: %d spots"] = "물고기 떼: %d곳"
+    L["Nearest fishing pool"] = "가장 가까운 물고기 떼"
+    L["Confirmed by players"] = "플레이어가 확인함"
+    L["Possible spot"] = "가능한 위치"
 end)

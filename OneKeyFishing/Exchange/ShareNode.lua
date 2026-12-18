@@ -288,7 +288,8 @@ end
 
 -- A record of the own ID encoded as a peer would take it, or false and why not: its proof not ready yet (the chain's
 -- marks are still being built), without cells of a game version (a build the game gave no version for is left out),
--- refused by the check (over the place limit) or over MAX_RECORD_BYTES encoded. Node:OwnData and the export of
+-- refused by the check (over the place limit) or over MAX_RECORD_BYTES encoded; one that only its pool knowledge k
+-- takes over the limit goes without k (spec 040: the catches matter more). Node:OwnData and the export of
 -- ShareTransfer.lua both send it this way.
 local function OwnSendable(record, encode)
     local outgoing = Store.ForSending(record)
@@ -300,6 +301,10 @@ local function OwnSendable(record, encode)
         return false, "a peer's check would refuse it"
     end
     local data = encode(outgoing)
+    if data and #data > MAX_RECORD_BYTES and outgoing.k then
+        outgoing.k = nil
+        data = encode(outgoing)
+    end
     if not data or #data > MAX_RECORD_BYTES then
         return false, "too large for a peer"
     end

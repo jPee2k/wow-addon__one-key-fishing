@@ -4,6 +4,35 @@ All notable changes to OneKeyFishing are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [1.11.0] - 2026-12-18
+
+After this update, restart the game: a `/reload` does not load the addon's new files.
+
+### Added
+
+- **Fishing pools.** Casts into a school of fish (Oily Blackmouth, Firefin Snapper, Floating Wreckage, Sagefish and
+  the others) are counted apart from open water, misses included. The addon tells them apart by the name under your
+  mouse before the cast, the pools' bright spots ahead of you, the next casts from the same place and the catch
+  itself; a cast it cannot place counts as open water (at a dimmed spot, hover the school once and it turns bright).
+  The new **Water** filter of "What can be caught here", the catalog and the best places then shows **Pools** and
+  **Open water** each with its own "Nothing caught" share; it stands beside the **Camp bonus** filter, and choosing
+  one sets the other back to all.
+- **A third row of filters.** **Luremaster** and **Camp bonus** moved to a row of their own under the other filters
+  on "What can be caught here", the catch catalog and the best places, so every button fits in the window.
+- **Pools on the maps.** The pools' spots show as their fish's icon on the world map, the zone map and the minimap,
+  dimmed where only the spawn data knows them; the world map's tooltip names the kinds. A new checkbox **Show fishing
+  pools on the maps** on the main settings page turns them off.
+- **Pools in the lists.** "What can be caught here" shows the zone's pools with a pin to the nearest one; the best
+  places mark subzones and spots with pool catches, and a zone's tooltip says when it has pools.
+- **Pool notices.** A tip to hover a pool before casting (once per session, on screen for 10 seconds and in the
+  chat), and "Fishing pool nearby" when your mouse rests on one, with their own switch **Fishing pool notices** on
+  the **Notifications** page.
+- **Learned and shared pools.** A pool name the addon does not know in your client's language is learned after two
+  places, and your pool catches add spots; with the shared catch database on, they travel with your catch counts and
+  a name or spot from others is used once three players report it. `/okf debug` has a "Fishing pools" section.
+- The bundled pool spots come from pfQuest and Forever Nodes (MIT).
+- The bundled catch database now knows 1761 fishing places (53 new) and 16 more items, from the catches players shared.
+
 ## [1.10.1] - 2026-12-14
 
 After this update, restart the game: a `/reload` does not load the changed key bindings.

@@ -14,7 +14,7 @@ by itself. MIT licensed.
 ```
 OneKeyFishing/          the addon: exactly what goes into Interface/AddOns
   OneKeyFishing.toc  Bindings.xml  README.md (the player manual)
-  Core/  Locales/  GameData/  Fishing/  Catch/  CatchDB/  Exchange/  Catalog/  UI/   one folder per area
+  Core/  Locales/  GameData/  Fishing/  Catch/  Pools/  CatchDB/  Exchange/  Catalog/  Contest/  UI/   one folder per area
   Media/                the addon's own sound files (.ogg) and textures (Textures/*.tga), no code
   Libs/                 third-party libraries, unchanged copies with their licenses (Libs/README.md)
 tools/                  check, build, install and link scripts (Node.js)
@@ -37,6 +37,7 @@ The tools need [Node.js](https://nodejs.org/) 18 or newer and work on Windows, m
 | `npm test` | run the tests in `tests/` (`npm test -- lures` runs only the matching files) |
 | `npm run sounds` | render the 10 % volume steps of the sound files in `OneKeyFishing/Media/Sounds/` (needs ffmpeg) |
 | `npm run textures` | write the textures in `OneKeyFishing/Media/Textures/` (the contest map's soft spot) |
+| `npm run pool-spots` | write the bundled fishing pool spots `OneKeyFishing/GameData/PoolSpots.lua` from pfQuest's and Forever Nodes' data files at a pinned commit (spec 040; see [`docs/development.md`](docs/development.md)) |
 | `npm run harvest` | before a release: build the bundled catch database `OneKeyFishing/CatchDB/SeedData.lua` from the saved catch data of your accounts (and saved files given as arguments) |
 | `npm run link` | link the game's `AddOns/OneKeyFishing` to the `OneKeyFishing/` folder, deleting an installed copy there first (`prelink`): restart the game once, then changes show up after a `/reload` (a new file or a TOC change needs a restart) |
 | `npm run unlink` | remove that link |
@@ -90,3 +91,8 @@ a slash command is missing from the manual.
 [MIT](LICENSE). The third-party libraries in `OneKeyFishing/Libs/` keep their own licenses: LibAHTab (MIT,
 `OneKeyFishing/Libs/LibAHTab/LICENSE`) and LibStub (public domain); see
 [`OneKeyFishing/Libs/README.md`](OneKeyFishing/Libs/README.md).
+
+The bundled fishing pool spots (`OneKeyFishing/GameData/PoolSpots.lua`, written by `npm run pool-spots`) are converted
+from the data of two MIT-licensed projects: [pfQuest](https://github.com/shagu/pfQuest) (Copyright (c) 2017-2021 Eric
+Mauser (Shagu)) and [Forever Nodes](https://github.com/LvcidLabs/ForeverNodes) (Copyright (c) 2026 Lvcid), whose
+coordinates come from GatherLite (Copyright (c) 2019 Wuild, MIT). Their full notices are in that file's header.

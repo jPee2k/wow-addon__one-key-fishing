@@ -4,6 +4,7 @@
 local recorded = {} -- the minimap tooltip's lines
 GameTooltip = {
     SetOwner = function() end,
+    GetOwner = function() end, -- read by UI/PoolMapLayer.lua's pins when they hide (spec 040)
     ClearLines = function() end,
     AddLine = function(_, text) table.insert(recorded, { text }) end,
     AddDoubleLine = function(_, left, right) table.insert(recorded, { left, right }) end,

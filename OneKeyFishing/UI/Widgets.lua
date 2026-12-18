@@ -313,6 +313,25 @@ function ns.ShowTalentTag(tag, campTag, name, item, rank)
     return line
 end
 
+-- The fishing pools tag of a place row (spec 040, research R21): a pool's signature fish, left of the camp tag when it
+-- shows, else in its place; the name gives up the icon's width. None before a game restart after the update (the new
+-- GameData/Pools.lua is not loaded by a /reload).
+function ns.ShowPoolTag(tag, campTag, name, pools)
+    if not (pools and ns.GameData.Pools) then
+        tag:Hide()
+        return
+    end
+    tag:SetTexture(C_Item.GetItemIconByID(ns.GameData.Pools.TAG_ITEM))
+    tag:ClearAllPoints()
+    if campTag:IsShown() then
+        tag:SetPoint("RIGHT", campTag, "LEFT", 0, 0)
+    else
+        tag:SetPoint("CENTER", campTag, "CENTER", 0, 0)
+    end
+    tag:Show()
+    name:SetWidth(name:GetWidth() - TAG_SIZE)
+end
+
 -- The camp bonus lines of a row's tooltip: the tag's name, its explanation and, unless the tag is plain, the chance
 -- with the bonus and its players; whatever settings.tooltipChances says.
 
@@ -808,4 +827,41 @@ function ns.UpdateScanButton(button)
     ns.ShowReasonOnHover(button)
     button:SetEnabled(ns.Auction.CanScan())
     ns.SetReason(button, ns.Auction.WhyNot())
+end
+
+---------------------------------------------------------------------------
+-- The minimap's offset of a map point (spec 040, research R20): the contest layer and the pools layer
+---------------------------------------------------------------------------
+-- The player's view on a map for one placing of the minimap's icons: the position, the map's size in yards, the view
+-- radius, pixels per yard (scale) and the minimap's turn; nil without the position, the map's size or the radius.
+function ns.MinimapView(mapID)
+    local position = C_Map.GetPlayerMapPosition(mapID, "player")
+    local px, py
+    if position then
+        px, py = position:GetXY()
+    end
+    local width, height = C_Map.GetMapWorldSize(mapID)
+    local radius = C_Minimap.GetViewRadius()
+    if not (px and py and (width or 0) > 0 and (height or 0) > 0 and (radius or 0) > 0) then
+        return nil
+    end
+    local facing = C_CVar.GetCVar("rotateMinimap") == "1" and GetPlayerFacing() or nil
+    local rotated = type(facing) == "number"
+    return { px = px, py = py, width = width, height = height, radius = radius,
+        scale = (Minimap:GetWidth() / 2) / radius, rotated = rotated,
+        sin = math.sin(rotated and facing or 0), cos = math.cos(rotated and facing or 0) }
+end
+
+-- dx, dy (yards from the minimap's centre, turned with the facing when the minimap rotates) of the point x, y (0..1)
+-- of the view's map, and the view's scale (pixels per yard); nil when the point lies more than `margin` yards (default
+-- 0; an area's half size) beyond the view radius.
+function ns.MinimapOffset(view, x, y, margin)
+    local dx, dy = (x - view.px) * view.width, (y - view.py) * view.height
+    if view.rotated then
+        dx, dy = dx * view.cos - dy * view.sin, dx * view.sin + dy * view.cos
+    end
+    if math.sqrt(dx * dx + dy * dy) - (margin or 0) > view.radius then
+        return nil
+    end
+    return dx, dy, view.scale
 end

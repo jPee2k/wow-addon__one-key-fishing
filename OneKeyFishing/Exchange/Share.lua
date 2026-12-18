@@ -148,10 +148,11 @@ local function CleanItems(items)
     return out
 end
 
--- A part of a cell (the pool part p, a camp bonus part of q) as fresh tables of its fields only; misses only where
--- the part has them (q's parts, spec 020), with the casts cut short among them (u, spec 032).
-local function CleanPart(part, withMisses)
-    return { c = part.c, m = withMisses and part.m or nil, u = withMisses and part.u or nil, i = CleanItems(part.i) }
+-- A part of a cell (the pool part p, a camp bonus part of q) as fresh tables of its fields only, with its misses and
+-- the casts cut short among them (u, spec 032): q's parts since spec 020, p's since spec 040 (a client before 040
+-- drops them here and relays the totals, which stay right: the part is inclusive).
+local function CleanPart(part)
+    return { c = part.c, m = part.m, u = part.u, i = CleanItems(part.i) }
 end
 
 local function CleanCell(cell)
@@ -159,7 +160,7 @@ local function CleanCell(cell)
     -- which stay right (u is inclusive in m).
     local out = { c = cell.c, m = cell.m, u = cell.u, t = cell.t, px = cell.px, py = cell.py, i = CleanItems(cell.i) }
     if cell.p then
-        out.p = CleanPart(cell.p, false)
+        out.p = CleanPart(cell.p)
     end
     if cell.a then
         out.a = {} -- the subzone counts (part 4): a fresh table of the same numbers
@@ -172,7 +173,7 @@ local function CleanCell(cell)
         -- drops q here and relays the totals, which stay right (the parts are inclusive).
         out.q = {}
         for key, part in pairs(cell.q) do
-            out.q[key] = CleanPart(part, true)
+            out.q[key] = CleanPart(part)
         end
     end
     if cell.l then
@@ -190,6 +191,50 @@ local function CleanCell(cell)
     return out
 end
 
+-- The record's pool knowledge k (spec 040, data-model) as fresh tables of its fields only, in the same order, cut to
+-- what this version keeps (a k that passed CatchDB.CheckRecord, which checks only its shape): object IDs not in
+-- GameData.Pools.ORDER dropped and at most Pools.MAX_RECORD_IDS kept, an entry left with none dropped, a name of a
+-- locale this version does not know or that breaks Pools.IsRecordName dropped, visits at most VISITS_MAX, at most
+-- MAX_RECORD_NAMES names and MAX_RECORD_POINTS points; nil for none. A client before 040 drops k here and relays the
+-- record without it.
+local VISITS_MAX = 10000
+
+local function KnownIDs(ids)
+    local known, kept = {}, {}
+    for _, id in ipairs(ns.GameData.Pools.ORDER) do
+        known[id] = true
+    end
+    for _, id in ipairs(type(ids) == "table" and ids or {}) do
+        if known[id] and #kept < ns.Pools.MAX_RECORD_IDS then
+            table.insert(kept, id)
+        end
+    end
+    return #kept > 0 and kept or nil
+end
+
+local function CleanKnowledge(k)
+    -- No pool data before a game restart after the update.
+    if type(k) ~= "table" or not (ns.Pools and ns.GameData.Pools) then
+        return nil
+    end
+    local out = { n = {}, s = {} }
+    for _, entry in ipairs(type(k.n) == "table" and k.n or {}) do
+        local ids = KnownIDs(entry.i)
+        if ids and #out.n < ns.Pools.MAX_RECORD_NAMES and ns.GameData.Pools.LOCALES[entry.l]
+            and ns.Pools.IsRecordName(entry.t) then
+            table.insert(out.n, { l = entry.l, t = entry.t, i = ids, v = math.min(entry.v, VISITS_MAX) })
+        end
+    end
+    for _, entry in ipairs(type(k.s) == "table" and k.s or {}) do
+        local ids = KnownIDs(entry.i)
+        if ids and #out.s < ns.Pools.MAX_RECORD_POINTS then
+            table.insert(out.s, { m = entry.m, x = entry.x, y = entry.y, i = ids, v = math.min(entry.v, VISITS_MAX) })
+        end
+    end
+    return (#out.n > 0 or #out.s > 0) and out or nil
+end
+Share.CleanKnowledge = CleanKnowledge
+
 -- A checked record with only the record's fields (part 1 and the proof of part 3), so nothing else a peer sends
 -- reaches the saved data.
 local function CleanRecord(record, seen)
@@ -201,7 +246,7 @@ local function CleanRecord(record, seen)
         end
     end
     return { id = record.id, epoch = record.epoch, seq = record.seq, proof = record.proof, builds = builds,
-        seen = seen }
+        k = CleanKnowledge(record.k), seen = seen }
 end
 
 -- store -> { unit -> the stored record whose chain the background walk (SeedChainWork) has not reached yet }: not
@@ -513,7 +558,8 @@ function Store.ForSending(record)
             builds[build] = cells
         end
     end
-    return { id = record.id, epoch = record.epoch, seq = record.seq, proof = record.proof, builds = builds }
+    return { id = record.id, epoch = record.epoch, seq = record.seq, proof = record.proof, builds = builds,
+        k = CleanKnowledge(record.k) }
 end
 
 ---------------------------------------------------------------------------

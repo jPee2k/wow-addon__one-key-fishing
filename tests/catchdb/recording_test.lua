@@ -198,17 +198,22 @@ end)
 ---------------------------------------------------------------------------
 -- Pools
 ---------------------------------------------------------------------------
--- In Forever a pool catch's loot source is the bobber (V3, seen 2026-11-06), so the source is not known: no catch
--- writes a pool part any more (spec 011, research R4). A received pool part is still accepted (CheckRecord below).
-test("loot from a pool object, the bobber or no source writes no pool part", function()
+-- In Forever a pool catch's loot source is the bobber (V3, seen 2026-11-06): the loot source says nothing (spec 011,
+-- research R4). Since spec 040 the cast's judgment does (Pools.IsPoolCast, asked by Settle; tests/pools/ and
+-- tests/catchdb/pool_part_test.lua): a pool cast writes the pool part, an open one none.
+test("a pool cast writes the pool part, whatever the loot source", function()
     local cell = "1415:3:55"
     player_map_position = { 0.55, 0.55 }
     cast({ { FISH, 2 } }, 10, { [1] = POOL_GUID })
     cast({ { FISH, 1 } }, 10, { [1] = BOBBER_GUID })
-    cast({ { FISH, 1 } })
-    eq(own(cell).c, 3, "all counted")
-    eq(own(cell).p, nil, "no pool part")
+    eq(own(cell).c, 2, "all counted")
+    eq(own(cell).p, nil, "open casts: no pool part")
     eq(CatchDB.HasPoolData(), false, "no pool data")
+    with({ { ns.Pools, "IsPoolCast", function() return true end } }, function()
+        cast({ { FISH, 1 } })
+    end)
+    eq(own(cell).p.c, 1, "the pool cast")
+    eq(CatchDB.HasPoolData(), true, "pool data")
     player_map_position = { 0.43, 0.78 }
 end)
 

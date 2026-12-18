@@ -178,10 +178,6 @@ end
 local overlay -- the clipped child of Minimap, made at login
 local areas = {} -- the minimap's areas: { x, y, square } in map coordinates (0..1)
 
-local function Rotating()
-    return C_CVar.GetCVar("rotateMinimap") == "1"
-end
-
 -- The areas to place on the minimap: rebuilt on a zoom, a zone, a data or a setting change and on the ticker.
 local function BuildMinimap()
     wipe(areas)
@@ -205,34 +201,23 @@ local function BuildMinimap()
     overlay:SetShown(#areas > 0) -- no squares: no placing 20 times a second for nothing
 end
 
--- Moves the minimap's areas around the player: the view radius in yards over the map's size in yards, turned by the
--- facing when the minimap rotates; only the areas within the view are shown.
+-- Moves the minimap's areas around the player (ns.MinimapView and ns.MinimapOffset, UI/Widgets.lua: the view radius
+-- in yards over the map's size in yards, turned by the facing when the minimap rotates); only the areas within the
+-- view are shown.
 local function PlaceMinimap()
     if not (overlay and overlay:IsShown()) then
         return
     end
-    local position = C_Map.GetPlayerMapPosition(MAP, "player")
-    local px, py
-    if position then
-        px, py = position:GetXY()
-    end
-    local mapWidth, mapHeight = C_Map.GetMapWorldSize(MAP)
-    local radius = C_Minimap.GetViewRadius()
-    if not (px and py and mapWidth and mapWidth > 0 and mapHeight > 0 and radius and radius > 0) then
+    local view = ns.MinimapView(MAP)
+    if not view then
         HideFrom(overlay, 1)
         return
     end
-    local scale = (Minimap:GetWidth() / 2) / radius -- pixels per yard
-    local size = mapWidth / overlay.grid * AREA_SQUARES
-    local facing = Rotating() and GetPlayerFacing() or nil
-    local sin, cos = math.sin(facing or 0), math.cos(facing or 0)
+    local size = view.width / overlay.grid * AREA_SQUARES
     for i, area in ipairs(areas) do
         local texture = overlay.areas[i]
-        local dx, dy = (area.x - px) * mapWidth, (area.y - py) * mapHeight
-        if facing then
-            dx, dy = dx * cos - dy * sin, dx * sin + dy * cos
-        end
-        if math.sqrt(dx * dx + dy * dy) - size / 2 > radius then
+        local dx, dy, scale = ns.MinimapOffset(view, area.x, area.y, size / 2)
+        if not dx then
             texture:Hide()
         else
             texture:SetSize(size * scale, size * scale)

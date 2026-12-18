@@ -69,9 +69,10 @@ test("\"all\" takes the misses of 300+ alone", function()
     eq(view.missLittleData, false, "60 casts at 300+")
 end)
 
-test("no miss rate under a water filter", function()
+test("under a water filter the filtered misses (spec 040, research R17): no pool casts is little data", function()
     local view = CatchDB.Query(1415, "47", filter(2, "pool"))
-    eq(view.missRate, nil, "a miss has no loot source")
+    eq(view.missRate, 0, "no pool part: no pool casts")
+    eq(view.missLittleData, true)
 end)
 
 test("under a camp bonus filter, that bonus's part of the chosen range", function()

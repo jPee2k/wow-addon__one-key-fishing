@@ -398,6 +398,10 @@ local DB_DEFAULTS = {
         contestPin = true,
         contestAreas = true,
         contestAreasWhen = "day",
+        -- The fishing pools (spec 040): the tip and the "pool nearby" notice (Pools/Hover.lua; the "Notifications"
+        -- page's group "Fishing pools") and the pools on the maps (UI/PoolMapLayer.lua; the main page's "Features").
+        poolNotices = true,
+        poolMap = true,
     },
     shareNotice = false, -- true once the one-time popup about the exchange was closed (Exchange/ShareGame.lua)
     shareNoticeChannel = false, -- true once the notice that names the public channel was closed (ShareGame.lua)
@@ -426,6 +430,10 @@ local DB_DEFAULTS = {
     -- id the contest's scheduled start in the realm's wall time, shown the set of d1, h1, m30, m5, start, first and
     -- "end"; a realm's entry replaced when its contest changes.
     contest = {},
+    -- The fishing pools (Pools/, spec 040): the names this client learned per client locale ([locale][folded name] =
+    -- { name, ids, v, last, learned, other, spots }), the own points per map ([uiMapID] = { { x, y, mask, n, known },
+    -- ... }) and the one-time tip. Written only by Pools/.
+    pools = { names = {}, points = {} },
 }
 
 local CHAR_DB_DEFAULTS = {
