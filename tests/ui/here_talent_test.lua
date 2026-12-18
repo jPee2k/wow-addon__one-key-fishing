@@ -56,11 +56,12 @@ end
 
 local line = (L["Without Luremaster: %s, with rank %d: %s"]):format("40%", 1, "50%")
 
-test("the button shows with talent data after Source, its state in its text", function()
+test("the button shows with talent data in row C, its state in its text", function()
     local button = here.talentButton
     assert(button:IsShown(), "shown")
     eq(button:GetText(), L["Luremaster: Off"], "off, worded like the other filters")
-    eq(button.points[1][2], here.sourceButton, "after Source")
+    eq(button.points[1][1], "TOPLEFT", "at the start of row C")
+    eq(button.points[1][3], here.waterButton.slotY - 26, "row C, below row B (spec 040)")
 end)
 
 test("its menu: Off and the rank with data; the player's rank marked", function()

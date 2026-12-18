@@ -6,6 +6,8 @@
 //   npm run harvest -- --synthetic 3000           a random seed of 3000 places for a load test (never commit it)
 //   npm run harvest -- --block <id> "why"         leave a contribution ID out of the seed (part 3, FR-019);
 //   npm run harvest -- --unblock <id>             the seed's `blocked` tells every client to drop it
+//   npm run harvest -- --pool-check <file.csv>    compare GameData/PoolSpots.lua with a ForeverTDB export (spec 040):
+//                                                 lines "objectID,uiMapID,x,y" (x, y in percent); writes nothing
 // Saved files are parsed, never executed. Accepted contributions are kept in seed/contributions.json, keyed by
 // "<id>@<epoch>": a newer seq replaces the stored record, so the same input never counts twice, and a run that
 // changes no sums leaves SeedData.lua and its epoch as they are.
@@ -15,6 +17,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import luaparse from "luaparse";
 import { ADDON, MAX_LINE_LENGTH as MAX_LINE, ROOT, SEED_FILE, addonsDir } from "./addon.mjs";
+import { SPOTS_FILE, readKinds, yardsBetween } from "./pool-spots.mjs";
 
 export const MAX_SEED_BYTES = 1024 * 1024;
 // Distinct places per record, against garbage only: the whole world is a few thousand places per skill range,
@@ -67,7 +70,7 @@ function setField(target, key, value) {
 }
 
 // Lua tables become objects; positional entries get the keys 1, 2, ... (so { 64, 71 } is { 1: 64, 2: 71 }).
-function luaTable(node) {
+export function luaTable(node) {
   const result = {};
   let position = 0;
   for (const field of node.fields) {
@@ -83,7 +86,7 @@ function luaTable(node) {
   return result;
 }
 
-function parseLua(text) {
+export function parseLua(text) {
   return luaparse.parse(text, { luaVersion: "5.1", encodingMode: "pseudo-latin1", comments: false });
 }
 
@@ -157,6 +160,7 @@ export function seedProblems(ast) {
     }
   }
   problems.push(...contestProblems(seed.contest));
+  problems.push(...poolProblems(seed.pools));
   return problems;
 }
 
@@ -425,7 +429,8 @@ function cleanCell(cell) {
   }
   clean.i = items(cell.i);
   if (cell.p !== undefined) {
-    clean.p = { c: cell.p.c, i: items(cell.p.i) };
+    // Its misses and cut casts since spec 040 (absent in a part of an older build).
+    clean.p = { c: cell.p.c, ...(cell.p.m !== undefined ? { m: cell.p.m } : {}), ...cutOf(cell.p), i: items(cell.p.i) };
   }
   if (cell.a !== undefined) {
     clean.a = Object.fromEntries(Object.entries(cell.a));
@@ -474,6 +479,15 @@ export function checkCell(cell, key) {
     if (typeof pool !== "object" || !isCount(pool.c) || pool.c > cell.c) {
       throw new Error(`${where}: the pool part does not fit the totals`);
     }
+    // Its misses and cut casts (spec 040, CatchDB/Checks.lua): m within the cell's (absent in a part of an older
+    // build), u within the part's misses and the cell's cut casts, and open water's cut casts within its misses.
+    if (pool.m !== undefined && !(isCount(pool.m) && pool.m <= cell.m)) {
+      throw new Error(`${where}: the pool part's misses do not fit the totals`);
+    }
+    if (pool.u !== undefined && !(isCount(pool.u) && pool.u <= (pool.m || 0) && pool.u <= (cell.u || 0)
+      && (cell.u || 0) - pool.u <= cell.m - (pool.m || 0))) {
+      throw new Error(`${where}: the pool part's cut casts do not fit its misses`);
+    }
     checkItems(pool.i, pool.c, `${where} (pool)`);
     // The pool part is counted in the cell too: open water, the rest (i - p.i out of c - p.c), must hold the same
     // rules, so no count of it goes below 0 and no chance above 1.
@@ -486,17 +500,6 @@ export function checkCell(cell, key) {
   if (cell.l !== undefined) {
     checkTalent(cell, where);
   }
-}
-
-// A contribution's cell with both a pool part and bonus parts loses the pool part (research R15 of spec 020): the
-// overlap of the two is not in the data, and nothing has written a pool part since spec 011.
-function withoutPoolBesideBonus(cell) {
-  if (cell && typeof cell === "object" && cell.p !== undefined && cell.q !== undefined) {
-    const copy = { ...cell };
-    delete copy.p;
-    return copy;
-  }
-  return cell;
 }
 
 // The casts (catches and misses) of every cell of every build whose counts are counts, valid or not otherwise; the
@@ -516,7 +519,7 @@ function rawCasts(record) {
   return { casts, seconds };
 }
 
-// Returns the record cleaned to { id, epoch, seq, builds }; throws with the reason when it must be rejected.
+// Returns the record cleaned to { id, epoch, seq, proof, builds, k }; throws with the reason when it must be rejected.
 function checkRecord(record, notes) {
   if (typeof record !== "object" || record === null) {
     throw new Error("not a table");
@@ -549,8 +552,7 @@ function checkRecord(record, notes) {
       continue;
     }
     builds[build] = {};
-    for (const [key, raw] of Object.entries(cells || {})) {
-      const cell = withoutPoolBesideBonus(raw);
+    for (const [key, cell] of Object.entries(cells || {})) {
       // One odd cell leaves out that cell, not the record: cells only grow, so the record would stay rejected.
       try {
         if (!PLACE_KEY.test(key)) {
@@ -568,7 +570,358 @@ function checkRecord(record, notes) {
   if (places.size > MAX_PLACES_PER_RECORD) {
     throw new Error(`${places.size} places, more than ${MAX_PLACES_PER_RECORD}`);
   }
-  return { id: record.id, epoch: record.epoch, seq: record.seq, proof: record.proof, builds };
+  const k = checkKnowledge(record.k);
+  return { id: record.id, epoch: record.epoch, seq: record.seq, proof: record.proof, builds, ...(k ? { k } : {}) };
+}
+
+// --- The pool knowledge k (spec 040, data-model "The record's knowledge k") ------------------------------------
+
+// The locales of GameData.Pools.LOCALES and the record's limits (Pools/Knowledge.lua).
+const POOL_LOCALES = new Set(["enUS", "deDE", "esES", "esMX", "frFR", "itIT", "koKR", "ptBR", "ruRU", "zhCN",
+  "zhTW"]);
+const MAX_K_NAMES = 32;
+const MAX_K_POINTS = 200;
+const MAX_K_IDS = 8;
+const MAX_NAME_BYTES = 64;
+const MAX_MAP_ID = 2147483647;
+
+// The kinds of GameData/Pools.lua and GameData/PoolNames.lua, read once (as bytes, like the saved variables).
+let kindsCache;
+export function poolKinds() {
+  if (!kindsCache) {
+    const read = (file) => fs.readFileSync(path.join(ROOT, ADDON, file), "latin1");
+    kindsCache = readKinds(read("GameData/Pools.lua"), read("GameData/PoolNames.lua"));
+  }
+  return kindsCache;
+}
+
+// A Lua list (an array, or { 1: ..., 2: ... } from luaTable) as an array, or null.
+function asList(value) {
+  if (Array.isArray(value)) {
+    return value;
+  }
+  if (typeof value !== "object" || value === null) {
+    return null;
+  }
+  const keys = Object.keys(value);
+  if (keys.some((key, index) => key !== String(index + 1))) {
+    return null;
+  }
+  return keys.map((key) => value[key]);
+}
+
+const isWhole = (value, low, high) => Number.isInteger(value) && value >= low && value <= high;
+
+// At least one whole number as an array, or null (how many are kept is the cleaning's, MAX_K_IDS).
+function idList(value) {
+  const ids = asList(value);
+  return ids && ids.length >= 1 && ids.every((id) => isWhole(id, 1, MAX_MAP_ID)) ? ids : null;
+}
+
+// A record's k checked by the client's rules (CatchDB.CheckRecord): throws when its shape is broken (the client refuses
+// such a record); else undefined for none, or a copy cleaned as Share.CleanKnowledge cleans it: the object IDs of
+// GameData.Pools.ORDER only and at most MAX_K_IDS, an entry left with none dropped, a name of an unknown locale, empty,
+// over MAX_NAME_BYTES or with a control character dropped, visits at most 10000, at most MAX_K_NAMES names and
+// MAX_K_POINTS points (what a later version may widen is cut, not refused).
+export function checkKnowledge(k, kinds = poolKinds()) {
+  if (k === undefined || k === null) {
+    return undefined;
+  }
+  if (typeof k !== "object") {
+    throw new Error("the pool knowledge is not a table");
+  }
+  const names = k.n === undefined ? [] : asList(k.n);
+  const points = k.s === undefined ? [] : asList(k.s);
+  if (!names || !points) {
+    throw new Error("the pool knowledge's lists are not lists");
+  }
+  const known = new Set(kinds.order);
+  const keep = (ids) => ids.filter((id) => known.has(id)).slice(0, MAX_K_IDS);
+  const out = { n: [], s: [] };
+  for (const entry of names) {
+    const ids = entry && idList(entry.i);
+    if (!ids || typeof entry.l !== "string" || typeof entry.t !== "string" || !isWhole(entry.v, 1, Infinity)) {
+      throw new Error("a pool name breaks the rules");
+    }
+    const kept = keep(ids);
+    const readable = POOL_LOCALES.has(entry.l) && entry.t.length >= 1 && entry.t.length <= MAX_NAME_BYTES
+      && !/[\x00-\x1f\x7f]/.test(entry.t);
+    if (kept.length > 0 && readable && out.n.length < MAX_K_NAMES) {
+      out.n.push({ l: entry.l, t: entry.t, i: kept, v: Math.min(entry.v, 10000) });
+    }
+  }
+  for (const entry of points) {
+    const ids = entry && idList(entry.i);
+    if (!ids || !isWhole(entry.m, 1, MAX_MAP_ID) || !isWhole(entry.x, 0, 10000) || !isWhole(entry.y, 0, 10000)
+      || !isWhole(entry.v, 1, Infinity)) {
+      throw new Error("a pool point breaks the rules");
+    }
+    const kept = keep(ids);
+    if (kept.length > 0 && out.s.length < MAX_K_POINTS) {
+      out.s.push({ m: entry.m, x: entry.x, y: entry.y, i: kept, v: Math.min(entry.v, 10000) });
+    }
+  }
+  return out.n.length > 0 || out.s.length > 0 ? out : undefined;
+}
+
+// ns.FoldCase (Core/Data.lua) over a byte string (each character one byte, as luaparse's pseudo-latin1 and the latin1
+// reads give them): ASCII capitals, Latin-1 Supplement capitals but the multiplication sign (C3 80-9E but 97) and
+// Cyrillic capitals (D0 80-AF), by their UTF-8 bytes.
+export function foldCase(text) {
+  return text.replace(/[A-Z]/g, (letter) => letter.toLowerCase())
+    .replace(/\xc3([\x80-\x9e])/g, (match, second) => (second === "\x97" ? match
+      : `\xc3${String.fromCharCode(second.charCodeAt(0) + 32)}`))
+    .replace(/\xd0([\x80-\xaf])/g, (match, second) => {
+      const byte = second.charCodeAt(0);
+      if (byte >= 144 && byte <= 159) {
+        return `\xd0${String.fromCharCode(byte + 32)}`;
+      }
+      return byte >= 160 ? `\xd1${String.fromCharCode(byte - 32)}` : `\xd1${String.fromCharCode(byte + 16)}`;
+    });
+}
+
+// UTF-8 text (the blocklist's JSON) as a byte string.
+const bytesOf = (text) => Buffer.from(String(text), "utf8").toString("latin1");
+
+export const POOL_REPORTERS = 3; // CatchDB/Pools.lua's REPORTERS
+const POOL_MERGE_YARDS = 8;
+
+// The author's blocklist (seed/pool-blocklist.json): { names: { locale: [{ name, why }] }, spots: { mapID: [{ x, y,
+// why }] } } (x, y in tenths of a percent); names as byte strings, folded for comparing.
+function readPoolBlocklist(file) {
+  const empty = { names: {}, spots: {} };
+  const raw = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : empty;
+  const names = {};
+  for (const [locale, list] of Object.entries(raw.names || {})) {
+    names[locale] = (list || []).map((entry) => bytesOf(typeof entry === "string" ? entry : entry.name));
+  }
+  const spots = {};
+  for (const [mapID, list] of Object.entries(raw.spots || {})) {
+    spots[mapID] = (list || []).map((entry) => ({ x: entry.x, y: entry.y }));
+  }
+  return { names, spots };
+}
+
+// The seed's pools table from the contributions' k (data-model "The seed's pools table"): the names and the spots
+// (points merged within POOL_MERGE_YARDS on maps of a known size) of POOL_REPORTERS players or more, the blocklist's
+// left out; a name the bundled names of its locale give other IDs is left out too. Undefined when all is empty.
+export function poolKnowledge(store, blocklist = { names: {}, spots: {} }, kinds = poolKinds()) {
+  const groups = new Map(); // locale \n folded \n ids -> { locale, folded, ids, players, texts }
+  const points = {}; // mapID -> [{ x, y, ids: Set, players: Set }]
+  for (const record of included(store)) {
+    const k = record.k;
+    for (const entry of k?.n || []) {
+      const ids = [...entry.i].sort((a, b) => a - b);
+      const folded = foldCase(entry.t);
+      const key = `${entry.l}\n${folded}\n${ids.join(",")}`;
+      const group = groups.get(key) || { locale: entry.l, folded, ids, players: new Set(), texts: new Map() };
+      group.players.add(record.id);
+      group.texts.set(entry.t, (group.texts.get(entry.t) || 0) + 1);
+      groups.set(key, group);
+    }
+    for (const entry of k?.s || []) {
+      const point = { x: entry.x / 10000, y: entry.y / 10000 };
+      const list = (points[entry.m] = points[entry.m] || []);
+      let near = list.find((held) => (held.x === point.x && held.y === point.y)
+        || yardsBetween(entry.m, held, point) <= POOL_MERGE_YARDS);
+      if (!near) {
+        near = { ...point, ids: new Set(), players: new Set() };
+        list.push(near);
+      }
+      near.players.add(record.id);
+      entry.i.forEach((id) => near.ids.add(id));
+    }
+  }
+  const blockedNames = {};
+  for (const [locale, list] of Object.entries(blocklist.names)) {
+    blockedNames[locale] = new Set(list.map(foldCase));
+  }
+  const bundled = {}; // locale -> folded -> sorted IDs text
+  for (const [id, byLocale] of Object.entries(kinds.names || {})) {
+    for (const [locale, name] of Object.entries(byLocale || {})) {
+      const folded = foldCase(name);
+      const ids = (bundled[locale] = bundled[locale] || {})[folded] || [];
+      bundled[locale][folded] = [...ids, Number(id)].sort((a, b) => a - b);
+    }
+  }
+  const best = new Map(); // locale \n folded -> group
+  for (const group of groups.values()) {
+    const held = best.get(`${group.locale}\n${group.folded}`);
+    const own = bundled[group.locale]?.[group.folded];
+    if (group.players.size >= POOL_REPORTERS && !blockedNames[group.locale]?.has(group.folded)
+      && (!own || own.join(",") === group.ids.join(","))
+      && (!held || group.players.size > held.players.size
+        || (group.players.size === held.players.size && group.ids.join(",") < held.ids.join(",")))) {
+      best.set(`${group.locale}\n${group.folded}`, group);
+    }
+  }
+  const names = {};
+  for (const group of best.values()) {
+    // The text most players sent (a tie: the first in code order).
+    const text = [...group.texts.entries()].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0][0];
+    (names[group.locale] = names[group.locale] || []).push([text, ...group.ids]);
+  }
+  for (const list of Object.values(names)) {
+    list.sort((a, b) => (foldCase(a[0]) < foldCase(b[0]) ? -1 : 1));
+  }
+  const spots = {};
+  for (const [mapID, list] of Object.entries(points)) {
+    const blockedSpots = blocklist.spots[mapID] || [];
+    for (const point of list) {
+      const mask = [...point.ids].reduce((sum, id) => {
+        const index = kinds.order.indexOf(id);
+        return index >= 0 ? sum + 2 ** index : sum;
+      }, 0);
+      const blocked = blockedSpots.some((spot) => yardsBetween(mapID, point, { x: spot.x / 1000, y: spot.y / 1000 })
+        <= POOL_MERGE_YARDS);
+      if (point.players.size >= POOL_REPORTERS && mask > 0 && !blocked) {
+        (spots[mapID] = spots[mapID] || []).push(Math.round(point.x * 1000), Math.round(point.y * 1000), mask);
+      }
+    }
+  }
+  const blockedSeed = { names: {}, spots: {} };
+  for (const [locale, list] of Object.entries(blocklist.names)) {
+    if (list.length > 0) {
+      blockedSeed.names[locale] = [...list].sort();
+    }
+  }
+  for (const [mapID, list] of Object.entries(blocklist.spots)) {
+    if (list.length > 0) {
+      blockedSeed.spots[mapID] = list.flatMap((spot) => [spot.x, spot.y]);
+    }
+  }
+  const empty = (table) => Object.keys(table).length === 0;
+  if (empty(names) && empty(spots) && empty(blockedSeed.names) && empty(blockedSeed.spots)) {
+    return undefined;
+  }
+  return { names, spots, blocked: blockedSeed };
+}
+
+// A byte string as a Lua string literal: printable ASCII as it is, every other byte a decimal escape (the seed stays
+// ASCII, constitution Technical Constraints; the game reads the UTF-8 name back).
+function luaString(bytes) {
+  let out = "";
+  for (const char of bytes) {
+    const code = char.charCodeAt(0);
+    if (char === "\"" || char === "\\") {
+      out += `\\${char}`;
+    } else if (code < 32 || code > 126) {
+      out += `\\${code}`;
+    } else {
+      out += char;
+    }
+  }
+  return `"${out}"`;
+}
+
+// The lines of the seed's pools table.
+function poolLines(pools) {
+  const lines = ["  pools = {", "    names = {"];
+  for (const locale of Object.keys(pools.names).sort()) {
+    lines.push(`      ${locale} = {`);
+    for (const [text, ...ids] of pools.names[locale]) {
+      lines.push(...wrap("        {", [luaString(text), ...ids.map(String)], "          ", " },"));
+    }
+    lines.push("      },");
+  }
+  lines.push("    },", "    spots = {");
+  for (const mapID of Object.keys(pools.spots).sort(byNumber)) {
+    lines.push(...wrap(`      [${mapID}] = {`, pools.spots[mapID].map(String), "        ", " },"));
+  }
+  lines.push("    },", "    blocked = {", "      names = {");
+  for (const locale of Object.keys(pools.blocked.names).sort()) {
+    lines.push(...wrap(`        ${locale} = {`, pools.blocked.names[locale].map(luaString), "          ", " },"));
+  }
+  lines.push("      },", "      spots = {");
+  for (const mapID of Object.keys(pools.blocked.spots).sort(byNumber)) {
+    lines.push(...wrap(`        [${mapID}] = {`, pools.blocked.spots[mapID].map(String), "          ", " },"));
+  }
+  lines.push("      },", "    },", "  },");
+  return lines;
+}
+
+// The seed's pools table (spec 040), optional: an older seed has none.
+function poolProblems(pools) {
+  if (pools === undefined) {
+    return [];
+  }
+  if (typeof pools !== "object" || pools === null) {
+    return ["ns.SeedData.pools is not a table"];
+  }
+  const problems = [];
+  for (const [locale, list] of Object.entries(pools.names || {})) {
+    for (const entry of Object.values(list || {})) {
+      const values = entry && typeof entry === "object" ? Object.values(entry) : [];
+      if (!POOL_LOCALES.has(locale) || typeof values[0] !== "string" || values.length < 2
+        || values.slice(1).some((id) => !Number.isInteger(id))) {
+        problems.push(`pools.names.${locale} holds an entry that is not { "<name>", objectID, ... }`);
+      }
+    }
+  }
+  for (const [mapID, flat] of Object.entries(pools.spots || {})) {
+    const values = flat && typeof flat === "object" ? Object.values(flat) : [];
+    if (!/^\d+$/.test(mapID) || values.length % 3 !== 0 || values.some((value) => !Number.isInteger(value))) {
+      problems.push(`pools.spots[${mapID}] is not { x, y, mask, ... }`);
+    }
+  }
+  const blocked = pools.blocked || {};
+  for (const [mapID, flat] of Object.entries(blocked.spots || {})) {
+    const values = flat && typeof flat === "object" ? Object.values(flat) : [];
+    if (values.length % 2 !== 0 || values.some((value) => !Number.isInteger(value))) {
+      problems.push(`pools.blocked.spots[${mapID}] is not { x, y, ... }`);
+    }
+  }
+  return problems;
+}
+
+// --pool-check: the bundled spots (GameData/PoolSpots.lua) against a ForeverTDB export, lines "objectID,uiMapID,x,y"
+// (x and y in percent): a bundled spot with no export point within 8 yards, an export point of a kind of
+// GameData.Pools with no bundled spot within 8 yards, and a matched spot whose kinds lack the export's kind. The GPL
+// data is read for this check only; nothing is written.
+const CHECK_YARDS = 8; // the bundled spots' rounding (tenths of a percent) moves a spot up to about 6 yards
+
+export function poolCheckReport(exportText, spotsText, kinds = poolKinds()) {
+  let spotsTable = null;
+  for (const node of parseLua(spotsText).body) {
+    const variable = node.type === "AssignmentStatement" && node.variables[0];
+    if (variable && variable.type === "MemberExpression" && variable.identifier.name === "PoolSpots") {
+      spotsTable = luaTable(node.init[0]);
+    }
+  }
+  const bundled = [];
+  for (const [mapID, flat] of Object.entries(spotsTable || {})) {
+    const values = Object.values(flat);
+    for (let i = 0; i + 2 < values.length; i += 3) {
+      bundled.push({ mapID, x: values[i] / 1000, y: values[i + 1] / 1000, mask: values[i + 2], matched: false });
+    }
+  }
+  const lines = [];
+  let points = 0;
+  for (const line of exportText.split(/\r?\n/)) {
+    const parts = line.split(",").map((part) => part.trim());
+    const [id, mapID, x, y] = [Number(parts[0]), parts[1], Number(parts[2]) / 100, Number(parts[3]) / 100];
+    const index = kinds.order.indexOf(id);
+    if (parts.length < 4 || index < 0 || !Number.isFinite(x) || !Number.isFinite(y)) {
+      continue;
+    }
+    points += 1;
+    const point = { x, y };
+    const spot = bundled.find((held) => held.mapID === mapID && yardsBetween(mapID, held, point) <= CHECK_YARDS);
+    if (!spot) {
+      lines.push(`  missing   map ${mapID} (${(x * 100).toFixed(1)}, ${(y * 100).toFixed(1)}): ${id}`);
+      continue;
+    }
+    spot.matched = true;
+    if (Math.floor(spot.mask / 2 ** index) % 2 !== 1) {
+      lines.push(`  kind      map ${mapID} (${(x * 100).toFixed(1)}, ${(y * 100).toFixed(1)}): ${id} not in the mask`);
+    }
+  }
+  for (const spot of bundled.filter((held) => !held.matched)) {
+    lines.push(`  extra     map ${spot.mapID} (${(spot.x * 100).toFixed(1)}, ${(spot.y * 100).toFixed(1)}): `
+      + "no export point within 8 yards");
+  }
+  return [`Pool check: ${points} export point(s), ${bundled.length} bundled spot(s), ${lines.length} difference(s)`,
+    ...lines];
 }
 
 // --- Sums ------------------------------------------------------------------------------------------------------
@@ -641,8 +994,8 @@ function scaleItems(items, factor, catches) {
 // casts), rounded and still within the cell rules. Positions are summed per cast, so they go with the casts.
 // With bonus parts (spec 020, research R15) each part and the rest (the cell minus the parts) are scaled alone and the
 // cell's c, m and i are built as their sum: no part exceeds the totals after rounding, the rest never goes negative,
-// and an item whose catches all lie in parts keeps that (its tag from the data survives the seed). A pool part
-// beside them was dropped when the contribution was read (withoutPoolBesideBonus).
+// and an item whose catches all lie in parts keeps that (its tag from the data survives the seed). A pool part beside
+// them is scaled after the cell (scalePoolBeside).
 function scaleBonusCell(cell, factor, missFactor) {
   const sumItems = (target, items) => {
     for (const [itemID, entry] of Object.entries(items)) {
@@ -702,6 +1055,45 @@ function scaleTalent(l, factor, cellCatches) {
   return out;
 }
 
+// The pool part's misses and cut casts scaled with the cell's (spec 040, research R18), within the scaled cell's m and
+// u: p.m <= m, and u - (m - p.m) <= p.u <= min(u, p.m), so open water's cut casts stay within its misses. A part of
+// an older build (no m) keeps none.
+function scalePoolMisses(pool, missFactor, m, u) {
+  if (pool.m === undefined) {
+    return {};
+  }
+  const pm = Math.min(Math.round(pool.m * missFactor), m);
+  const pu = Math.min(Math.max(Math.round((pool.u || 0) * missFactor), u - (m - pm)), u, pm);
+  return { m: pm, ...(pu > 0 ? { u: pu } : {}) };
+}
+
+// The pool part of a cell whose c and i were scaled without it (the bonus branch), clamped to the scaled cell so that
+// both the part and open water (the cell minus the part) keep the item rules (checkCell, research R18): p.c leaves
+// open water room for every item only open water holds; each item's catches and pieces lie between what open water
+// and the part can hold.
+function scalePoolBeside(pool, scaled, factor, missFactor) {
+  const inPool = pool.i || {};
+  let openOnly = 0;
+  for (const [itemID, entry] of Object.entries(scaled.i)) {
+    if (!inPool[itemID]) {
+      openOnly = Math.max(openOnly, entry["1"]);
+    }
+  }
+  const pc = Math.max(0, Math.min(Math.round(pool.c * factor), scaled.c - openOnly));
+  const i = {};
+  for (const [itemID, entry] of Object.entries(inPool)) {
+    const cell = scaled.i[itemID] || { 1: 0, 2: 0 };
+    const p1 = Math.min(Math.max(Math.round(entry["1"] * factor), cell["1"] - (scaled.c - pc)), cell["1"], pc);
+    const low = Math.max(p1, cell["2"] - MAX_PIECES * (cell["1"] - p1));
+    const high = Math.min(MAX_PIECES * p1, cell["2"] - (cell["1"] - p1));
+    const p2 = Math.min(Math.max(Math.round(entry["2"] * factor), low), high);
+    if (p1 > 0 || p2 > 0) {
+      i[itemID] = { 1: p1, 2: p2 };
+    }
+  }
+  return { c: pc, ...scalePoolMisses(pool, missFactor, scaled.m, scaled.u || 0), i };
+}
+
 function scaleCell(cell, factor, missFactor = factor) {
   const bonus = cell.q ? scaleBonusCell(cell, factor, missFactor) : null;
   const c = bonus ? bonus.c : Math.round(cell.c * factor);
@@ -722,12 +1114,16 @@ function scaleCell(cell, factor, missFactor = factor) {
     // The pool part and open water are scaled apart and i is their sum, so open water keeps the cell rules after
     // rounding (checkCell): rounding c, p.c and i on their own can leave more open catches of an item than of all.
     const poolCatches = Math.min(Math.round(cell.p.c * factor), c);
-    scaled.p = { c: poolCatches, i: scaleItems(cell.p.i, factor, poolCatches) };
+    scaled.p = { c: poolCatches, ...scalePoolMisses(cell.p, missFactor, m, u),
+      i: scaleItems(cell.p.i, factor, poolCatches) };
     scaled.i = Object.fromEntries(Object.entries(scaled.p.i).map(([itemID, e]) => [itemID, { 1: e["1"], 2: e["2"] }]));
     for (const [itemID, entry] of Object.entries(scaleItems(openItems(cell), factor, c - poolCatches))) {
       const pool = scaled.i[itemID] || { 1: 0, 2: 0 };
       scaled.i[itemID] = { 1: pool["1"] + entry["1"], 2: pool["2"] + entry["2"] };
     }
+  }
+  if (bonus && cell.p) {
+    scaled.p = scalePoolBeside(cell.p, scaled, factor, missFactor);
   }
   if (cell.px !== undefined) {
     const casts = cell.c + cell.m;
@@ -818,8 +1214,16 @@ function sumContributions(store) {
       }
       addItems(sum.i, cell.i);
       if (cell.p) {
-        sum.p = sum.p || { c: 0, i: {} };
+        // Misses and cut casts summed only while every pool part has them (an older build's has none, research R17).
+        sum.p = sum.p || { c: 0, m: 0, u: 0, i: {} };
         sum.p.c += cell.p.c;
+        if (sum.p.m !== undefined && cell.p.m !== undefined) {
+          sum.p.m += cell.p.m;
+          sum.p.u += cell.p.u || 0;
+        } else {
+          delete sum.p.m;
+          delete sum.p.u;
+        }
         addItems(sum.p.i, cell.p.i);
       }
       for (const [areaID, count] of Object.entries(cell.a || {})) {
@@ -852,9 +1256,10 @@ function sumContributions(store) {
         addItems(total.i, part.i);
       }
     }
+    if (sum.p && !(sum.p.u > 0)) {
+      delete sum.p.u;
+    }
     if (sum.q) {
-      // A pool part beside bonus parts: their overlap is not in the data (research R15 of spec 020).
-      delete sum.p;
       for (const [mask, total] of Object.entries(sum.q)) {
         const part = { c: total.c, m: total.m, ...(total.u > 0 ? { u: total.u } : {}), k: total.players.size,
           i: total.i };
@@ -1157,9 +1562,11 @@ function cellLines(key, cell) {
       "        ", " },"));
   }
   const items = itemParts(cell.i);
-  // The Luremaster part (spec 028) comes last, so the cell's closing moves after it.
+  // The parts follow i in the order q, p, l (spec 020, 040, 028); the last one closes the cell.
   const talent = cell.l && Object.keys(cell.l).length > 0;
+  const pool = cell.p !== undefined;
   const end = talent ? "," : " },";
+  const qEnd = pool ? "," : end;
   if (cell.q) {
     // The camp bonus parts (spec 020), keyed by the mask as a string: q = { ["1"] = { c, m, [x, r,] k, i } }.
     lines.push(...wrap("      i = {", items, "        ", " },"));
@@ -1180,13 +1587,20 @@ function cellLines(key, cell) {
       lines.push(...wrap(`        ["${mask}"] = { ${head.join(", ")}, i = {`, itemParts(part.i), "          ",
         " } },"));
     }
-    lines.push(`      }${end}`);
-  } else if (cell.p) {
-    lines.push(...wrap("      i = {", items, "        ", " },"));
-    lines.push(...wrap(`      p = { c = ${cell.p.c}, i = {`, itemParts(cell.p.i), "        ",
-      ` } }${end}`));
+    lines.push(`      }${qEnd}`);
   } else {
-    lines.push(...wrap("      i = {", items, "        ", ` }${end}`));
+    lines.push(...wrap("      i = {", items, "        ", pool ? " }," : ` }${end}`));
+  }
+  if (pool) {
+    // p = { c, [m, u,] i }: its misses since spec 040, u only above 0.
+    const head = [`c = ${cell.p.c}`];
+    if (cell.p.m !== undefined) {
+      head.push(`m = ${cell.p.m}`);
+    }
+    if (cell.p.u !== undefined && cell.p.u > 0) {
+      head.push(`u = ${cell.p.u}`);
+    }
+    lines.push(...wrap(`      p = { ${head.join(", ")}, i = {`, itemParts(cell.p.i), "        ", ` } }${end}`));
   }
   if (talent) {
     // l = { ["1"] = { c, i } }, keyed by the rank as a string.
@@ -1235,6 +1649,9 @@ function seedText(seed) {
     lines.push("  contest = {", `    map = ${seed.contest.map},`, `    grid = ${seed.contest.grid},`,
       ...(squares.length > 0 ? ["    squares = {", ...squares, "    },"] : ["    squares = {},"]), "  },");
   }
+  if (seed.pools) {
+    lines.push(...poolLines(seed.pools)); // spec 040: names, spots and the author's blocklist
+  }
   lines.push("}", "");
   return lines.join("\n");
 }
@@ -1266,7 +1683,8 @@ function loadStore(file) {
 
 // The two files a harvest writes, inside the output folder (the repository by default).
 const outputFiles = (outDir) => ({ seedFile: path.join(outDir, ADDON, SEED_FILE),
-  storeFile: path.join(outDir, "seed", "contributions.json") });
+  storeFile: path.join(outDir, "seed", "contributions.json"),
+  poolBlocklistFile: path.join(outDir, "seed", "pool-blocklist.json") });
 
 function writeFile(file, text) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -1290,7 +1708,7 @@ export function harvest(options = {}) {
     return { ok: true, report, bytes: Buffer.byteLength(text) };
   }
 
-  const { seedFile, storeFile } = outputFiles(outDir);
+  const { seedFile, storeFile, poolBlocklistFile } = outputFiles(outDir);
   const store = loadStore(storeFile);
   const previousText = fs.existsSync(seedFile) ? fs.readFileSync(seedFile, "utf8") : null;
   const previous = previousText && parseSeed(previousText);
@@ -1387,9 +1805,12 @@ export function harvest(options = {}) {
   const baseEpoch = Math.max(store.epoch, Number.isInteger(previous?.epoch) ? previous.epoch : 0);
   const seed = { epoch: baseEpoch + 1, built: now.toISOString().slice(0, 10), build: newest || "", absorbed,
     proofs, blocked: Object.fromEntries(Object.keys(store.blocked).map((id) => [id, true])), resets: store.resets,
-    cells, contest: contestSquares(store) };
+    cells, contest: contestSquares(store), pools: poolKnowledge(store, readPoolBlocklist(poolBlocklistFile)) };
   const text = seedText(seed);
   const bytes = Buffer.byteLength(text);
+  if (/[^\x00-\x7f]/.test(text)) {
+    return { ok: false, report: ["error: the seed is not ASCII; nothing was written"], bytes };
+  }
   // The same seed as the current file (apart from its epoch and date): nothing to release.
   const unchanged = previous && seedText({ ...seed, epoch: previous.epoch, built: previous.built }) === previousText;
 
@@ -1460,8 +1881,14 @@ export function parseArgs(argv) {
   const block = [];
   const unblock = [];
   let synthetic;
+  let poolCheck;
   for (let i = 0; i < argv.length; i += 1) {
-    if (argv[i] === "--reset") {
+    if (argv[i] === "--pool-check") {
+      poolCheck = argv[++i];
+      if (!poolCheck) {
+        return { error: "error: --pool-check needs a ForeverTDB export (objectID,uiMapID,x,y)" };
+      }
+    } else if (argv[i] === "--reset") {
       reset.push(argv[++i]);
     } else if (argv[i] === "--block") {
       const id = argv[++i];
@@ -1482,7 +1909,7 @@ export function parseArgs(argv) {
       files.push(path.resolve(argv[i]));
     }
   }
-  return { files, reset, block, unblock, synthetic };
+  return { files, reset, block, unblock, synthetic, poolCheck };
 }
 
 function main(argv) {
@@ -1491,7 +1918,13 @@ function main(argv) {
     console.error(args.error);
     return 1;
   }
-  const { files, reset, block, unblock, synthetic } = args;
+  const { files, reset, block, unblock, synthetic, poolCheck } = args;
+  if (poolCheck) {
+    const report = poolCheckReport(fs.readFileSync(poolCheck, "latin1"),
+      fs.readFileSync(path.join(ROOT, ADDON, SPOTS_FILE), "latin1"));
+    report.forEach((line) => console.log(line));
+    return 0;
+  }
   // The accounts come from WOW_ADDONS_DIR; with friends' files only, it may be left unset.
   const dir = synthetic ? null : addonsDir({ optional: files.length > 0 });
   const result = harvest({ addonsDir: dir, files, reset, block, unblock, synthetic });

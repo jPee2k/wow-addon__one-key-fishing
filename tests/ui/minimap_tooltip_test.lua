@@ -6,6 +6,7 @@
 local recorded, wrapped, coloured, events
 GameTooltip = {
     SetOwner = function() recorded, wrapped, coloured, events = {}, {}, {}, { "owner" } end,
+    GetOwner = function() end, -- read by UI/PoolMapLayer.lua's pins when they hide (spec 040)
     ClearLines = function() table.insert(events, "clear") end,
     AddLine = function(_, text, r, g, b, wrap)
         table.insert(recorded, text)

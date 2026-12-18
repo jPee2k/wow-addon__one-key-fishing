@@ -781,4 +781,19 @@ ns.AddTranslation("deDE", "Deutsch", function(L)
     L["Saturday"] = "Samstag"
     L["%d:%02d AM"] = "%d:%02d AM"
     L["%d:%02d PM"] = "%d:%02d PM"
+
+    -- Fishing pools (spec 040)
+    L["Fishing pools"] = "Fischschwärme"
+    L["Fishing pool notices"] = "Hinweise zu Fischschwärmen"
+    L["Hover a fishing pool with the mouse before you cast: its catches are then counted apart."] =
+        "Fahre vor dem Auswerfen mit der Maus über einen Fischschwarm: Seine Fänge werden dann getrennt gezählt."
+    L["Fishing pool nearby: %s"] = "Fischschwarm in der Nähe: %s"
+    L["This zone has fishing pools."] = "In dieser Zone gibt es Fischschwärme."
+    L["This subzone has fishing pools."] = "In diesem Teilgebiet gibt es Fischschwärme."
+    L["This spot has fishing pools."] = "An dieser Stelle gibt es Fischschwärme."
+    L["Show fishing pools on the maps"] = "Fischschwärme auf den Karten zeigen"
+    L["Fishing pools: %d spots"] = "Fischschwärme: %d Stellen"
+    L["Nearest fishing pool"] = "Nächster Fischschwarm"
+    L["Confirmed by players"] = "Von Spielern bestätigt"
+    L["Possible spot"] = "Mögliche Stelle"
 end)

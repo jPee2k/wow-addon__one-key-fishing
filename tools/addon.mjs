@@ -20,18 +20,19 @@ export const ROOT_EXTRAS = ["LICENSE", "CHANGELOG.md"];
 
 // The addon's folders, one per area of docs/architecture/ (and of tests/); every TOC file is under one of them.
 export const ADDON_FOLDERS = [
-  "Core", "Locales", "GameData", "Fishing", "Catch", "CatchDB", "Exchange", "Catalog", "Contest", "UI",
+  "Core", "Locales", "GameData", "Fishing", "Catch", "Pools", "CatchDB", "Exchange", "Catalog", "Contest", "UI",
 ];
 // The layers (docs/architecture/core.md, "Layers"): a file may use the module tables (`ns.<Name>`) of its own
 // layer and the ones below. Core/Commands.lua is the entry that may open a window, so it sees everything;
 // Core/Debug.lua reports on every module but the UI. What a file defines counts with its folder.
 export const LAYERS = {
-  Core: 0, Locales: 0, GameData: 0, Fishing: 1, Catch: 1, CatchDB: 2, Exchange: 2, Catalog: 2, Contest: 2, UI: 3,
+  Core: 0, Locales: 0, GameData: 0, Fishing: 1, Catch: 1, Pools: 1, CatchDB: 2, Exchange: 2, Catalog: 2, Contest: 2,
+  UI: 3,
 };
 export const ENTRY_LAYERS = { "Core/Commands.lua": 3, "Core/Debug.lua": 2 };
 // Frames are the UI's; outside UI/ only these make one: the event frame, the secure button and its state handler
 // (the controller must own them) and the scanning tooltip.
-export const FRAMES_OUTSIDE_UI = ["Core/Core.lua", "Fishing/Action.lua", "Fishing/Gear.lua"];
+export const FRAMES_OUTSIDE_UI = ["Core/Core.lua", "Fishing/Action.lua", "Fishing/Gear.lua", "Pools/Hover.lua"];
 // Files the tools name on their own (paths inside the addon folder, forward slashes).
 export const LOCALES_DIR = "Locales";
 export const BASE_LOCALE = "Locales/enUS.lua";
@@ -179,7 +180,7 @@ export function privateProblems(text, folder, folderOf) {
 // its subject, never a module of that folder (`fishing/lure_skill_test.lua`, not `fishing/bags_test.lua`).
 export const TEST_FOLDERS = {
   core: "Core", fishing: "Fishing", catch: "Catch", catchdb: "CatchDB", catalog: "Catalog", exchange: "Exchange",
-  ui: "UI", gamedata: "GameData", contest: "Contest",
+  ui: "UI", gamedata: "GameData", contest: "Contest", pools: "Pools",
 };
 const TEST_NAME_MESSAGE = "test named after a module of its area; name its subject (docs/development.md)";
 // testPath: relative to tests/ with forward slashes; moduleFiles(folder): the .lua base names of an addon folder.

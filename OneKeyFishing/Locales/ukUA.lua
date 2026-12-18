@@ -758,4 +758,19 @@ ns.AddTranslation("ukUA", "Українська", function(L)
     L["Saturday"] = "субота"
     L["%d:%02d AM"] = "%d:%02d дп"
     L["%d:%02d PM"] = "%d:%02d пп"
+
+    -- Fishing pools (spec 040)
+    L["Fishing pools"] = "Рибні косяки"
+    L["Fishing pool notices"] = "Сповіщення про косяки"
+    L["Hover a fishing pool with the mouse before you cast: its catches are then counted apart."] =
+        "Перед закиданням наведіть мишу на косяк: тоді його улов рахується окремо."
+    L["Fishing pool nearby: %s"] = "Косяк поруч: %s"
+    L["This zone has fishing pools."] = "У цій зоні є рибні косяки."
+    L["This subzone has fishing pools."] = "У цій підзоні є рибні косяки."
+    L["This spot has fishing pools."] = "У цьому місці є рибні косяки."
+    L["Show fishing pools on the maps"] = "Показувати косяки на мапах"
+    L["Fishing pools: %d spots"] = "Косяки, місць: %d"
+    L["Nearest fishing pool"] = "Найближчий косяк"
+    L["Confirmed by players"] = "Підтверджено гравцями"
+    L["Possible spot"] = "Можливе місце"
 end)

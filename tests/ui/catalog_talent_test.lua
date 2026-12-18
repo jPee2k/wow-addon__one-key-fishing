@@ -34,10 +34,11 @@ local function listRow(itemID)
     end
 end
 
-test("the button shows after Source with talent data", function()
+test("the button shows with talent data at the start of row C, below Water and Kinds", function()
     assert(tab.talentButton:IsShown(), "shown")
     eq(tab.talentButton:GetText(), L["Luremaster: Off"], "off")
-    eq(tab.talentButton.points[1][2], tab.sourceButton, "after Source")
+    eq(tab.talentButton.points[1][1], "TOPLEFT", "at the row's start")
+    eq(tab.talentButton.points[1][3], -140, "row C (spec 040: four buttons did not fit in row B)")
 end)
 
 test("a row that came as an extra carries the talent tag and its tooltip line", function()

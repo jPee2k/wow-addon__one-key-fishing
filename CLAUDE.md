@@ -20,7 +20,9 @@ such as `Core/Core.lua` or `Locales/enUS.lua` are inside `OneKeyFishing/`, which
   after a `/reload`, a login) and may finish after the game's answer (or the end of the wait for it), a cast, a fight,
   a revival or a login; nothing else starts one. In a fight the weapons come back only on the player's press of the
   toggle key, through the addon's secure button (the game's own equip command); the addon never ends a cast itself.
-- **By ID, never by name.** The game client can run in any language, so game data is matched by ID.
+- **By ID, never by name.** The game client can run in any language, so game data is matched by ID. Exception
+  (constitution 1.10.0): a world object the game gives no ID for (a fishing pool) may be recognised by its localized
+  name, turned at once into its ID through a name table.
 - **English is the development language.** Code, identifiers, comments, documentation (`README.md`, `docs/`,
   `specs/`, `CHANGELOG.md`, this file), commit messages, branch names and pull requests are in English, whatever
   language the conversation with the author is in. Exceptions: the translations (`Locales/<code>.lua`) and
@@ -36,7 +38,7 @@ such as `Core/Core.lua` or `Locales/enUS.lua` are inside `OneKeyFishing/`, which
   `/dump`) is at most 255 characters, the chat line's limit (a longer one is cut and fails): count it with a tool
   before giving it, and split a longer one into several. Code built on an assumption only the game can
   confirm carries `-- VERIFY(<id>): <what>`, explained in the feature's `verification.md` (features 001 to 006,
-  008, 009, 013, 016, 018, 019, 020, 022, 024, 025, 026, 027, 028, 029, 030, 031, 032, 033, 034, 035, 036, 037, 038 and 039 have one); a marker is removed only after the author confirms the behaviour in game, or when the
+  008, 009, 013, 016, 018, 019, 020, 022, 024, 025, 026, 027, 028, 029, 030, 031, 032, 033, 034, 035, 036, 037, 038, 039 and 040 have one); a marker is removed only after the author confirms the behaviour in game, or when the
   author accepts the assumption without a check (its `verification.md` row then says "Accepted" and what happens
   if it is wrong). A marker whose code is removed is withdrawn: its `verification.md` row says "Withdrawn" and why
   (V116 and V117 of spec 038).
@@ -95,7 +97,7 @@ area, the same areas as `docs/architecture/` and `tests/`. The layers, the rule 
 |---|---|---|
 | below 0 | `Libs/`: third-party libraries (LibStub, LibAHTab), loaded first, outside the layer rule | their own globals only |
 | 0 Core | `Core/`, `Locales/`, `GameData/` | nothing above: no module of an area |
-| 1 Game | `Fishing/`, `Catch/` | layers 0-1 |
+| 1 Game | `Fishing/`, `Catch/`, `Pools/` | layers 0-1 |
 | 2 Data | `CatchDB/`, `Exchange/`, `Catalog/`, `Contest/` | layers 0-2 |
 | 3 View | `UI/` | everything |
 
@@ -111,7 +113,7 @@ folder only for a new area, with its document in `docs/architecture/` and its fo
 | `Libs/LibStub/LibStub.lua`, `Libs/LibAHTab/LibAHTab.lua` (first) | third-party, unchanged (`Libs/README.md`): LibAHTab adds the auction house's Fish tab without the game's tab functions (spec 038) | [core.md](docs/architecture/core.md) |
 | `Core/Localization.lua` (after `Libs/`) | `ns.L`, the translation registry, language resolution | [core.md](docs/architecture/core.md) |
 | `Locales/*.lua` | `enUS.lua` (the keys), then one complete translation per language, before `Core/Core.lua` | [core.md](docs/architecture/core.md) |
-| `GameData/*.lua` (`FishingSpells`, `FishingRanks`, `NpcNames`, `Bobber`, `Lures`, `LureEnchants`, `LureHats`, `Luremaster`, `CampBonuses`, `FishedQuestItems`, `FishedContainers`, `AuctionUnanswered`, `ItemKinds`, `FishingPoles`, `EquipSlots`, `Icons`, `SoundKits`, `Continents`, `ZoneLevels`, `ZoneFactions`, `TownFactions`, `Extravaganza`) | the game data model `ns.GameData`, one file per entity, data only, before `Core/Core.lua` | [game-data.md](docs/architecture/game-data.md) |
+| `GameData/*.lua` (`FishingSpells`, `FishingRanks`, `NpcNames`, `Bobber`, `Lures`, `LureEnchants`, `LureHats`, `Luremaster`, `CampBonuses`, `FishedQuestItems`, `FishedContainers`, `AuctionUnanswered`, `ItemKinds`, `FishingPoles`, `EquipSlots`, `Icons`, `SoundKits`, `Continents`, `ZoneLevels`, `ZoneFactions`, `TownFactions`, `Extravaganza`, `Pools`, `PoolNames`, `PoolSpots`) | the game data model `ns.GameData`, one file per entity, data only, before `Core/Core.lua` | [game-data.md](docs/architecture/game-data.md) |
 | `Core/Core.lua` | events, the message bus `ns.On` / `ns.Fire`, each handler run through `ns.Safe` (the error log, also the actions the game blocked: `ns.RecordEntry`, `ns.NoteMenu`), chat output and popups, saved variables and migrations, the slash dispatcher | [core.md](docs/architecture/core.md) |
 | `Core/Data.lua` | shared helpers (the Fishing spell and bobber checks, the aura restriction, bag iterator, names and the own name, text folding, base32, SHA-256, rolling counts) | [core.md](docs/architecture/core.md) |
 | `Core/MapPin.lua` | the game's map pin with its tracking (the minimap's arrow; the map stays closed), and chat map links: every pin of the addon (the next rank, the catalog) | [core.md](docs/architecture/core.md) |
@@ -125,14 +127,15 @@ folder only for a new area, with its document in `docs/architecture/` and its fo
 | `Fishing/Luremaster.lua` | the Luremaster talent (spec 028): its rank, the lure on the pole by enchant ID, each cast's state, the sort of a catch's slots into the base, the camp's and the talent's extras, the notice without a lure | [fishing-mode.md](docs/architecture/fishing-mode.md) |
 | `Catch/Stats.lua`, `Catch/Receipt.lua` | statistics (one module, `ns.Stats`): the counts and the time; the receipt (spec 035): each catch's value recorded at its moment, open catches that take the first fresh auction price once, the snapshot of the older catches | [catch-and-stats.md](docs/architecture/catch-and-stats.md) |
 | `Fishing/Sound.lua` | the fishing sounds (bell, hook, rare loot) of the "Sound effects" page, their volume (files under `Media/Sounds/`), silent in fights; the warning sound of a red notice (spec 034: the game's sound kit, its own switch); the page's game audio settings are rows of `Fishing/Mode.lua` | [fishing-mode.md](docs/architecture/fishing-mode.md) |
-| `CatchDB/SeedData.lua`, `CatchDB/CatchDB.lua`, `CatchDB/Checks.lua`, `CatchDB/Index.lua`, `CatchDB/Views.lua`, `CatchDB/Events.lua` | the catch database (one module, `ns.CatchDB`): the seed; places, the own record and its chain; checks of others' records; the indexes; sums and queries; the game's events | [catch-db.md](docs/architecture/catch-db.md) |
+| `Pools/Knowledge.lua`, `Pools/Hover.lua`, `Pools/Judge.lua` | the fishing pools (one module `ns.Pools`, spec 040): the kinds by mask, the name tables (bundled, learned, shared) and the learning, the spots (bundled, shared, own) and the own points, the record's knowledge `k`; the poll of the name under the mouse in fishing mode (its frame listed in `tools/addon.mjs`), the hover, the tip and the "pool nearby" notice; each cast's judgment (certain, hover, geometry, sticky, open) before `CatchDB` settles it | [pools.md](docs/architecture/pools.md) |
+| `CatchDB/SeedData.lua`, `CatchDB/CatchDB.lua`, `CatchDB/Checks.lua`, `CatchDB/Index.lua`, `CatchDB/Views.lua`, `CatchDB/Events.lua`, `CatchDB/Pools.lua` | the catch database (one module, `ns.CatchDB`): the seed; places, the own record and its chain; checks of others' records; the indexes; sums and queries; the game's events; the other players' pool knowledge counted by 3 players and pushed to `Pools.SetShared` (spec 040) | [catch-db.md](docs/architecture/catch-db.md) |
 | `Exchange/Comm.lua`, `Exchange/CommReceive.lua`, `Exchange/Channel.lua`, `Exchange/Share.lua`, `Exchange/ShareNode.lua`, `Exchange/ShareProtocol.lua`, `Exchange/ShareGame.lua`, `Exchange/ShareTransfer.lua` | the catch exchange: transport (`ns.Comm`: sending, receiving); the hidden public channel (`Channel.AVAILABLE`, the kill switch; on since spec 016); one module `ns.Share` in five files: the store and codec, the protocol node, the messages and merges, the game node and state (with the session rules), the import and export (spec 027) | [exchange.md](docs/architecture/exchange.md) |
 | `Catalog/Catalog.lua` | the catch catalog: the index across every map in frame steps, item names and search, places, spots (their pin through `Core/MapPin.lua`) and their subzone groups (`GroupSpots`), tooltip lines, the item kinds and the kind choice, the list's order | [catalog.md](docs/architecture/catalog.md) |
 | `Catalog/BestCatches.lua` | the Best catches list (`ns.BestCatches`, spec 036): the character's own catch of a bucket (all time or the session) without junk, in one of three orders (quality, price per piece when caught, the catalog's chance), the saved order and bucket | [catalog.md](docs/architecture/catalog.md) |
 | `Catalog/BestPlaces.lua` | the best places (`ns.BestPlaces`, specs 024 and 026): gold per hour, the top 10 zones in frame steps, a zone's subzones and spots, zone levels and factions from `GameData`, continents from the map data, the character's Safe for me (level and faction; the other faction's towns, `HostileTown`, spec 037) and continent | [catalog.md](docs/architecture/catalog.md) |
 | `Contest/Schedule.lua`, `Contest/Progress.lua`, `Contest/Notices.lua`, `Contest/Map.lua` | the Stranglethorn Fishing Extravaganza helper (one module `ns.Contest`, spec 025): the realm's clock, the schedule with the calendar's correction, the texts and switches, the saved state; the Tastyfish count, the pace, the title, the checklist; the notices and their once, the winners heard, the toasts of 40 (with the pin on Riggle), a rare fish and the win; the contest map from the seed and `CatchDB.EachCountedRecord`, its bands and the places | [contest.md](docs/architecture/contest.md) |
 | `UI/Widgets.lua`, `UI/CopyWindow.lua`, `UI/Indicator.lua`, `UI/Toast.lua`, `UI/CatchHere.lua`, `UI/PlaceList.lua`, `UI/CatalogTab.lua`, `UI/BestPlacesTab.lua`, `UI/StatsCompact.lua`, `UI/StatsFrame.lua`, `UI/AuctionTab.lua`, `UI/ShareNotice.lua` | the frame helpers (also the radio and checkbox menus, the tabs below a window (spec 025), the skill range label, the scan button state and the price summary lines), copy window, indicator, toast (three kinds of notice, its own place and the placement mode, `ns.Toasts`, spec 034), the three-level place list with pins (both place tabs), the statistics window's tabs (what can be caught here, the catalog, the best places), its compact view of the session (spec 036: fold, saved place, opened with fishing mode) and the window, the auction house's Fish tab (spec 038: a tab made with LibAHTab, its panel with the scan, its setting `settings.auctionTab`; never selected by the addon, no game tab function on the window), the one-time notice about the exchange | [ui.md](docs/architecture/ui.md) |
-| `UI/ContestMapLayer.lua`, `UI/ContestWindow.lua` | the Extravaganza's catch areas on the world map, the battlefield map and the minimap (a data provider and a minimap overlay, the texture of `npm run textures`); its window (tabs "Contest" and "Guide", opened by the player only: the minimap menu, `/okf event`, the chat line's link) (spec 025) | [ui.md](docs/architecture/ui.md) |
+| `UI/ContestMapLayer.lua`, `UI/PoolMapLayer.lua`, `UI/ContestWindow.lua` | the Extravaganza's catch areas on the world map, the battlefield map and the minimap (a data provider and a minimap overlay, the texture of `npm run textures`; the minimap's math `ns.MinimapView` / `ns.MinimapOffset` of `UI/Widgets.lua`, shared); the fishing pools' spots on the same maps (spec 040: item icons, faint ones dimmed, the world map's tooltip, `settings.poolMap`); the contest window (tabs "Contest" and "Guide", opened by the player only: the minimap menu, `/okf event`, the chat line's link) (spec 025) | [ui.md](docs/architecture/ui.md) |
 | `Core/Debug.lua` | the `/okf debug` report | [core.md](docs/architecture/core.md) |
 | `UI/Settings.lua`, `UI/TransferPage.lua`, `UI/ContestSettings.lua`, `UI/ItemHooks.lua`, `UI/Minimap.lua` | settings pages (`SettingsUI.AddPage` for pages of other files; "Notifications", spec 034), the "Import and export" page (spec 027), the "Extravaganza" page (spec 025, the last one), item hooks and tooltips (Alt+Click with the left button, its switch `settings.gearAltClick` on the "Fishing gear" page, spec 039), the minimap button | [ui.md](docs/architecture/ui.md) |
 | `Core/Commands.lua` (last) | `ns.COMMANDS`: every slash command, sorted, English descriptions | [core.md](docs/architecture/core.md) |
@@ -197,6 +200,13 @@ Cross-module rules:
   `CatchDB/Events.lua`, `UI/Toast.lua` ask for the cast `FISH_MISSED` names), never sent in a message. A cell's cut
   count `u` is inclusive in `m` (and in each `q` part, keyed like `q`), written only once above 0; the honest misses
   are `m - u`, and nothing else that reads `m` changes (the seq and record checks, weights, pace).
+- Whether a cast went into a fishing pool (spec 040) is asked from `ns.Pools.IsPoolCast(castID)` / `CastJudgment`
+  (`CatchDB/CatchDB.lua` asks for the cast it settles; `Pools/Judge.lua` loads before `CatchDB/` and judges it in its
+  own `FISH_CAUGHT` / `FISH_MISSED`), never sent in a message. A cell's pool part `p = { c, m, u, i }` is inclusive
+  (already in `c`, `m`, `u`, `i`), beside a camp part `q` (a cast may be in both; no view combines them). A pool's
+  localized name lives only in the name tables (`GameData.PoolNames`, `db.pools.names`, the shared names) and becomes
+  object IDs at once (constitution 1.10.0); everything after the lookup is by ID. The other players' pool knowledge
+  reaches `ns.Pools` only through `Pools.SetShared`, called by `CatchDB/Pools.lua` (3 players, the seed's blocklist).
 - A catch's loot is sorted by `ns.Luremaster.Sort(items, castID)` (spec 028; `Catch/Stats.lua` and
   `CatchDB/Events.lua` ask for the cast they settle and get one answer), never sent in a message. A cell's talent part
   `l` is exclusive (the talent's extras are only there, outside `c`, `i` and `q`), keyed by the rank as a string
@@ -250,6 +260,10 @@ Messages (`ns.Fire` -> `ns.On`; a new one must be listed here):
   other players', or the own one a roll kept; or sharing was switched), `SHARE_PAUSE` (Comm's pause reason or nil)
 - `CHANNEL_STATE` (state, index, joins: the hidden public channel's state changed, Channel.lua; joins counts the
   joins started this session, so a new one tells a join from the end of a pause)
+- `POOL_NOTICE` (text, tip: the fishing pools' tip, once per session, `tip` true, or "Fishing pool nearby",
+  `Pools/Hover.lua`, spec 040, which checks `settings.poolNotices` first; `UI/Toast.lua` shows a default toast, the
+  tip's as long as a warning's), `POOLS_CHANGED` (the pool knowledge changed: a learned name, an own point, the shared
+  tables; the map layer, the pools line and the best places redraw)
 
 ## Forever API
 
@@ -262,6 +276,9 @@ go there.
 - `C_Item.EquipItemByName` fails silently while casting or channeling.
 - The bobber is unit `softinteract` (name and GUID) with no nameplate; `UnitExists` is false for it. In an instance
   its GUID is a secret value: check `ns.IsSecret` before reading it (`IsBobberTargeted` then answers unknown).
+- A fishing pool has no ID for an addon: its world cursor tooltip is the localized name only (no `id`, no `guid`,
+  also during the channel), `softinteract` is never a pool, there is no Find Fish. `UnitPosition("player")` gives
+  the server's X and Y, which with `GetPlayerFacing()` meet the emulators' spawn points (2026-12-17, spec 040).
 - The Fishing skill comes from `GetProfessions()` and `GetProfessionInfo` (skillLine 356).
 - Key bindings on punctuation keys break when the Windows keyboard language is switched.
 - `RaidNotice_AddMessage` exists only as a deprecation fallback (`Blizzard_DeprecatedRaidWarning`, loaded with the

@@ -199,7 +199,7 @@ ns.AddTranslation("frFR", "Français", function(L)
     L["Nothing caught: little data"] = "Rien de pêché : peu de données"
     L["Source: %s"] = "Source : %s"
     L["All"] = "Tout"
-    L["Only mine"] = "Seulement les miennes"
+    L["Only mine"] = "Les miennes"
     L["%d catches"] = "%d prises"
     L["1 catch"] = "1 prise"
     L["Nothing caught: %s"] = "Rien de pêché : %s"
@@ -788,4 +788,19 @@ ns.AddTranslation("frFR", "Français", function(L)
     L["Saturday"] = "samedi"
     L["%d:%02d AM"] = "%d:%02d AM"
     L["%d:%02d PM"] = "%d:%02d PM"
+
+    -- Fishing pools (spec 040)
+    L["Fishing pools"] = "Bancs de poissons"
+    L["Fishing pool notices"] = "Avis sur les bancs de poissons"
+    L["Hover a fishing pool with the mouse before you cast: its catches are then counted apart."] =
+        "Survolez un banc de poissons avec la souris avant de lancer : ses prises sont alors comptées à part."
+    L["Fishing pool nearby: %s"] = "Banc de poissons à proximité : %s"
+    L["This zone has fishing pools."] = "Cette zone a des bancs de poissons."
+    L["This subzone has fishing pools."] = "Cette sous-zone a des bancs de poissons."
+    L["This spot has fishing pools."] = "Cet endroit a des bancs de poissons."
+    L["Show fishing pools on the maps"] = "Afficher les bancs de poissons sur les cartes"
+    L["Fishing pools: %d spots"] = "Bancs de poissons : %d emplacements"
+    L["Nearest fishing pool"] = "Banc de poissons le plus proche"
+    L["Confirmed by players"] = "Confirmé par des joueurs"
+    L["Possible spot"] = "Emplacement possible"
 end)

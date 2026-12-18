@@ -76,3 +76,36 @@ test("every view takes the filter, and Query's cache tells the waters apart", fu
     end
     eq(CatchDB.QueryMap(1415, filter("pool")).catches, 30, "25 + 5")
 end)
+
+-- Spec 040 (research R17): a pool part with misses splits them; a part of an older build (no m) leaves the miss rate
+-- unknown under a water filter.
+test("pool parts with misses: Pools has p.m, Open water the rest, each with a miss rate", function()
+    local pooled = catch_cell(60, 12, { [FISH] = { 40, 40 }, [OIL] = { 20, 25 } })
+    pooled.k, pooled.u = 2, 4
+    pooled.p = { c = 25, m = 5, u = 1, i = { [FISH] = { 10, 10 }, [OIL] = { 15, 20 } } }
+    ns.SeedData = { epoch = 2, absorbed = {}, resets = {}, cells = { ["1415:3:47"] = pooled } }
+    ns.Fire("SHARED_DATA_CHANGED")
+    local pool = CatchDB.Query(1415, "47", filter("pool", 3))
+    local open = CatchDB.Query(1415, "47", filter("open", 3))
+    local all = CatchDB.Query(1415, "47", filter("all", 3))
+    eq(pool.misses, 4, "the pool's honest misses: 5 - 1")
+    eq(open.misses, 4, "open water's: 7 - 3")
+    eq(all.misses, 8)
+    near(pool.missRate, 4 / (25 + 4), "the pool's miss rate")
+    near(open.missRate, 4 / (36 + 4), "open water's (and the first test's own catch on the map)")
+    eq(pool.missLittleData, true, "29 casts: little data by the filtered counts")
+end)
+
+test("a scope with a part of an older build gives no miss rate under a water filter", function()
+    -- 60 pool and 60 open catches in each: the spot is the scope under both filters.
+    local new = catch_cell(120, 12, { [FISH] = { 120, 120 } })
+    new.k, new.p = 2, { c = 60, m = 5, i = { [FISH] = { 60, 60 } } }
+    local old = catch_cell(120, 12, { [FISH] = { 120, 120 } })
+    old.k, old.p = 2, { c = 60, i = { [FISH] = { 60, 60 } } }
+    ns.SeedData = { epoch = 3, absorbed = {}, resets = {}, cells = { ["1415:3:47"] = new, ["1415:3:48"] = old } }
+    ns.Fire("SHARED_DATA_CHANGED")
+    assert(CatchDB.Query(1415, "47", filter("pool", 3)).missRate, "the new part alone")
+    eq(CatchDB.Query(1415, "48", filter("pool", 3)).missRate, nil, "the old part")
+    eq(CatchDB.Query(1415, "48", filter("open", 3)).missRate, nil, "nor its open water")
+    assert(CatchDB.Query(1415, "48", filter("all", 3)).missRate, "everywhere has it")
+end)

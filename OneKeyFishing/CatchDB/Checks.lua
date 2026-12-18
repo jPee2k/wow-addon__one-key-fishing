@@ -237,6 +237,19 @@ local function CheckCell(cell)
         if type(cell.p) ~= "table" or not IsCount(cell.p.c) or cell.p.c > cell.c then
             return false, "the pool part does not fit the totals"
         end
+        -- Its misses and cut casts (spec 040, data-model.md): m within the cell's (absent in a part of an older
+        -- build), u within the part's misses and the cell's cut casts, and open water's cut casts within its misses.
+        local poolMisses, poolCut = cell.p.m, cell.p.u
+        if poolMisses ~= nil and not (IsCount(poolMisses) and poolMisses <= cell.m) then
+            return false, "the pool part's misses do not fit the totals"
+        end
+        if poolCut ~= nil and not (IsCount(poolCut) and poolCut <= (poolMisses or 0) and poolCut <= (cell.u or 0)) then
+            return false, "the pool part's cut casts do not fit its misses"
+        end
+        -- Open water's cut casts within its misses, an absent p.u counting as 0 (an older part has neither m nor u).
+        if poolMisses ~= nil and (cell.u or 0) - (poolCut or 0) > cell.m - poolMisses then
+            return false, "the pool part's cut casts do not fit its misses"
+        end
         ok, reason = CheckItems(cell.p.i, cell.p.c)
         if not ok then
             return false, reason
@@ -259,6 +272,77 @@ local function CheckCell(cell)
     end
     return CheckBonusParts(cell)
 end
+
+---------------------------------------------------------------------------
+-- The pool knowledge k (spec 040, data-model "The record's knowledge k")
+---------------------------------------------------------------------------
+local MAX_MAP_ID = 2147483647
+
+-- True for a list (keys 1..n only).
+local function IsList(value)
+    if type(value) ~= "table" then
+        return false
+    end
+    local count = 0
+    for key in pairs(value) do
+        count = count + 1
+        if type(key) ~= "number" or key < 1 or key ~= math.floor(key) then
+            return false
+        end
+    end
+    return count == #value
+end
+
+local function IsWhole(value, low, high)
+    return type(value) == "number" and value >= low and value <= high and value == math.floor(value)
+end
+
+-- A list of at least one object ID, whole numbers (an ID this version does not know, and more IDs than it keeps, are
+-- valid here: CleanRecord drops them).
+local function IsIDs(ids)
+    if not (IsList(ids) and #ids >= 1) then
+        return false
+    end
+    for _, id in ipairs(ids) do
+        if not IsWhole(id, 1, MAX_MAP_ID) then
+            return false
+        end
+    end
+    return true
+end
+
+-- True, or false and the reason, for a record's k: absent, or n and s lists and each entry of the right shape. Only
+-- the shape refuses the record: what a later version may widen (a locale, a longer name, more entries, IDs or
+-- visits than this version keeps) passes here, and Share.CleanKnowledge drops or cuts it, as an unknown object ID.
+local function CheckKnowledge(k)
+    if k == nil then
+        return true
+    end
+    if not (ns.Pools and ns.GameData.Pools) then
+        return true -- before a game restart after the update: Share.CleanKnowledge drops k, the record is kept
+    end
+    if type(k) ~= "table" then
+        return false, "the pool knowledge is not a table"
+    end
+    local names, points = k.n or {}, k.s or {}
+    if not (IsList(names) and IsList(points)) then
+        return false, "the pool knowledge's lists are not lists"
+    end
+    for _, entry in ipairs(names) do
+        if type(entry) ~= "table" or type(entry.l) ~= "string" or type(entry.t) ~= "string" or not IsIDs(entry.i)
+            or not IsWhole(entry.v, 1, math.huge) then
+            return false, "a pool name breaks the rules"
+        end
+    end
+    for _, entry in ipairs(points) do
+        if type(entry) ~= "table" or not IsWhole(entry.m, 1, MAX_MAP_ID) or not IsWhole(entry.x, 0, 10000)
+            or not IsWhole(entry.y, 0, 10000) or not IsIDs(entry.i) or not IsWhole(entry.v, 1, math.huge) then
+            return false, "a pool point breaks the rules"
+        end
+    end
+    return true
+end
+P.CheckKnowledge = CheckKnowledge -- for the tests
 
 -- Casting per seq step (specs/004-public-channel-sync, research.md R9): the seq is bumped at most once a minute, on
 -- the first settled cast after it, so one step holds at most a minute plus two casts of casting. A record never holds
@@ -292,6 +376,10 @@ function CatchDB.CheckRecord(record)
     end
     if CatchDB.CountPlaces(record, MAX_RECORD_PLACES) > MAX_RECORD_PLACES then
         return false, "more than " .. MAX_RECORD_PLACES .. " places"
+    end
+    local knowledgeOK, knowledgeReason = CheckKnowledge(record.k) -- spec 040
+    if not knowledgeOK then
+        return false, knowledgeReason
     end
     local casts, seconds = 0, 0
     for build, cells in pairs(record.builds) do

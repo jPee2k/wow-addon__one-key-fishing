@@ -698,4 +698,19 @@ ns.AddTranslation("zhTW", "繁體中文", function(L)
     L["Saturday"] = "星期六"
     L["%d:%02d AM"] = "上午%d:%02d"
     L["%d:%02d PM"] = "下午%d:%02d"
+
+    -- Fishing pools (spec 040)
+    L["Fishing pools"] = "魚群"
+    L["Fishing pool notices"] = "魚群通知"
+    L["Hover a fishing pool with the mouse before you cast: its catches are then counted apart."] =
+        "拋竿前將滑鼠移到魚群上：其漁獲將分開計算。"
+    L["Fishing pool nearby: %s"] = "附近的魚群：%s"
+    L["This zone has fishing pools."] = "這個區域有魚群。"
+    L["This subzone has fishing pools."] = "這個子區域有魚群。"
+    L["This spot has fishing pools."] = "這個地點有魚群。"
+    L["Show fishing pools on the maps"] = "在地圖上顯示魚群"
+    L["Fishing pools: %d spots"] = "魚群：%d 個地點"
+    L["Nearest fishing pool"] = "最近的魚群"
+    L["Confirmed by players"] = "已由玩家確認"
+    L["Possible spot"] = "可能的地點"
 end)

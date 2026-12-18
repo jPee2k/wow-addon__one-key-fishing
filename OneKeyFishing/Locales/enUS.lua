@@ -662,3 +662,17 @@ L["Friday"] = true
 L["Saturday"] = true
 L["%d:%02d AM"] = true
 L["%d:%02d PM"] = true
+
+-- Fishing pools (spec 040)
+L["Fishing pools"] = true
+L["Fishing pool notices"] = true
+L["Hover a fishing pool with the mouse before you cast: its catches are then counted apart."] = true
+L["Fishing pool nearby: %s"] = true
+L["This zone has fishing pools."] = true
+L["This subzone has fishing pools."] = true
+L["This spot has fishing pools."] = true
+L["Show fishing pools on the maps"] = true
+L["Fishing pools: %d spots"] = true
+L["Nearest fishing pool"] = true
+L["Confirmed by players"] = true
+L["Possible spot"] = true

@@ -458,6 +458,11 @@ function BestPlaces.Zones(filter)
     for index = #list, TOP_ZONES + 1, -1 do
         list[index] = nil
     end
+    for _, zone in ipairs(list) do
+        -- The pools tag (spec 040, research R21), read at each call: the spots change without the zone's stamp.
+        zone.pools = (ns.Pools ~= nil and ns.Pools.HasSpots(zone.mapID))
+            or next(ns.CatchDB.PoolPlaces(zone.mapID)) ~= nil
+    end
     return list, "ready"
 end
 
@@ -522,9 +527,11 @@ function BestPlaces.Spots(mapID, filter)
         return cached.list, cached.note
     end
     local rows, dropped = {}, 0
+    local pooled = ns.CatchDB.PoolPlaces(mapID) -- the pools tag (spec 040): cells with pool catches
     for _, view in ipairs(cells) do
         local row = Numbers(view, ranking.bonus)
         row.cell, row.point, row.area, row.order = view.cell, view.point, view.area, view.cell
+        row.pools = pooled[view.cell] == true
         row.town = BestPlaces.HostileTown(row.area)
         if safe and row.town then
             dropped = dropped + 1
@@ -547,6 +554,9 @@ function BestPlaces.Spots(mapID, filter)
                 end
             end
             element.town = town
+            for _, spot in ipairs(element.spots) do
+                element.pools = element.pools or spot.pools
+            end
         end
     end
     local note = (#rows == 0 and dropped > 0) and "hostileTowns" or nil

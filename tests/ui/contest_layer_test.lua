@@ -28,8 +28,19 @@ local function shownTextures(owner)
     return list
 end
 
+-- The contest layer's provider and pin: the first ones (UI/ContestMapLayer.lua loads before UI/PoolMapLayer.lua, whose
+-- provider comes second, spec 040).
 local provider = world_map_providers[1]
 local pin = world_map_acquired[1]
+local CONTEST_PIN = "OneKeyFishingContestPinTemplate"
+
+local function contest_pins()
+    local count = 0
+    for _, acquired in ipairs(world_map_acquired) do
+        count = count + (acquired.pinTemplate == CONTEST_PIN and 1 or 0)
+    end
+    return count
+end
 
 local function near_color(texture, r, g, b, a, what)
     local c = texture.vertexColor
@@ -45,12 +56,13 @@ local function byX(list)
 end
 
 test("one provider at login, one pin, never acquired again", function()
-    eq(#world_map_providers, 1, "one provider")
-    eq(#world_map_acquired, 1, "one pin")
+    eq(pin.pinTemplate, CONTEST_PIN, "the contest's pin")
+    eq(#world_map_providers, 2, "one provider per layer")
+    eq(contest_pins(), 1, "one pin")
     provider:RefreshAllData()
     WorldMapFrame:ChangeMap(1434)
     WorldMapFrame:ResizeCanvas(1200, 800)
-    eq(#world_map_acquired, 1, "still one")
+    eq(contest_pins(), 1, "still one")
     eq(pin.frameLevelType, "PIN_FRAME_LEVEL_FOG_OF_WAR", "the fog's level")
 end)
 
@@ -78,10 +90,11 @@ end)
 
 test("the minimap: the areas within the view, around the player", function()
     ns.ContestLayer.Refresh()
-    local overlay
+    local overlay -- the first masked child of Minimap: the pools layer's comes later (spec 040)
     for _, frame in ipairs(frames) do
         if frame.parent == Minimap and frame.mask then
             overlay = frame
+            break
         end
     end
     assert(overlay, "the overlay")
@@ -137,8 +150,8 @@ end)
 test("the zone map gets its own provider when it loads", function()
     make_battlefield_map()
     fire("ADDON_LOADED", "Blizzard_BattlefieldMap")
-    eq(#world_map_providers, 2, "a second provider")
-    eq(world_map_providers[2]:GetMap(), BattlefieldMapFrame, "on the zone map")
+    eq(#world_map_providers, 4, "a second provider of each layer (the pools layer's, spec 040)")
+    eq(world_map_providers[3]:GetMap(), BattlefieldMapFrame, "on the zone map")
 end)
 
 test("the minute's ticker starts with the first redraw that finds the clock (review 2026-12-11)", function()

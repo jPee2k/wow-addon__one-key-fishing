@@ -162,6 +162,10 @@ only" reads "all").
 - `BestPlaces.Spots(mapID, filter)`: the zone's spots from `CatchDB.QueryCells`, grouped by `Catalog.GroupSpots`; a
   group's gold is its spots' summed value over their summed time; cached per map, filter, Safe for me and the
   character's faction until the cells or the generation change. It returns the list and a note key (below).
+- The pools tag (spec 040, research R21): a zone's `pools` is true when `Pools.HasSpots(mapID)` or
+  `CatchDB.PoolPlaces(mapID)` names a cell, read on every `Zones` call (not cached with the numbers: the spots change
+  with `POOLS_CHANGED`); a spot's `pools` when its cell has pool catches, a group's when one of its spots has. The
+  list tags only spots and groups; a zone's `pools` gives its tooltip line (`UI/PlaceList.lua`, `UI/BestPlacesTab.lua`).
 - `ZoneLevels(mapID)` from `GameData.ZoneLevels` (Forever's client has no zone levels: `C_Map.GetMapLevels` gives 0;
   the table's ranges confirmed in game, V75), `Continent(mapID)` by the map's parents up to the continent
   type (confirmed in game, V76; cached for the session); a continent map itself is never ranked (`IsContinent`); a

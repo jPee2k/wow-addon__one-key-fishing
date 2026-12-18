@@ -169,6 +169,7 @@ GameData.ItemKinds = {
         [13466] = "reagents", -- Plaguebloom (7 / 9)
         [14047] = "reagents", -- Runecloth (7 / 5)
         [16204] = "reagents", -- Illusion Dust (7 / 12; seed of epoch 9, 2026-11-23)
+        [8165] = "reagents", -- Worn Dragonscale (a Leatherworking leather; seed of epoch 25, 2026-12-18)
         [11137] = "reagents", -- Vision Dust (7 / 12; seed of epoch 10, 2026-11-23)
         -- Reagents of the seed of epoch 7 (2026-11-20): ore, bars, hides, cloth, herbs, dust and elemental water; some
         -- are the Fishing Hut's bonus catches
@@ -418,6 +419,17 @@ GameData.ItemKinds = {
         [8118] = "other", -- Heraldic Bracers (4 / 2)
         [9832] = "other", -- Scaled Leather Gloves (4 / 2)
         [10159] = "other", -- Mercurial Cloak (4 / 1)
+        -- Other of the seed of epoch 25 (2026-12-18; names from the client's data on wago.tools, wowf 1.60.1.71542,
+        -- whose Item table has no rows for them, the five missing names from Wowhead Classic): gear, weapons, a recipe
+        [3214] = "other", -- Warrior's Bracers
+        [3608] = "other", -- Plans: Mighty Iron Hammer
+        [3652] = "other", -- Hunting Buckler
+        [4561] = "other", -- Scalping Tomahawk
+        [4665] = "other", -- Burnt Cloak
+        [6515] = "other", -- Disciple's Gloves
+        [9940] = "other", -- Abjurer's Hood
+        [10122] = "other", -- Ornate Girdle
+        [14166] = "other", -- Buccaneer's Bracers
 
     },
     -- For an item not in byItem: "<classID>:<subClassID>" first, then "<classID>"; anything else is "other".

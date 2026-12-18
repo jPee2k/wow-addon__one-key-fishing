@@ -78,6 +78,7 @@ function PlaceList.Create(parent, top, columns, opts)
             end
             row.pinButton = CreatePinButton(row)
             row.tag = ns.CreateTagIcon(row, columns[1].x + columns[1].width)
+            row.poolTag = ns.CreateTagIcon(row, columns[1].x + columns[1].width) -- spec 040
             row:SetScript("OnEnter", function(this)
                 if opts.tooltip then
                     opts.tooltip(this)
@@ -100,6 +101,7 @@ function PlaceList.Create(parent, top, columns, opts)
         if element.kind == "note" then
             row.toggle:SetText("")
             ns.ShowTag(row.tag, name, columns[1].width - indent, nil)
+            row.poolTag:Hide()
             name:SetText(element.text)
             name:SetTextColor(0.6, 0.6, 0.6)
             for index = 2, #columns do
@@ -113,6 +115,9 @@ function PlaceList.Create(parent, top, columns, opts)
         row.toggle:SetPoint("LEFT", 2 + indent, 0)
         row.toggle:SetText(element.key and (expanded[element.key] and "-" or "+") or "")
         ns.ShowTag(row.tag, name, columns[1].width - indent, place.bonus)
+        -- The pools tag on subzones and spots only (spec 040, the author's check of 2026-12-18): nearly every fishing
+        -- zone has known spots, so a zone's tag told nothing; its tooltip still says so.
+        ns.ShowPoolTag(row.poolTag, row.tag, name, element.kind ~= "zone" and place.pools)
         -- A spot under its subzone's row names only its coordinates: the subzone is already named above it.
         name:SetText(element.level == 3 and place.point and ns.Catalog.Coordinates(place.point) or place.name)
         local cells = opts.cells(element)

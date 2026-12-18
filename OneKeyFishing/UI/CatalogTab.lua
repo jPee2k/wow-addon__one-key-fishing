@@ -20,11 +20,12 @@ local ITEM_NAME_WIDTH = 350
 local ITEM_RIGHT_WIDTH = 140
 local TOP = -32 -- below the window title
 -- Over the list (spec 017, spec 020 decisions 28-30): the search box; the status line (two lines); row A: Skill,
--- Source; row B: Water or Camp bonus, Kinds, Sort (the same two rows as "What can be caught here").
+-- Source; row B: Water, Kinds, Sort; row C: Luremaster, Camp bonus (the same two rows as "What can be caught here").
 local STATUS_TOP = TOP - 24 -- the status line under the search box
 local FILTER_TOP = TOP - 56 -- row A: Skill, Source
-local SORT_TOP = TOP - 82 -- row B: Water or Camp bonus, Kinds, Sort
-local LIST_TOP = TOP - 114 -- the item list, below row B
+local SORT_TOP = TOP - 82 -- row B: Water, Kinds, Sort
+local ROW_C_TOP = TOP - 108 -- row C: Luremaster, Camp bonus (spec 040: four buttons did not fit in row B)
+local LIST_TOP = TOP - 140 -- the item list, below row C
 local ITEM_LIST_TOP = TOP - 46 -- the zone rows, below the item header and the column headers
 local CHECK_ATLAS = "common-icon-checkmark" -- a trophy the account caught (spec 023)
 -- The place rows (UI/PlaceList.lua): x and width inside a row, the text alignment and the header.
@@ -273,15 +274,15 @@ function CatalogTab.Create(parent)
         ns.CatchHere.OpenSourceMenu(self, function() return filter.source end, CatalogTab.SetSource)
     end)
     page.sourceButton:SetPoint("LEFT", page.skillButton, "RIGHT", 8, 0)
-    page.talentButton = ns.CatchHere.CreateTalentButton(page.listView, function() return filter.talent end,
-        CatalogTab.SetTalent)
-    page.talentButton:SetPoint("LEFT", page.sourceButton, "RIGHT", 8, 0)
-    -- Row B: one slot for Water (with pool data) or Camp bonus (with bonus data, spec 020), then the kind menu (the
-    -- catch tab's: one choice for both, spec 014) and the list's order. Each button follows the previous one, so a
-    -- longer translation pushes the next along.
+    -- Row B: Water (with pool data), then the kind menu (the catch tab's: one choice for both, spec 014) and the list's
+    -- order; row C: Luremaster, then Camp bonus (with bonus data, spec 020). Each button follows the previous one, so
+    -- a longer translation pushes the next along.
     page.waterButton = ns.CatchHere.CreateWaterButton(page.listView, LABEL_X - 4, SORT_TOP,
         function() return filter.water end, CatalogTab.SetWater)
-    page.bonusButton = ns.CatchHere.CreateBonusButton(page.listView, LABEL_X - 4, SORT_TOP,
+    page.talentButton = ns.CatchHere.CreateTalentButton(page.listView, function() return filter.talent end,
+        CatalogTab.SetTalent)
+    page.talentButton:SetPoint("TOPLEFT", LABEL_X - 4, ROW_C_TOP)
+    page.bonusButton = ns.CatchHere.CreateBonusButton(page.listView, LABEL_X - 4, ROW_C_TOP,
         function() return filter.bonus end, CatalogTab.SetBonus)
     page.kindButton = ns.CreateButton(page.listView, "", ns.CatchHere.KIND_WIDTH, ns.CatchHere.OpenKindMenu)
     page.sortButton = ns.CreateButton(page.listView, "", 150, OpenSortMenu)
@@ -365,9 +366,9 @@ function CatalogTab.Refresh(retain)
     page.skillButton:SetText(ns.SkillFilterLabel(filter.range))
     page.sourceButton:SetText((L["Source: %s"]):format(ns.CatchHere.SourceLabel(filter.source)))
     -- One slot for the Water and the Camp bonus buttons (spec 020); a filter without its button is "all".
-    filter.water, filter.bonus = ns.CatchHere.UpdateFilterSlot(page.waterButton, page.bonusButton, filter.water,
-        filter.bonus, page.kindButton)
     filter.talent = ns.CatchHere.UpdateTalentButton(page.talentButton, filter.talent)
+    filter.water, filter.bonus = ns.CatchHere.UpdateFilterSlot(page.waterButton, page.bonusButton, filter.water,
+        filter.bonus, page.kindButton, page.talentButton)
     page.kindButton:SetText(ns.CatchHere.KindLabel())
     page.sortButton:SetText((L["Sort: %s"]):format(ns.Catalog.SortText(ns.Catalog.GetSort())))
     page.listView:SetShown(chosen == nil)

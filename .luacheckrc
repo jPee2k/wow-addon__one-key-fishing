@@ -84,4 +84,6 @@ read_globals = {
     -- the contest map (spec 025): the world map's canvas, its mixins and pools, the minimap's view
     "WorldMapFrame", "BattlefieldMapFrame", "Mixin", "CreateFromMixins", "CreateUnsecuredObjectPool",
     "MapCanvasDataProviderMixin", "MapCanvasPinMixin", "C_Minimap", "GetPlayerFacing",
+    -- The fishing pools (spec 040): the object under the mouse and the bobber's name
+    "GetMouseFoci", "WorldFrame", "IsMouselooking", "UnitName",
 }
