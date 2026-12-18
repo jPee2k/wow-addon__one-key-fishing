@@ -202,6 +202,20 @@ spot the Extravaganza's contest map tints by band (64 x 64, uncompressed TGA of 
 falloff). The same bytes on every run; commit the result. `npm run check` accepts only lower-case `.tga` files in
 `Media/Textures/`, and the package takes them without a TOC line. A new texture file needs a game restart.
 
+## `npm run pool-spots`
+
+Writes `OneKeyFishing/GameData/PoolSpots.lua`, the bundled fishing pool spots (spec 040, research R14, constitution
+1.10.0), from two MIT-licensed data files the author downloads at a pinned commit into the git-ignored `static/`:
+`npm run pool-spots -- <pfQuest db/objects.lua> <pfQuest commit> <Forever Nodes Data.lua> <Forever Nodes commit>`.
+Both are parsed as data (luaparse), never executed. It keeps the pool objects of `GameData.Pools.ORDER` (Forever
+Nodes' kind names become object IDs by the enUS names of `GameData.PoolNames`), turns the points into tenths of a
+percent of the uiMap (pfQuest's zones through its table of AreaTable ID to uiMapID), and merges the points within 8
+yards of one map into one spot (pfQuest's position wins, the kinds join a mask). A point of a kind on a map its
+`zones` do not list is dropped and printed, so the author can add the map to `GameData/Pools.lua`. The file's header
+carries both MIT notices (and GatherLite's, the source of Forever Nodes' coordinates) and the commits. A rerun after a
+source's update gives a reviewable diff; commit the result. `npm run harvest -- --pool-check <file.csv>` compares the
+spots with an export of a database (`objectID,uiMapID,x,y` in percent) and writes nothing.
+
 ## `npm run harvest`
 
 Before a release, turns the catch data of every account under `WOW_ADDONS_DIR` (plus saved files given as
@@ -211,6 +225,10 @@ release.
 - Accepted contributions are kept in `seed/contributions.json` (repository only) by `<id>@<epoch>`, so the same
   input never counts twice, and a run without new sums leaves the seed and its epoch alone.
 - `-- --reset <mapID>` counts a map only from the newest game version on (after a patch that changed its catch).
+- The seed's `pools` (spec 040): the fishing pool names and spots three or more contributions report, minus
+  `seed/pool-blocklist.json` (`{ "names": { "<locale>": [{ "name": "...", "why": "..." }] }, "spots": { "<uiMapID>":
+  [{ "x": 512, "y": 340, "why": "..." }] } }`, x and y in tenths of a percent, edited by hand; a spot within 8 yards
+  is left out), which the seed also carries as `blocked` so every client refuses them.
 - `-- --block <id> "why"` leaves a contribution ID out of the seed and tells every client to drop it (the seed's
   `blocked`); `-- --unblock <id>` takes it back. The outlier report of a run says which IDs to look at: fast casting,
   odd item shares, items nobody else reports and odd pieces per catch, in the catch part and in the Luremaster part

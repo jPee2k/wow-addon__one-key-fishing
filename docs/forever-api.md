@@ -570,7 +570,8 @@ Facts read from the client export (build 1.60.1) and LibAHTab's source for the a
   - Joining a temporary channel from addon code brings the notice `YOU_CHANGED` only (no `YOU_JOINED`), no chat
     window lists the channel, and `SendAddonMessage` to it gives `0` (V19, V21 in part).
 - `INTERACTTARGET` exists. The bobber is readable as unit `softinteract` (name and GUID), but it has **no
-  nameplate** and `UnitExists` is false, so nothing can be anchored to it.
+  nameplate** (also with `SoftTargetNameplateInteract` on, 2026-12-17) and `UnitExists` is false, so nothing can be
+  anchored to it.
 - Fishing rank spells are 7620 / 7731 / 7732 / 18248. The skill comes from `GetProfessions()` →
   `GetProfessionInfo` (skillLine 356); `GetSkillLineInfo` does not exist.
 - These are missing: `GetSpellInfo`, `GetItemInfo`, `EquipItemByName` and the classic auction API. Use `C_Spell`,
@@ -757,6 +758,30 @@ Facts read from the client export (build 1.60.1) and LibAHTab's source for the a
   - The scroll bar's arrow textures (`Interface\Buttons\UI-ScrollBar-ScrollUpButton-*`, `-ScrollDownButton-*`,
     32 x 32) show on a plain button, but with wide empty margins: on a 24 x 24 button the arrow looked far smaller
     than the close button's cross. `SetTexCoord(0.2, 0.8, 0.2, 0.8)` cuts them (V106).
+- Fishing pools (2026-12-17, build 1.60.1.71427, two spikes for spec 040,
+  [research/fishing-pools-research.md](research/fishing-pools-research.md) sections 7 and 11): the game names no pool
+  by ID to an addon.
+  - `C_TooltipInfo.GetWorldCursor()` over a pool (on `WORLD_CURSOR_TOOLTIP_UPDATE` or polled) is type 4
+    (`Enum.TooltipDataType.Object`) with `id` nil, `guid` nil and one line: type 0, the localized name as `leftText`,
+    no `rightText`, no `id`. The bobber's own tooltip is the same shape ("Fishing Bobber"): object tooltips carry no
+    GUID at all.
+  - The pool's name reads under the mouse during the Fishing channel as well as before the cast (a 0.2 s poll):
+    the name over the school, "Fishing Bobber" over the bobber, nil over open water.
+  - `GetMouseFoci()` over the 3D world is an empty table, not `{ WorldFrame }` (2026-12-18, the mouse on a school
+    with its tooltip up: `#GetMouseFoci()` 0).
+  - `softinteract` is only ever the bobber, never a pool (`PLAYER_SOFT_INTERACT_CHANGED`, `SoftTargetInteract` 3,
+    `SoftTargetInteractRange` 10), and nil between casts.
+  - `C_NamePlate.GetNamePlateForUnit("softinteract")` is nil for the bobber, also with `SoftTargetNameplateInteract`
+    1: only the soft target icon (`SoftTargetIconGameObject`) shows over it, and no frame of it is readable.
+  - Find Fish (43308) is not known (`C_SpellBook.IsSpellKnown` false) and the 24 minimap tracking types hold no
+    resource tracking: the minimap cannot show pools.
+  - `UnitPosition("player")` gives the server's world X and Y as its first two values, then 0 and the instance (1 for
+    Kalimdor). With `GetPlayerFacing()` in the same frame (`atan2(dy, dx)`), a pool spawn point of the emulators'
+    tables (vmangos, TrinityCore) lay 16.0 yards ahead at 5.12 rad against the facing 5.13 at Steamwheedle Port: the
+    emulators' spawn points are Forever's. `C_Map.GetPlayerMapPosition` (67.47, 21.11 on map 1446) agrees with the
+    world map's own coordinates (67.5, 21.1).
+  - The client's object cache (`Cache/WDB/<locale>/gameobjectcache.wdb`) holds the pools the client has seen, with
+    their names and data, but an addon cannot read it; it is written when the game exits.
 
 ## Open questions
 

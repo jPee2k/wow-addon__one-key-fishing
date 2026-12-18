@@ -69,6 +69,9 @@ GameData\ZoneLevels.lua
 GameData\ZoneFactions.lua
 GameData\TownFactions.lua
 GameData\Extravaganza.lua
+GameData\Pools.lua
+GameData\PoolNames.lua
+GameData\PoolSpots.lua
 # Core: events, the message bus, saved variables, shared data
 Core\Core.lua
 Core\Data.lua
@@ -90,6 +93,10 @@ Catch\Stats.lua
 Catch\Receipt.lua
 # Sounds: the fishing sounds (Fishing/Sound.lua reads the messages of Catch.lua and Action.lua)
 Fishing\Sound.lua
+# Fishing pools (spec 040): before the catch database, which asks each cast's judgment
+Pools\Knowledge.lua
+Pools\Hover.lua
+Pools\Judge.lua
 # Catch database
 CatchDB\SeedData.lua
 CatchDB\CatchDB.lua
@@ -97,6 +104,7 @@ CatchDB\Checks.lua
 CatchDB\Index.lua
 CatchDB\Views.lua
 CatchDB\Events.lua
+CatchDB\Pools.lua
 # Catch exchange
 Exchange\Comm.lua
 Exchange\CommReceive.lua
@@ -129,6 +137,7 @@ UI\StatsFrame.lua
 UI\AuctionTab.lua
 UI\ShareNotice.lua
 UI\ContestMapLayer.lua
+UI\PoolMapLayer.lua
 UI\ContestWindow.lua
 Core\Debug.lua
 UI\Settings.lua

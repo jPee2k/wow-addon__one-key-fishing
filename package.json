@@ -27,7 +27,8 @@
     "link": "node tools/link.mjs",
     "unlink": "node tools/link.mjs --remove",
     "sounds": "node tools/sounds.mjs",
-    "textures": "node tools/textures.mjs"
+    "textures": "node tools/textures.mjs",
+    "pool-spots": "node tools/pool-spots.mjs"
   },
   "devDependencies": {
     "fengari": "0.1.5",

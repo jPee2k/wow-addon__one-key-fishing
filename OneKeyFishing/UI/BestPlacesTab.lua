@@ -1,8 +1,8 @@
 -- BestPlacesTab: the "Best places" page of the statistics window (specs/024-best-places): the top zones by gold per
 -- hour (Catalog/BestPlaces.lua), each opening into its subzones and spots with map pins (UI/PlaceList.lua). Filters
--- in two rows as on the catalog: Skill, Source, Safe for me; then Water or Camp bonus, Kinds, Continent. Skill,
--- Source, Water and Camp bonus live in memory (every login starts at the own range and "all"); Safe for me and the
--- continent are the character's, the kinds the account's.
+-- in three rows as on the catalog: Skill, Source, Safe for me; then Water, Kinds, Continent; then Luremaster, Camp
+-- bonus (spec 040). Skill, Source, Water and Camp bonus live in memory (every login starts at the own range and
+-- "all"); Safe for me and the continent are the character's, the kinds the account's.
 local _, ns = ...
 local L = ns.L
 
@@ -12,8 +12,8 @@ ns.BestPlacesTab = BestPlacesTab
 local LABEL_X = 20
 local TOP = -32 -- below the window title
 local FILTER_TOP = TOP - 26 -- row A: Skill, Source, Safe for me
-local SECOND_TOP = TOP - 52 -- row B: Water or Camp bonus, Kinds, Continent
-local THIRD_TOP = TOP - 78 -- row C: Luremaster (spec 028; rows A and B are full)
+local SECOND_TOP = TOP - 52 -- row B: Water, Kinds, Continent
+local THIRD_TOP = TOP - 78 -- row C: Luremaster (spec 028), Camp bonus (spec 040: four buttons did not fit in row B)
 local LIST_TOP = TOP - 130 -- the zones, below the column headers
 local RED = { 1, 0.3, 0.3 }
 
@@ -76,6 +76,13 @@ local function ShowTooltip(row)
             1, 1, 1)
     end
     GameTooltip:AddLine(ns.Catalog.CatchesText(place.catches, place.players), 1, 1, 1)
+    if place.pools then
+        -- spec 040: a zone with known spots or pool catches; a subzone or a spot with pool catches (the author's check
+        -- of 2026-12-18: a sentence, not a bare "Fishing pools")
+        local text = element.kind == "zone" and L["This zone has fishing pools."]
+            or (element.kind == "group" and L["This subzone has fishing pools."] or L["This spot has fishing pools."])
+        GameTooltip:AddLine(text, 0.4, 0.8, 1)
+    end
     if place.unpriced >= ns.BestPlaces.UNPRICED_MARK then
         GameTooltip:AddLine(L["%d%% of the catch here has no price: the gold may be higher."]:format(
             math.floor(place.unpriced * 100 + 0.5)), 1, 0.82, 0, true)
@@ -148,7 +155,7 @@ function BestPlacesTab.Create(parent)
     page.talentButton:SetPoint("TOPLEFT", LABEL_X - 4, THIRD_TOP)
     page.waterButton = ns.CatchHere.CreateWaterButton(page, LABEL_X - 4, SECOND_TOP,
         function() return filter.water end, BestPlacesTab.SetWater)
-    page.bonusButton = ns.CatchHere.CreateBonusButton(page, LABEL_X - 4, SECOND_TOP,
+    page.bonusButton = ns.CatchHere.CreateBonusButton(page, LABEL_X - 4, THIRD_TOP,
         function() return filter.bonus end, BestPlacesTab.SetBonus)
     page.kindButton = ns.CreateButton(page, "", ns.CatchHere.KIND_WIDTH, ns.CatchHere.OpenKindMenu)
     page.continentButton = ns.CreateButton(page, "", 150, OpenContinentMenu)
@@ -172,9 +179,9 @@ function BestPlacesTab.Refresh(retain)
     page.skillButton:SetText(ns.SkillFilterLabel(current.range))
     page.sourceButton:SetText((L["Source: %s"]):format(ns.CatchHere.SourceLabel(current.source)))
     page.safeButton:SetText((L["Safe for me: %s"]):format(OnOff(ns.BestPlaces.GetSafe())))
-    current.water, current.bonus = ns.CatchHere.UpdateFilterSlot(page.waterButton, page.bonusButton, current.water,
-        current.bonus, page.kindButton)
     current.talent = ns.CatchHere.UpdateTalentButton(page.talentButton, current.talent)
+    current.water, current.bonus = ns.CatchHere.UpdateFilterSlot(page.waterButton, page.bonusButton, current.water,
+        current.bonus, page.kindButton, page.talentButton)
     page.kindButton:SetText(ns.CatchHere.KindLabel())
     local continent = ns.BestPlaces.ContinentText(ns.BestPlaces.GetContinent())
     page.continentButton:SetText((L["Continent: %s"]):format(continent))
@@ -205,6 +212,13 @@ function BestPlacesTab.Tick()
         BestPlacesTab.Refresh(true)
     end
 end
+
+-- The pool knowledge changed (spec 040): the pools tag is not in the ranking's version, so redraw the shown page.
+ns.On("POOLS_CHANGED", function()
+    if page and page:IsShown() then
+        BestPlacesTab.Refresh(true)
+    end
+end)
 
 -- A kind, Safe for me or the continent changed: redraw at once, keeping the scroll.
 ns.On("SETTINGS_CHANGED", function(key)

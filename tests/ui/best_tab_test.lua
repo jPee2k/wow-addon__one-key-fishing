@@ -163,7 +163,7 @@ test("the Luremaster button shows in its own row once talent data exists", funct
     eq(tab.talentButton:GetText(), L["Luremaster: Off"], "a text like the other filters")
     local point = tab.talentButton.points[1]
     eq(point[1], "TOPLEFT", "at the row's start")
-    assert(point[3] < tab.bonusButton.points[1][3], "below row B")
+    assert(point[3] < tab.waterButton.points[1][3], "below row B")
     local function wetlands()
         for _, row in ipairs(rows(tab)) do
             if row:IsShown() and row.name.text == "Wetlands" then

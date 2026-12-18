@@ -126,17 +126,20 @@ end
 local AddCounts, PartMask = P.AddCounts, P.PartMask
 
 -- A cell read through the water filter (specs/005-catch-catalog, research R5): "pool" its pool part, "open" the
--- rest; both without misses, which have no loot source. A cell without a pool part is all open water. The
--- harvest's x and r give way to the filtered catches.
+-- rest, misses and cut casts too (spec 040 research R17: a pool cast is judged by Pools/Judge.lua, a miss included).
+-- A cell without a pool part is all open water; a part of an older build has no m (its misses read as 0 here, and the
+-- view shows no miss rate: AddCell marks the sum). The harvest's x and r give way to the filtered catches.
 local function ThroughWater(cell, water)
     if water == nil or water == "all" then
         return cell
     end
     local pool = type(cell.p) == "table" and cell.p or nil
     local poolCatches = pool and tonumber(pool.c) or 0
+    local poolMisses = pool and tonumber(pool.m) or 0
+    local poolCut = pool and tonumber(pool.u) or 0
     local poolItems = pool and type(pool.i) == "table" and pool.i or {}
     if water == "pool" then
-        return { c = poolCatches, m = 0, u = 0, i = poolItems, k = cell.k, a = cell.a }
+        return { c = poolCatches, m = poolMisses, u = poolCut, i = poolItems, k = cell.k, a = cell.a }
     end
     local items = {}
     for itemID, entry in pairs(type(cell.i) == "table" and cell.i or {}) do
@@ -146,7 +149,8 @@ local function ThroughWater(cell, water)
                 (tonumber(entry[2]) or 0) - (inPool and tonumber(inPool[2]) or 0) }
         end
     end
-    return { c = (tonumber(cell.c) or 0) - poolCatches, m = 0, u = 0, i = items, k = cell.k, a = cell.a }
+    return { c = (tonumber(cell.c) or 0) - poolCatches, m = (tonumber(cell.m) or 0) - poolMisses,
+        u = (tonumber(cell.u) or 0) - poolCut, i = items, k = cell.k, a = cell.a }
 end
 
 -- The camp bonuses (specs/020-camp-buffs), in rank order: a later one is the higher bonus. What a bonus is (its bit,
@@ -320,6 +324,9 @@ local function AddCell(sum, cell, source, range)
     if sum.bonus ~= "all" then
         cell = ThroughBonus(cell, sum.bonus) -- the water filter does not combine with it (research R6)
     else
+        if sum.water ~= "all" and type(cell.p) == "table" and tonumber(cell.p.m) == nil then
+            sum.oldPool = true -- a pool part of an older build: its misses are not known (research R17)
+        end
         cell = ThroughWater(cell, sum.water)
     end
     AddRanges(sum, cell, range)
@@ -820,9 +827,10 @@ function BuildView(scope, sum, rules, missSum)
         misses = raw.m - raw.u, items = items, players = players, others = others,
         point = sum.n > 0 and { x = sum.px / sum.n / 1000, y = sum.py / sum.n / 1000 } or nil,
         seconds = seconds, catchesPerHour = seconds > 0 and 3600 * counted / seconds or nil }
-    -- No miss rate under a water filter: a miss has no loot source (FR-022). A camp bonus part has its misses, so the
-    -- miss rate stays under a bonus filter (spec 020): missSum passed the same filter.
-    if missSum and (sum.water or "all") == "all" then
+    -- A water filter's miss rate (spec 040, research R17) only when every pool part of the scope knows its misses. A
+    -- camp bonus part has its misses, so the miss rate stays under a bonus filter (spec 020): missSum passed the same
+    -- filter.
+    if missSum and ((sum.water or "all") == "all" or not missSum.oldPool) then
         local misses, casts, rawCasts = MissNumbers(missSum)
         view.missRate = casts > 0 and misses / casts or 0
         view.missLittleData = rawCasts < LITTLE_DATA
@@ -1017,12 +1025,13 @@ local function EachHeldCells(fn, sharingOnly)
     end
 end
 
--- True once any held cell has a pool part (research R5): the "Water" filter shows only then. A false answer is kept
--- until the stored data changes (SHARED_DATA_CHANGED). No own catch writes one since spec 011 (the source is not
--- known); only data from older builds can have it.
+-- True once any held cell has a pool part with a catch or a miss (research R5; spec 040): the "Water" filter shows
+-- only then. A false answer is kept until the stored data changes (SHARED_DATA_CHANGED) or an own pool cast writes a
+-- part (CatchDB.lua, PoolPart).
 local function AnyPool(cells)
     for _, cell in pairs(type(cells) == "table" and cells or {}) do
-        if type(cell) == "table" and type(cell.p) == "table" and (tonumber(cell.p.c) or 0) > 0 then
+        if type(cell) == "table" and type(cell.p) == "table"
+            and ((tonumber(cell.p.c) or 0) > 0 or (tonumber(cell.p.m) or 0) > 0) then
             return true
         end
     end
@@ -1203,6 +1212,55 @@ ns.Auction.SetItemSource(CatchDB.ScanItems)
 ---------------------------------------------------------------------------
 -- For the Extravaganza's contest map (spec 025, research R17)
 ---------------------------------------------------------------------------
+
+-- The cells of a map ({ [cell] = true }, the digits of a place key or "x") where the counted data (the seed, the own
+-- records, CountedOthers) holds pool catches (p.c > 0) in any skill range: the best places' pools tag (spec 040,
+-- research R21). Cached per map and MapStamp.
+local poolPlaces = {} -- mapID -> { stamp, cells }
+
+function CatchDB.PoolPlaces(mapID)
+    local stamp = CatchDB.MapStamp(mapID)
+    local cached = poolPlaces[mapID]
+    if cached and cached.stamp == stamp then
+        return cached.cells
+    end
+    local found = {}
+    local reset = SeedField("resets")[mapID]
+    local function Add(place, cell, build)
+        if KeyMapID(place) == mapID and type(cell) == "table" and type(cell.p) == "table"
+            and (tonumber(cell.p.c) or 0) > 0 and not (build and reset and OlderBuild(build, reset)) then
+            local digits = tostring(place):match("^%d+:%d+:(.+)$")
+            if digits then
+                found[digits] = true
+            end
+        end
+    end
+    for place, cell in pairs(SeedField("cells")) do
+        Add(place, cell)
+    end
+    local own = OwnRecord()
+    if own then
+        local records = { own }
+        for _, record in ipairs(Frozen()) do
+            table.insert(records, record)
+        end
+        for _, record in ipairs(records) do
+            for build, cells in pairs(record.builds) do
+                for place, cell in pairs(type(cells) == "table" and cells or {}) do
+                    Add(place, cell, build)
+                end
+            end
+        end
+    end
+    local byPrefix = CountedOthers().byPrefix
+    for range = 0, MAX_RANGE do
+        for entry in pairs(byPrefix[mapID .. ":" .. range] or {}) do
+            Add(entry.place, entry.cell, entry.build)
+        end
+    end
+    poolPlaces[mapID] = { stamp = stamp, cells = found }
+    return found
+end
 
 -- Calls fn(cells, id, inSeed, own) once per player whose records the views count on `mapID`: each other player with
 -- counted records (CountedOthers: sharing on, or imported; the units the seed absorbed left out), and the own ID (the

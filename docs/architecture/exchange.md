@@ -187,6 +187,17 @@ channel as it ships; the stub flag `channel_off` switches it off for the tests o
   `q` and `l`). The
   hourly limits and the record budget do not change: `u` adds a few bytes to a cell with cut casts and none to the
   others. An import string carries it the same way (`Store.Accept`, `CleanCell`).
+- Spec 040: `CleanPart(part)` copies the pool part `p` with its misses and cut casts (`{ c, m, u, i }`, like a camp
+  part; a client before 040 keeps `c` and `i` only, and its copy still passes, the part being inclusive). The record
+  gains the pool knowledge `k = { n = { { l, t, i, v } }, s = { { m, x, y, i, v } } }` ([pools.md](pools.md),
+  [catch-db.md](catch-db.md) "The pool knowledge"): `CleanRecord` and `Store.ForSending` keep it through
+  `Share.CleanKnowledge(k)`, fresh tables of the fixed fields cut to what this version keeps: the object IDs not in
+  `GameData.Pools.ORDER` dropped and at most 8 kept, an entry left with none dropped, a name of an unknown locale or
+  breaking `Pools.IsRecordName` dropped, visits at most 10,000, at most 32 names and 200 points (nil for none).
+  `CatchDB.CheckRecord` checks only its shape before (a broken shape refuses the record), so a later version's wider
+  `k` never costs its record. A client before 040 drops `k` and relays the record; 32 names and 200 points add under
+  4 KB before compression, and the own record goes without `k` when only `k` takes it over `MAX_RECORD_BYTES`
+  (`OwnSendable`). With sharing off nothing is sent; the imported records' `k` still counts (`CatchDB/Pools.lua`).
 
 ## Exchange/ShareNode.lua and ShareProtocol.lua: the protocol
 

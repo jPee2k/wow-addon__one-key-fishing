@@ -25,6 +25,11 @@ test("migrations: data from 0.2 keeps the user's values and gets new defaults", 
         { schema = 1, gear = { pole = 6256, items = { 1, 2 } } })
     eq(OneKeyFishingDB.settings.autoLoot, false, "user setting")
     eq(OneKeyFishingDB.settings.camera, true, "new default")
+    -- The fishing pools (spec 040): two switches and the account's pool knowledge
+    eq(OneKeyFishingDB.settings.poolNotices, true, "the pool notices on")
+    eq(OneKeyFishingDB.settings.poolMap, true, "the pools on the maps")
+    eq(type(OneKeyFishingDB.pools.names), "table", "the learned pool names")
+    eq(type(OneKeyFishingDB.pools.points), "table", "the own pool points")
     eq(OneKeyFishingDB.prices[123].price, 5, "auction price")
     eq(OneKeyFishingCharDB.gear.pole, 6256, "chosen pole")
     eq(#OneKeyFishingCharDB.gear.items, 2, "fishing items")

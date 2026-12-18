@@ -68,9 +68,10 @@ test("another player's part and the own data use u the same way", function()
     near(view.missRate, 1 / 61, "the own cut cast left out")
 end)
 
-test("no miss rate under a water filter; a bonus filter uses the part's u", function()
+test("open water without a pool part is the whole cell; a bonus filter uses the part's u", function()
     seed({ ["1415:3:47"] = cell(20, 30, 10, { ["1"] = { c = 10, m = 20, u = 10, i = { [FISH] = { 10, 10 } } } }) })
-    eq(CatchDB.Query(1415, "47", filter("open")).missRate, nil, "no rate under a water filter")
+    near(CatchDB.Query(1415, "47", filter("open")).missRate, CatchDB.Query(1415, "47", filter()).missRate,
+        "spec 040, research R17: the rate under a water filter")
     near(CatchDB.Query(1415, "47", filter(nil, "rack")).missRate, 10 / 20, "the Rack part: 10 honest of 20")
     -- No bonus: the seed's rest (10 catches, 10 misses, none cut) and the own data of the test before (1 miss, 1 cut
     -- cast, no bonus).

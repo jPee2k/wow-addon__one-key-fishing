@@ -108,6 +108,18 @@ local function BuildReport()
         end
     end)
 
+    -- The fishing pools (spec 040, Pools/): the hover, the sticky pool, the last judgments, the names, the current
+    -- map's spots. None before a game restart after the update (new files).
+    Section(lines, "Fishing pools", function()
+        if not ns.Pools then
+            add("not loaded (restart the game after the update)")
+            return
+        end
+        for _, line in ipairs(ns.Pools.Describe()) do
+            add("%s", line)
+        end
+    end)
+
     -- The camp bonuses (specs/020-camp-buffs, Fishing/Camp.lua): their state, the restriction, the last cast's mask.
     Section(lines, "Camp bonus", function()
         for _, line in ipairs(ns.Camp.Describe()) do

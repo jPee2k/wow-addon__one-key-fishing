@@ -258,6 +258,7 @@ end
 -- Lua 5.1 functions that fengari no longer has, with their 5.1 behaviour.
 math.pow = function(x, y) return x ^ y end
 math.mod = math.fmod
+math.atan2 = math.atan2 or function(y, x) return math.atan(y, x) end
 local log53 = math.log
 math.log10 = function(x) return log53(x, 10) end
 math.ldexp = function(m, e) return m * 2 ^ e end
@@ -467,6 +468,46 @@ end
 function eq(actual, expected, what)
     if actual ~= expected then
         error(("%s: expected %s, got %s"):format(what or "value", tostring(expected), tostring(actual)), 2)
+    end
+end
+
+-- Like eq for tables: the same keys with the same values, compared deeply; the first difference in the message.
+local function Show(value)
+    if type(value) ~= "table" then
+        return tostring(value)
+    end
+    local keys = {}
+    for key in pairs(value) do
+        table.insert(keys, key)
+    end
+    table.sort(keys, function(a, b) return tostring(a) < tostring(b) end)
+    local parts = {}
+    for _, key in ipairs(keys) do
+        table.insert(parts, tostring(key) .. "=" .. Show(value[key]))
+    end
+    return "{" .. table.concat(parts, ",") .. "}"
+end
+
+local function Differs(a, b)
+    if type(a) ~= "table" or type(b) ~= "table" then
+        return a ~= b
+    end
+    for key, value in pairs(a) do
+        if Differs(value, b[key]) then
+            return true
+        end
+    end
+    for key in pairs(b) do
+        if a[key] == nil then
+            return true
+        end
+    end
+    return false
+end
+
+function same(actual, expected, what)
+    if Differs(actual, expected) then
+        error(("%s: expected %s, got %s"):format(what or "value", Show(expected), Show(actual)), 2)
     end
 end
 
@@ -1641,7 +1682,29 @@ C_TooltipInfo = {
             return { lines = { { leftText = name } } }
         end
     end,
+    -- The object under the mouse in the 3D world (spec 040): world_cursor, or nil when the mouse is on nothing
+    GetWorldCursor = function()
+        return rawget(_G, "world_cursor")
+    end,
 }
+
+-- The fishing pools (spec 040): the mouse over the world and the bobber's name
+--   world_cursor = { type = 4, lines = { { type = 0, leftText = "Oily Blackmouth School" } } }
+--                                       C_TooltipInfo.GetWorldCursor (nil: nothing under the mouse)
+--   mouse_foci = { frame, ... }         GetMouseFoci (default {}: the mouse over the 3D world, as the game gives it,
+--                                       seen 2026-12-18; { WorldFrame } is taken for the world too)
+--   mouselooking = true                 IsMouselooking
+--   soft_target_name = "Fishing Bobber" UnitName("softinteract")
+WorldFrame = WorldFrame or { name = "WorldFrame" }
+mouse_foci = nil
+mouselooking = false
+soft_target_name = nil
+function GetMouseFoci()
+    return rawget(_G, "mouse_foci") or {}
+end
+function IsMouselooking()
+    return mouselooking == true
+end
 
 -- The Fishing skill and the character (User Story 3): fishing_skill = { rank, maxRank } or nil (not learned);
 -- fishing_rank = rank is the short form with the maximum 300.
@@ -1935,7 +1998,7 @@ Enum = {
     AuctionHouseSortOrder = { Price = 0 },
     ItemClass = { Weapon = 2 },
     ItemWeaponSubclass = { Fishingpole = 20 },
-    TooltipDataType = { Item = 0 },
+    TooltipDataType = { Item = 0, Object = 4 },
     UIMapType = { Cosmic = 0, World = 1, Continent = 2, Zone = 3, Dungeon = 4, Micro = 5, Orphan = 6 },
     GameRule = { WorldMapTrackingPinDisabled = 1 }, -- a stand-in value
     ItemQuality = { Poor = 0, Common = 1, Uncommon = 2, Rare = 3, Epic = 4 },
@@ -2579,6 +2642,9 @@ end
 function UnitName(unit)
     if unit == "player" then
         return "Me"
+    end
+    if unit == "softinteract" then
+        return soft_target_name
     end
 end
 function GetNormalizedRealmName()
@@ -3369,6 +3435,8 @@ local NIL_GAME_DATA = { player_map_id = true, player_map_position = true, fishin
     realm_clock = true, calendar_view = true, player_facing = true, BattlefieldMapFrame = true,
     -- InCombatLockdown answers in_combat: nil means out of a fight, as false does.
     in_combat = true,
+    -- The fishing pools (spec 040): nothing under the mouse, the default mouse foci
+    world_cursor = true, mouse_foci = true,
     -- Another addon's global: nil while that addon is not loaded, as in the game (spec 031: Prices.AuctionatorStatus).
     Auctionator = true,
     -- The library stub's global: nil until the first LibStub.lua loads (spec 038, the addon's Libs/).

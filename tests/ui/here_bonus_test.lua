@@ -237,7 +237,7 @@ test("\"No camp bonus\" where every catch had a buff: the tab's usual empty mess
     setSeed(SEED)
 end)
 
-test("with pool and bonus data only the bonus button shows, and the query's water is all", function()
+test("with pool and bonus data both buttons show, Water first; a choice in one sets the other to all", function()
     local pooled = catch_cell(10, 0, { [FISH] = { 10, 10 } })
     pooled.k, pooled.p = 1, { c = 4, i = { [FISH] = { 4, 4 } } }
     local cells = { ["1418:3:x"] = pooled }
@@ -245,17 +245,35 @@ test("with pool and bonus data only the bonus button shows, and the query's wate
         cells[key] = value
     end
     setSeed(cells)
-    ns.CatchHere.SetWater("pool")
     local query, asked = ns.CatchDB.Query, nil
     ns.CatchDB.Query = function(mapID, cell, filter)
         asked = filter
         return query(mapID, cell, filter)
     end
     ns.CatchHere.Refresh()
-    ns.CatchDB.Query = query
+    assert(here.waterButton:IsShown(), "the Water button (the author's check of 2026-12-18)")
     assert(here.bonusButton:IsShown(), "the bonus button")
-    assert(not here.waterButton:IsShown(), "no Water button")
-    eq(asked.water, "all", "the query's water")
+    eq(here.kindButton.points[1][2], here.waterButton, "row B: Kinds after Water")
+    local bonusPoint = here.bonusButton.points[1]
+    if here.talentButton:IsShown() then
+        eq(bonusPoint[2], here.talentButton, "row C: Camp bonus after Luremaster")
+    else
+        eq(bonusPoint[3], here.bonusButton.slotY, "row C: Camp bonus at the row's start")
+    end
+    menuTexts(here.waterButton)
+    menu_entry(L["Pools"]).onClick()
+    eq(asked.water, "pool", "the pools")
+    eq(asked.bonus, "all")
+    menuTexts(here.bonusButton)
+    menu_entry(L["Fishing Rack"]).onClick()
+    eq(asked.water, "all", "the bonus set the water back to all")
+    eq(here.waterButton.text, (L["Water: %s"]):format(L["Everywhere"]))
+    menuTexts(here.waterButton)
+    menu_entry(L["Open water"]).onClick()
+    eq(here.bonusButton.text, L["Camp bonus: All"], "the water set the bonus back to all")
+    eq(asked.water, "open")
+    ns.CatchDB.Query = query
+    ns.CatchHere.SetWater("all")
     setSeed({ ["1418:3:x"] = pooled })
     assert(here.waterButton:IsShown(), "pool data alone: the Water button as before")
     assert(not here.bonusButton:IsShown(), "no bonus button")
@@ -341,16 +359,21 @@ test("Bonus catches only where nothing tagged was caught: the empty text", funct
     setSeed(SEED)
 end)
 
-test("the layout: the hints and the exchange line under the place, two button rows, Kinds after the slot", function()
+test("the layout: the hints and the exchange line under the place, three button rows", function()
     local function y(frame)
         return anchor(frame, "TOPLEFT")[3]
     end
     assert(y(here.hint) > y(here.counts), "the hints above the counts")
     assert(y(here.status) > y(here.counts), "the exchange line above the counts")
     assert(y(here.counts) > y(here.skillButton), "the counts above row A")
-    eq(y(here.bonusButton), y(here.waterButton), "row B: one slot")
-    assert(y(here.skillButton) > y(here.bonusButton), "row A above row B")
-    local kinds = anchor(here.kindButton, "LEFT")
-    eq(kinds[2], here.bonusButton, "Kinds after the Camp bonus button")
+    local afterTalent = anchor(here.bonusButton, "LEFT")
+    if afterTalent then
+        eq(afterTalent[2], here.talentButton, "row C: Camp bonus after Luremaster")
+    else
+        assert(y(here.waterButton) > y(here.bonusButton), "row C: Camp bonus at the start of the row below row B")
+    end
+    assert(y(here.skillButton) > y(here.waterButton), "row A above row B")
+    local kinds = anchor(here.kindButton, "LEFT") or anchor(here.kindButton, "TOPLEFT")
+    assert(kinds[2] == here.waterButton or kinds[3] == y(here.waterButton), "row B: Kinds after Water or at its start")
     eq(here.more, nil, "no 'and N more': the list scrolls")
 end)

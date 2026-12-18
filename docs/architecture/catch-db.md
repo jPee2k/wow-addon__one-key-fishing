@@ -7,12 +7,13 @@ chain) and `specs/005-catch-catalog/` (views across maps, areas, the water filte
 [history/shared-db-plan.md](../history/shared-db-plan.md). The in-game checklist is
 [catch-database.md](../checklists/catch-database.md); the catalog built on the views is [catalog.md](catalog.md).
 
-One module, `ns.CatchDB`, in six files (TOC order): `SeedData.lua` (the seed, generated), `CatchDB.lua` (the
+One module, `ns.CatchDB`, in seven files (TOC order): `SeedData.lua` (the seed, generated), `CatchDB.lua` (the
 module table, constants and change stamps, place keys, the seed accessors, the own record (`CatchDB.OwnRecord`, also
 for the exchange), its version chain, roll and settle), `Checks.lua` (the checks of other players' records, pure
 functions), `Index.lua` (the indexes the views read: the seed's keys, the cells of others' records, the frozen own
 records, the own places and items), `Views.lua` (sums, weights, the queries, `Describe`) and `Events.lua` (the game's
-events: `ADDON_LOADED`, casts and catches, the index upkeep on `SHARED_DATA_CHANGED`, logout). The files share their
+events: `ADDON_LOADED`, casts and catches, the index upkeep on `SHARED_DATA_CHANGED`, logout) and `Pools.lua` (the other
+players' pool knowledge pushed down to `ns.Pools`, spec 040, below). The files share their
 internals through `CatchDB.private` (not an API): a name a later file re-binds into a local is never reassigned; the
 reassigned state (`version`, `ownItems`, `ownIndex`, `poolData`, `others`, `frozen`) lives on that table as
 `P.<name>`.
@@ -134,11 +135,20 @@ For the catch catalog ([catalog.md](catalog.md), `specs/005-catch-catalog`):
   on first use and grown by `Settle`, so a map's sum no longer walks every own cell. Dropped on a roll, at login and
   on a `SHARED_DATA_CHANGED` without keys or naming an own record (data written past `Settle` needs one).
 - The water filter: `filter.water` (`"all"` by default, `"open"`, `"pool"`) reads each cell through its pool part
-  `p`: pools `p.c` and `p.i`, open water the rest, both without misses, so `missRate` is nil under them; players
-  and the 50-catch rule count the filtered catches. `CatchDB.HasPoolData()` is true once any held cell has a pool
-  part (a false answer is read again after `SHARED_DATA_CHANGED`). Since spec 011 no own catch writes a pool part:
-  in Forever a pool catch has the bobber as its loot source, so the source of a catch is not known (V3). A pool part
-  from an older build is still accepted and read, so the filter shows only with such data.
+  `p` (`ThroughWater`): pools `p.c`, `p.m`, `p.u` and `p.i`, open water the rest; players and the 50-catch rule count
+  the filtered catches. The miss rate shows under a water filter only when every summed part carries `m` (spec 040,
+  research R17): a part of an older build has none (`sum.oldPool`), and the rate is then nil. `CatchDB.HasPoolData()`
+  is true once any held cell has a pool part with catches or misses (a false answer is read again after
+  `SHARED_DATA_CHANGED`).
+- The pool part (spec 040, research R16): `Settle` asks `ns.Pools.IsPoolCast(castID)` (`Pools/Judge.lua` judged the
+  cast before) and writes a pool cast into `p = { c, m, u, i }` of both target cells (`PoolPart`, which also sets
+  `P.poolData`), beside the cell's totals and a bonus part; the part is inclusive (already in `c`, `m`, `u`, `i`). A
+  cast is in `p` and `q` both when it is a pool cast under a camp bonus; the views never combine them (a bonus filter
+  reads water as `"all"`). Between spec 011 and 040 no own catch wrote a pool part. An own part of an older build
+  (catches, no `m`) stays one: it takes catches but no miss, so its miss rate stays unknown.
+- `CatchDB.PoolPlaces(mapID)`: the cells (`{ [digits] = true }`) of the map whose counted data (the seed, the own
+  records, `CountedOthers`) has pool catches; the best places' pools tag (spec 040, research R21). Cached per map and
+  `MapStamp`.
 
 ## Camp bonus parts
 
@@ -190,8 +200,8 @@ kept apart inside the cell.
   1 = 12 catches / 3 misses" or "none"), the line `CatchDB.Describe` adds after the current place.
 - The harvest (`tools/harvest.mjs`) checks `q` by the client's rules (`checkBonusParts`) and skips a cell that
   breaks them; it sums the parts per mask with their own `k`, `r` and `x`, scales each part and the rest apart and
-  builds the cell's totals as their sum, and drops a contribution's pool part beside bonus parts
-  (`withoutPoolBesideBonus`: their overlap is not in the data).
+  builds the cell's totals as their sum; a pool part beside bonus parts is kept and scaled after the cell, clamped to
+  the scaled cell (`scalePoolBeside`, spec 040: a cast is in both legitimately).
 
 ## The Luremaster part
 
@@ -251,7 +261,14 @@ Plus: an 8-character base32 ID, at most 1,000 places, `seq` not above the record
 2,147,483,647 (an item the client does not know is accepted), a `proof` of 16 base32 characters, at most
 `STEP_SECONDS` (180 s) of casting per step of `seq`, and a cell's `a` absent or at most 8 area IDs from 1
 to 2,147,483,647 with counts summing to at most `c + m`, and the open water of a pool part
-(`i - p.i` out of `c - p.c`) holding the same item rules. A cell's `q` (spec 020, `CheckBonusParts`): a table
+(`i - p.i` out of `c - p.c`) holding the same item rules. The pool part's misses (spec 040): `p.m` absent (an older
+build) or a count at most `m`, `p.u` absent or a count at most `p.m` and at most `u`, and the open water's cut casts
+within its misses ("the pool part's misses do not fit the totals", "the pool part's cut casts do not fit its misses").
+The record's pool knowledge `k` (spec 040, `CheckKnowledge`) refuses the record only for a broken shape: absent, or
+`n` and `s` lists; a name's locale and text strings, at least one whole-number object ID, visits a whole number from
+1; a point's map 1 to 2,147,483,647, `x` and `y` 0 to 10,000, its IDs and visits as a name's. What a later version may
+widen (a locale, a longer name, more entries, IDs or visits) passes and is cut by `Share.CleanKnowledge`
+([exchange.md](exchange.md)), like an unknown object ID. A cell's `q` (spec 020, `CheckBonusParts`): a table
 of at most 8 parts (`MAX_BONUS_PARTS`, every mask of three bonuses), each key the decimal text of a whole number
 from 1 to 255 with no leading zero, each part a table with counts `c` and `m` and items passing the item rules
 against its `c`; the parts' `c` and `m` sum to at most the cell's, every part item is in the cell's `i`, and the
@@ -266,6 +283,28 @@ exposed for the test of the bundled seed's cells.
 Share's `CleanCell` copies `a`; the harvest checks, sums
 (the 8 largest), scales and writes it the same way. The own ID is refused by Share's `Store.Accept`, not here
 ([exchange.md](exchange.md)). `CatchDB.IsBlocked(id)` reads the seed's `blocked`.
+
+## The pool knowledge (`CatchDB/Pools.lua`, spec 040)
+
+- The own record's `k` (research R12): `Settle` writes `Pools.OwnKnowledge()` into the live record when
+  `Pools.Stamp()` moved since the last write to that record (nil removes it); the learning and the own points change
+  only at a settled cast, so the change rides on its seq.
+- The others' knowledge (research R13): `CatchDB.RebuildPoolKnowledge()` walks the records of `CountedOthers()` (every
+  record with sharing on, the imported ones with it off) for their `k`, at once up to 200 records, else in frame steps.
+  It counts distinct record IDs per name (locale, folded name, sorted IDs) and per point (merged within
+  `Pools.MERGE_YARDS`); `REPORTERS` (3) players make a name or a spot used. The most reported group of a name wins (a
+  tie: the lower IDs); a bundled name of the same locale for other IDs, or the seed's blocklist, refuses it. The seed's
+  `pools` (`SeedField("pools")`, `EMPTY_SEED.pools = {}`) comes first: its names and spots always, its blocklist as
+  the third table. The result goes to `Pools.SetShared(names, spots, blocked)`. Built at `PLAYER_LOGIN` and 2 s after
+  the last `SHARED_DATA_CHANGED` of the player's store (`REBUILD_DELAY`: a sync merges a record per frame step, and a
+  rebuild in that frame would rebuild the counted records' index the change just dropped).
+- The harvest (`tools/harvest.mjs`): `checkRecord` checks `k` by the same rules and keeps a cleaned copy;
+  `poolKnowledge(store)` writes the seed's `pools = { names = { [locale] = { { "<name>", id, ... } } }, spots = {
+  [mapID] = { x, y, mask, ... } }, blocked = { names, spots } }` from 3 players or more (points merged within 8 yards on
+  maps of a known size, `MAP_YARDS` of `tools/pool-spots.mjs`), minus the author's `seed/pool-blocklist.json` (names and
+  spots with a reason); names are string values with decimal escapes for every byte above 127, so the seed stays ASCII.
+  `npm run harvest -- --pool-check <file.csv>` compares `GameData/PoolSpots.lua` with a ForeverTDB export
+  (`objectID,uiMapID,x,y` in percent) and writes nothing.
 
 ## The version chain
 

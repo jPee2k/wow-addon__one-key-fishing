@@ -62,6 +62,8 @@ One fishing round:
 - **What can be caught here**: the items of the spot you stand at, with their chance, pieces per catch and price,
   from your own catches, the catch database that comes with the addon and the catches of the addon users you play
   with.
+- **Fishing pools**: casts into a school of fish are counted apart from open water, with their misses; a notice
+  names a pool under your mouse, and the pools' spots show on the world map, the zone map and the minimap.
 - **Camp bonus**: catches made with the fishing buff of a Fishing Rack or a Fishing Hut are counted apart, the bonus
   catches are marked and can be filtered, and a notice comes before the buff ends.
 - **Luremaster**: the extra fish of the Legacy talent is kept apart from the catch, so the shared numbers stay the
@@ -193,8 +195,10 @@ The second tab of the statistics window lists what the spot you stand at gives:
   tab shows the whole map and says so; with fewer than 50 there too, it shows **Little data** instead of
   percentages. Small chances keep a fraction ("3.4%", "0.47%", "<0.01%"); from 10% on they are whole numbers;
 - under the place, a few hints when they apply (such as "Click an item to see where else it is caught.") and a quiet
-  line with the state of the [shared catch database](#shared-catch-database); then the catch counts, two rows of
-  buttons (**Skill** and **Source**; then **Water** or **Camp bonus**, and **Kinds**) and the list, which scrolls;
+  line with the state of the [shared catch database](#shared-catch-database); then the catch counts, three rows of
+  buttons (**Skill** and **Source**; then **Water** and **Kinds**; then **Luremaster** and **Camp bonus**; **Water**
+  shows once pool catches are known, **Camp bonus** once camp catches are, and choosing one of the two sets the other
+  back to all) and the list, which scrolls;
 - **Pieces per catch** has one decimal when it needs one ("1.3"), and none for a whole number ("1");
 - **Skill**: the catches of a skill range and of every lower one (more skill never undoes what less skill
   catches): **Up to 74**, **Up to 149**, **Up to 224**, **Up to 299** or **All (300+)**. Your own range is the
@@ -211,7 +215,9 @@ The second tab of the statistics window lists what the spot you stand at gives:
   untick them in its menu ("Kinds: 2 of 7" says a filter is on). The choice is the same in the catch catalog and is kept
   between sessions. Hiding a kind does not change the chances of the others; with every kind hidden the tab says
   "The kind filter hides every item.";
-- WoW Forever does not tell a catch from a fish pool apart from open water, so the numbers count both together;
+- on a zone with [fishing pools](#fishing-pools), the place line ends with the pools' icons, "Fishing pools: 12 spots"
+  and a pin button that sets a map pin on the nearest one; the **Water** button (once pool catches are known) shows
+  **Pools** or **Open water** alone, each with its own "Nothing caught" share;
 - a bonus catch of a [camp bonus](#camp-bonus) carries the camp feature's icon at the end of its name, and the
   **Camp bonus** button filters the list by it (**Bonus catches only** shows just the bonus catches);
 - an item your game client does not know yet (some items in WoW Forever stay unknown until you find one) shows as
@@ -236,10 +242,10 @@ and, with the shared catch database on, what other players reported.
   with every letter. Grey items only show when you search for them. An item your game client does not know yet
   stays out of the list until the game loads it. A line under the search box says when the catalog is still being
   counted or the list is empty ("No item matches the search.").
-- **Filters**, in two rows as on the "What can be caught here" tab: **Skill** (**All (300+)** by default; a value
+- **Filters**, in three rows as on the "What can be caught here" tab: **Skill** (**All (300+)** by default; a value
   holds the catches of its range and every lower one) and **Source** (**All** or **Only mine**); then **Water**
-  (with pool data) or **Camp bonus** (once a catch with a [camp bonus](#camp-bonus) is known; it takes the Water
-  button's place), **Kinds** and **Sort**. The list is grouped under the same kind headers as on the other tab, and
+  (with pool data), **Kinds** and **Sort**; then **Luremaster** and **Camp bonus** (once a catch with a
+  [camp bonus](#camp-bonus) is known). The list is grouped under the same kind headers as on the other tab, and
   a kind you hide there is hidden here too. A search whose matches are all hidden says "The kind filter hides the
   matches."; an item opened by its link or from the other tab always shows, whatever its kind.
 - **Trophies**: the Trophies header shows how many of the 36 weighed fish your account has caught ("Trophies
@@ -286,7 +292,7 @@ vendor price and your auction prices) times the catches an hour of casting bring
   for me** (on: the zones and capitals of the other faction are hidden, and any zone more than 3 levels above you,
   contested zones only by their level; off: they show, their level in red; inside a contested zone, the spots in a
   town of the other faction, such as Tarren Mill or Southshore, are hidden with it on and shown in red with it off,
-  their tooltip naming the side; a zone whose every spot is such a town says so when you open it), **Water** or **Camp bonus** as on the other tabs,
+  their tooltip naming the side; a zone whose every spot is such a town says so when you open it), **Water** and **Camp bonus** as on the other tabs,
   **Kinds** (hidden kinds do not count in the gold, so hiding Containers shows what fish alone earn) and
   **Continent** (all, Kalimdor or the Eastern Kingdoms). Safe for me and Continent are kept for each character,
   the kinds for the account, the others start over at every login.
@@ -294,7 +300,37 @@ vendor price and your auction prices) times the catches an hour of casting bring
   spot has its own gold and its map pin, and a subzone's pin marks its best spot.
 - **Tooltip**: hover a row for the items that bring the most gold there, with their chance, price and share of the
   gold, and how many players the numbers come from.
+- **Fishing pools**: a subzone or spot where catches from [fishing pools](#fishing-pools) are known carries a fish
+  icon, and its tooltip says "This subzone has fishing pools." or "This spot has fishing pools."; a zone with pools
+  says "This zone has fishing pools." in its tooltip.
 - `/okf best` opens the tab; the minimap button's menu has **Catalog** and **Best places** next to **Statistics**.
+
+## Fishing pools
+
+Schools of fish (Oily Blackmouth, Firefin Snapper, Stonescale Eel, Floating Wreckage, Sagefish and the others) give
+other catches than the open water around them. The addon counts the casts into a pool apart, so "What can be caught
+here" and the catalog can show the pools and the open water each with its own chances and misses.
+
+- **How a cast is told apart**: the game gives an addon no way to see a pool, so the addon puts together what it can
+  read: the name under your mouse (rest the mouse on the school for a moment before you cast), the pools' bright
+  spots ahead of you, the next casts from the same place, and the catch itself (a trunk or a Stranglekelp only comes
+  from a pool). A dimmed spot ahead is not enough: there, hover the school (or catch a trunk) once and the spot turns
+  bright. A cast it cannot place counts as open water. `/okf debug` shows how the last casts were judged.
+- **Notices**: the first time in a session you fish near a pool the addon tips you to hover it (on screen for 10
+  seconds and in the chat); a "Fishing pool nearby" notice
+  names a pool the first time your mouse rests on it in a session. **Fishing pool notices** on the
+  [Notifications](#notifications) page turns both off; the casts are still told apart.
+- **On the maps**: the pools' spots show as the icon of their fish on the world map, the zone map and the minimap;
+  a spot a player caught from (you, three players, or the bundled data) is bright, a spot only known from the
+  pools' spawn data is dimmed. Hover a spot on the world map for its kinds. **Show fishing pools on the maps** in
+  the [settings](#settings) takes them off.
+- **Learning**: the addon knows the pools' names in the game's languages. A name it does not know (a client in
+  Italian, for example) is learned after you caught from that pool at two places, and spots are learned from your
+  own pool catches. With the [shared catch database](#shared-catch-database) on, the names and spots you learned
+  travel with your catch counts; a name or spot from others is used once three players report it.
+
+The bundled spawn spots come from two MIT-licensed projects, pfQuest and Forever Nodes (their notices are in the
+addon's `GameData/PoolSpots.lua`).
 
 ## Stranglethorn Fishing Extravaganza
 
@@ -375,8 +411,8 @@ a second fish in the loot, or the same fish twice in one stack (from a pool, a p
 
 - The addon keeps that extra fish out of the shared chances, pieces and gold per hour, so a water shows the same
   numbers to players with and without the talent. Your own statistics keep every fish you brought home.
-- **The Luremaster button**: **Luremaster: Off** after **Source** in "What can be caught here" and the catch catalog,
-  and in a row of its own under the other filters in the best places, once the data holds the talent's catches.
+- **The Luremaster button**: **Luremaster: Off** at the start of the last row of filters on the three tabs, before
+  **Camp bonus**, once the data holds the talent's catches.
   Click it and choose **Rank 1** or **Rank 2** (yours is marked; a rank shows once the data holds catches with it):
   the chances, pieces and gold per hour then include the talent's extra fish at that rank, with any camp bonus
   choice. The extra fish follow each place's own catch, so what one rich spot shows does not raise a whole zone.
@@ -415,7 +451,7 @@ Players who fish together see each other's catches right away, without waiting f
   addon data in chat channels (as WoW Forever did for a while in November 2026), the addon stops using the channel
   until your next login, without a line in chat, and `/okf share` says so.
 - **What**: the catch counts described above, with the average spot you fished from in each grid cell, under the
-  random ID of your account. **No character names** are sent with them, and the names of the players you exchange
+  random ID of your account, and the [fishing pools](#fishing-pools)' names and spots your client learned. **No character names** are sent with them, and the names of the players you exchange
   with are never saved. The players you exchange with directly can still tell which ID is yours, since your client
   sends your own data itself; players who get it through others see only who passed it on.
 - **When**: in the background whenever you are online, also outside fishing mode. It pauses in combat, in
@@ -578,6 +614,8 @@ is open.
 - **Warnings**: **Remind me about the next Fishing rank** (see [The next Fishing rank](#the-next-fishing-rank)),
   **Warn when a camp bonus is ending** (see [Camp bonus](#camp-bonus)), **Warn when Luremaster has no lure** (see
   [Luremaster](#luremaster)).
+- **Fishing pools**: **Fishing pool notices** (the tip to hover a pool, once per session, and "Fishing pool nearby"; see
+  [Fishing pools](#fishing-pools)).
 - **Sound effects**: whether the fishing sounds and the warning sound are on, and a button to their page.
 
 ## Sound effects
@@ -642,6 +680,7 @@ The same entry is in the Addon Compartment (the addons button next to the minima
   - Zoom the camera while fishing (set the distance with **−** and **+**)
   - Show the minimap button
   - Show catch chances in tooltips (the zones in item tooltips, the likely catches in the minimap tooltip)
+  - Show fishing pools on the maps (the world map, the zone map and the minimap; see [Fishing pools](#fishing-pools))
 - **Actions**: Toggle fishing mode, Debug report, Open statistics, Reset indicator position.
 - **Language** (top right): **Game client language** follows your client and uses English when there is no
   translation for it (a Russian client gets English, and the addon says once in the chat where to change it). Pick

@@ -19,15 +19,16 @@ local BUTTON_GAP = 8
 local TOP = -32 -- below the window title
 -- From the top (spec 020 decisions 28-30, the same order as the statistics page: the title, small grey lines, then
 -- the table): the place; the scope line; the hints (up to three lines, their room always kept, so nothing below
--- moves); the exchange line; the counts; row A (Skill, Source); row B (Water or Camp bonus, Kinds); the column
--- headers; the list.
+-- moves); the exchange line; the counts; row A (Skill, Source); row B (Water, Kinds); row C (Luremaster, Camp bonus;
+-- spec 040, the author's check of 2026-12-18: four buttons did not fit in one row); the column headers; the list.
 local SCOPE_TOP = TOP - 18
 local HINT_TOP = TOP - 32
 local STATUS_TOP = TOP - 70
 local COUNTS_TOP = TOP - 88
 local ROW_A_TOP = TOP - 108
 local ROW_B_TOP = TOP - 134
-local ROWS_TOP = TOP - 164 -- the column headers; the list follows
+local ROW_C_TOP = TOP - 160
+local ROWS_TOP = TOP - 190 -- the column headers; the list follows
 -- The item table: x and width inside a row (a row starts at LABEL_X), and the text alignment. The last column ends
 -- at 520: the scroll list (ns.CreateList) is 522 wide and clips what lies beyond, the scroll bar is to its right.
 local COLUMNS = {
@@ -119,49 +120,67 @@ function CatchHere.ShowBonusButtonTooltip(button)
     GameTooltip:Show()
 end
 
--- A button of the one slot at the start of row B (both tabs, research R8): x, y its place in the parent.
-local function SlotButton(parent, x, y, onClick)
-    local button = ns.CreateButton(parent, "", 150, onClick)
+-- The Water or the Camp bonus button (the tabs, research R8): x, y the first place of its row; open(owner,
+-- current, pick) its menu. The Water and the Camp bonus filters do not combine (no view reads both), so a choice
+-- other than "all" in one sets the other, its `partner` (UpdateFilterSlot), back to "all" (spec 040: both buttons
+-- show once both kinds of data exist).
+local function SlotButton(parent, x, y, current, choose, open)
+    local button
+    local function pick(value)
+        local other = button.partner
+        if value ~= "all" and other and other:IsShown() and other.current() ~= "all" then
+            other.choose("all")
+        end
+        choose(value)
+    end
+    button = ns.CreateButton(parent, "", 150, function(self)
+        open(self, current, pick)
+    end)
     button:SetPoint("TOPLEFT", x, y)
     button.slotX, button.slotY = x, y
+    button.current, button.choose = current, choose
     button:Hide()
     return button
 end
 
 -- The Water button of a tab: current() is the filter's value, choose(value) sets it.
 function CatchHere.CreateWaterButton(parent, x, y, current, choose)
-    return SlotButton(parent, x, y, function(self)
-        CatchHere.OpenWaterMenu(self, current, choose)
-    end)
+    return SlotButton(parent, x, y, current, choose, CatchHere.OpenWaterMenu)
 end
 
--- The Camp bonus button of a tab, in the Water button's place: current() is the filter's value, choose(value) sets it.
+-- The Camp bonus button of a tab, after the Luremaster button: current() is the filter's value, choose(value) sets it.
 function CatchHere.CreateBonusButton(parent, x, y, current, choose)
-    local button = SlotButton(parent, x, y, function(self)
-        CatchHere.OpenBonusMenu(self, current, choose)
-    end)
+    local button = SlotButton(parent, x, y, current, choose, CatchHere.OpenBonusMenu)
     button:SetScript("OnEnter", CatchHere.ShowBonusButtonTooltip)
     button:SetScript("OnLeave", function() GameTooltip:Hide() end)
     return button
 end
 
--- The one slot of the Water and the Camp bonus buttons (research R8), for both tabs: the Camp bonus button once bonus
--- data exists, else the Water button once pool data exists; the two filters do not combine. Sets both buttons,
--- places `nextButton` after the shown one (or at the slot when none shows) and returns the water and the bonus the
--- tab's filter keeps.
-function CatchHere.UpdateFilterSlot(waterButton, bonusButton, water, bonus, nextButton)
+-- The Water and the Camp bonus buttons (research R8), for the tabs: the Water button once pool data exists, at the
+-- start of row B, `nextButton` (Kinds) after it or in its place; the Camp bonus button once bonus data exists, in its
+-- own row after the Luremaster button `talentButton` (updated first) or in its place (spec 040: both may show; at
+-- first they shared one slot and Water hid behind any bonus data, then four buttons did not fit in row B). The two
+-- filters do not combine: a choice in one sets the other to "all" (SlotButton), and should both still hold a value,
+-- the water is read as "all". Returns the water and the bonus the tab's filter keeps.
+function CatchHere.UpdateFilterSlot(waterButton, bonusButton, water, bonus, nextButton, talentButton)
     local bonusData = ns.CatchDB.HasBonusData()
-    local pools = ns.CatchDB.HasPoolData() and not bonusData
-    water = pools and water or "all"
+    local pools = ns.CatchDB.HasPoolData()
     bonus = CatchHere.OfferedBonus(bonus)
+    water = (pools and bonus == "all") and water or "all"
+    waterButton.partner, bonusButton.partner = bonusButton, waterButton
     waterButton:SetText((L["Water: %s"]):format(WaterLabel(water)))
     waterButton:SetShown(pools)
     bonusButton:SetText(ns.Catalog.BonusButtonText(bonus))
     bonusButton:SetShown(bonusData)
+    bonusButton:ClearAllPoints()
+    if talentButton:IsShown() then
+        bonusButton:SetPoint("LEFT", talentButton, "RIGHT", BUTTON_GAP, 0)
+    else
+        bonusButton:SetPoint("TOPLEFT", bonusButton.slotX, bonusButton.slotY)
+    end
     nextButton:ClearAllPoints()
-    local before = (bonusData and bonusButton) or (pools and waterButton) or nil
-    if before then
-        nextButton:SetPoint("LEFT", before, "RIGHT", BUTTON_GAP, 0)
+    if pools then
+        nextButton:SetPoint("LEFT", waterButton, "RIGHT", BUTTON_GAP, 0)
     else
         nextButton:SetPoint("TOPLEFT", waterButton.slotX, waterButton.slotY)
     end
@@ -424,6 +443,90 @@ local function InitRow(row, element)
     FillRow(row, element, shownView)
 end
 
+---------------------------------------------------------------------------
+-- The fishing pools of the map (spec 040, research R21): at the right end of the place line (the place gives up the
+-- room, one line), the kinds' signature icons, "Fishing pools: N spots" and a pin to the nearest spot; hidden on a map
+-- without spots.
+---------------------------------------------------------------------------
+local POOL_ICONS = 4 -- at most this many kinds' icons
+local PIN_ATLAS = "Waypoint-MapPin-Untracked"
+
+-- The player's position is read at the click: the line is drawn again only when the cell changes.
+local function PoolPin(line)
+    local x, y
+    if line.mapID then
+        x, y = select(2, ns.CatchDB.GetCell(line.mapID))
+    end
+    local spot = line.mapID and ns.Pools.NearestSpot(line.mapID, x or line.x or 0.5, y or line.y or 0.5)
+    local target = spot and ns.MapPin.Target({ line.mapID }, spot.x, spot.y)
+    if target then
+        ns.MapPin.Set(target, ns.Stats.PlaceName(line.mapID) .. " - " .. L["Nearest fishing pool"])
+    end
+end
+
+local function CreatePoolsLine(parent)
+    local line = CreateFrame("Frame", nil, parent)
+    line:SetSize(260, 16)
+    line:SetPoint("TOPRIGHT", parent, "TOPLEFT", LABEL_X + 540, TOP + 1)
+    if C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(PIN_ATLAS) then
+        line.pin = CreateFrame("Button", nil, line)
+        line.pin:SetSize(16, 16)
+        line.pin:SetNormalAtlas(PIN_ATLAS)
+        line.pin:SetHighlightAtlas(PIN_ATLAS, "ADD")
+    else
+        line.pin = ns.CreateButton(line, L["Pin"], 30, nil)
+        line.pin:SetHeight(16)
+    end
+    line.pin:SetPoint("RIGHT")
+    line.pin:SetScript("OnClick", function() PoolPin(line) end)
+    line.pin:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine(L["Nearest fishing pool"])
+        GameTooltip:Show()
+    end)
+    line.pin:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    line.text = CreateText(line, "GameFontDisableSmall", "RIGHT")
+    line.text:SetPoint("RIGHT", line.pin, "LEFT", -4, 0)
+    line.icons = {}
+    for i = 1, POOL_ICONS do
+        local icon = line:CreateTexture(nil, "ARTWORK")
+        icon:SetSize(14, 14)
+        icon:SetPoint("RIGHT", i == 1 and line.text or line.icons[i - 1], "LEFT", -2, 0)
+        line.icons[i] = icon
+    end
+    line:Hide()
+    return line
+end
+
+-- The line for mapID at the player's point x, y; hidden without spots or before a game restart (new files).
+local function ShowPools(line, mapID, x, y)
+    local spots = mapID and ns.Pools and ns.Pools.Spots(mapID) or {}
+    line.mapID, line.x, line.y = mapID, x, y
+    page.place:SetWidth(#spots > 0 and 270 or 540)
+    if #spots == 0 then
+        line:Hide()
+        return
+    end
+    local signs, seen = {}, {}
+    for _, spot in ipairs(spots) do
+        local item = ns.PoolLayer and ns.PoolLayer.SignItem(spot)
+        if item and not seen[item] then
+            seen[item] = true
+            table.insert(signs, item)
+        end
+    end
+    table.sort(signs)
+    for i, icon in ipairs(line.icons) do
+        icon:SetShown(signs[i] ~= nil)
+        if signs[i] then
+            icon:SetTexture(C_Item.GetItemIconByID(signs[i]))
+        end
+    end
+    line.text:SetText(L["Fishing pools: %d spots"]:format(#spots))
+    line:Show()
+end
+CatchHere.ShowPools = ShowPools
+
 -- The page, a child of the statistics window covering the same area (hidden until its tab is chosen).
 function CatchHere.Create(parent)
     page = CreateFrame("Frame", nil, parent)
@@ -435,6 +538,7 @@ function CatchHere.Create(parent)
     page.scope = CreateText(page, "GameFontDisableSmall")
     page.scope:SetPoint("TOPLEFT", LABEL_X, SCOPE_TOP)
     page.scope:SetWidth(540)
+    page.pools = CreatePoolsLine(page) -- spec 040
     page.hint = CreateText(page, "GameFontDisableSmall")
     page.hint:SetPoint("TOPLEFT", LABEL_X, HINT_TOP)
     page.hint:SetWidth(540)
@@ -458,12 +562,12 @@ function CatchHere.Create(parent)
         CatchHere.OpenSourceMenu(self, function() return source end, CatchHere.SetSource)
     end)
     page.sourceButton:SetPoint("LEFT", page.skillButton, "RIGHT", BUTTON_GAP, 0)
-    page.talentButton = CatchHere.CreateTalentButton(page, function() return talent end, CatchHere.SetTalent)
-    page.talentButton:SetPoint("LEFT", page.sourceButton, "RIGHT", BUTTON_GAP, 0)
-    -- Row B: Water or Camp bonus (one slot), then Kinds (placed by UpdateFilterSlot).
+    -- Row B: Water, then Kinds; row C: Luremaster, then Camp bonus (placed by UpdateFilterSlot).
     page.waterButton = CatchHere.CreateWaterButton(page, LABEL_X - 4, ROW_B_TOP, function() return water end,
         CatchHere.SetWater)
-    page.bonusButton = CatchHere.CreateBonusButton(page, LABEL_X - 4, ROW_B_TOP, function() return bonus end,
+    page.talentButton = CatchHere.CreateTalentButton(page, function() return talent end, CatchHere.SetTalent)
+    page.talentButton:SetPoint("TOPLEFT", LABEL_X - 4, ROW_C_TOP)
+    page.bonusButton = CatchHere.CreateBonusButton(page, LABEL_X - 4, ROW_C_TOP, function() return bonus end,
         CatchHere.SetBonus)
     page.kindButton = ns.CreateButton(page, "", KIND_WIDTH, CatchHere.OpenKindMenu)
     page.kindButton:SetPoint("TOPLEFT", LABEL_X - 4, ROW_B_TOP)
@@ -495,8 +599,9 @@ function CatchHere.Refresh(mapID, ownRange, cell)
     dirty = false
     page.status:SetText(ns.Share.StatusLine())
     local queryWater
-    queryWater, bonus = CatchHere.UpdateFilterSlot(page.waterButton, page.bonusButton, water, bonus, page.kindButton)
     talent = CatchHere.UpdateTalentButton(page.talentButton, talent)
+    queryWater, bonus = CatchHere.UpdateFilterSlot(page.waterButton, page.bonusButton, water, bonus, page.kindButton,
+        page.talentButton)
     local filter = { range = EffectiveRange(ownRange), source = source, water = queryWater,
         bonus = CatchHere.QueryBonus(bonus), talent = talent }
     local previous = shown
@@ -513,6 +618,11 @@ function CatchHere.Refresh(mapID, ownRange, cell)
     page.message:SetText("")
     local elements = {}
     local hints = {}
+    local x, y
+    if mapID then
+        x, y = select(2, ns.CatchDB.GetCell(mapID))
+    end
+    ShowPools(page.pools, mapID, x, y)
     if not mapID then
         page.place:SetText(ns.Skill.Get() and L["The game does not show this place on the map."]
             or L["Fishing is not learned."])
@@ -602,6 +712,7 @@ local function MarkDirty()
     dirty = true
 end
 ns.On("PRICES_CHANGED", MarkDirty)
+ns.On("POOLS_CHANGED", MarkDirty) -- the pools line (spec 040)
 -- A kind toggled in the menu redraws at once (FR-007); a hidden page redraws when shown again (dirty).
 ns.On("SETTINGS_CHANGED", function(key)
     MarkDirty()

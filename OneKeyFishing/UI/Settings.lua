@@ -33,6 +33,7 @@ local function Toggles()
         { key = "camera", label = L["Zoom the camera while fishing"] },
         { key = "minimapButton", label = L["Show the minimap button"] },
         { key = "tooltipChances", label = L["Show catch chances in tooltips"] },
+        { key = "poolMap", label = L["Show fishing pools on the maps"] }, -- spec 040: both map layers
     }
 end
 
@@ -590,6 +591,9 @@ local function NotificationGroups()
             { key = "skillCapWarning", label = L["Remind me about the next Fishing rank"] },
             { key = "campBonusWarning", label = L["Warn when a camp bonus is ending"] },
             { key = "luremasterWarning", label = L["Warn when Luremaster has no lure"] }, -- spec 028
+        } },
+        { header = L["Fishing pools"], rows = { -- spec 040
+            { key = "poolNotices", label = L["Fishing pool notices"] },
         } },
     }
 end
