@@ -14,13 +14,6 @@ take together are one entry with its parts. An item marked "an idea, not decided
 
 ### What players need most
 
-- **Fishing pools** (spec 040, built on its branch, the in-game checklist next; the item leaves this list when it is
-  released): the game names no pool
-  by ID (the loot's source is the bobber, V3; the hover tooltip gives only the name), so a pool is recognised by its
-  name, by the player's position and facing against the known spawn points, and by pool-only items in the loot. Three
-  parts: pool catches apart from open water (the cell's pool part `p`, with its misses), notices while fishing, and the
-  pools on the world map, the minimap and in the addon's lists. Research, the two spikes in game and the agreed
-  decisions: [research/fishing-pools-research.md](research/fishing-pools-research.md), sections 8 to 11.
 - **Controller support** (an idea, not decided): fish with a gamepad, the two bindings on its buttons. Other fishing
   addons for WoW Forever offer it (seen on their CurseForge pages, 2026-11-20). To check in game before a spec: whether
   the game's gamepad mode (`GamePadEnable`) lets the addon's two bindings take a pad button; whether the override

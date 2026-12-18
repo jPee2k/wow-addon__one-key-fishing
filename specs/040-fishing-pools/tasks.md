@@ -468,7 +468,7 @@ import; three players' reports make a name and a spot used, two do not; the harv
 - [X] T077 Hand the in-game checklist `docs/checklists/fishing-pools.md` to the author, one check per message; record
   the results in `verification.md` and `docs/forever-api.md`; remove a marker only after the author's confirmation or
   acceptance
-- [ ] T078 After the checks: the author decides the release; `docs/ROADMAP.md` loses the item at the release; a harvest
+- [X] T078 After the checks: the author decides the release; `docs/ROADMAP.md` loses the item at the release; a harvest
   reset of the pool zones (`npm run harvest -- --reset <mapID>`) stays the author's later step (research R18)
 
 ---
