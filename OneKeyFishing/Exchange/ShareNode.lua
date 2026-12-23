@@ -288,11 +288,15 @@ end
 
 -- A record of the own ID encoded as a peer would take it, or false and why not: its proof not ready yet (the chain's
 -- marks are still being built), without cells of a game version (a build the game gave no version for is left out),
--- refused by the check (over the place limit) or over MAX_RECORD_BYTES encoded; one that only its pool knowledge k
--- takes over the limit goes without k (spec 040: the catches matter more). Node:OwnData and the export of
+-- refused by the check (over the place limit) or over MAX_RECORD_BYTES encoded; one over the limit goes without its
+-- problem report r first, then without its pool knowledge k (specs 040 and 041: the catches matter more). Without
+-- `withReport` r is left out at once (the export with sharing off, spec 041 FR-003). Node:OwnData and the export of
 -- ShareTransfer.lua both send it this way.
-local function OwnSendable(record, encode)
+local function OwnSendable(record, encode, withReport)
     local outgoing = Store.ForSending(record)
+    if not withReport then
+        outgoing.r = nil
+    end
     if not IsProof(record.proof) then
         return false, "proof not ready"
     elseif not ns.CatchDB.HasCells(outgoing) then
@@ -301,9 +305,11 @@ local function OwnSendable(record, encode)
         return false, "a peer's check would refuse it"
     end
     local data = encode(outgoing)
-    if data and #data > MAX_RECORD_BYTES and outgoing.k then
-        outgoing.k = nil
-        data = encode(outgoing)
+    for _, field in ipairs({ "r", "k" }) do
+        if data and #data > MAX_RECORD_BYTES and outgoing[field] then
+            outgoing[field] = nil
+            data = encode(outgoing)
+        end
     end
     if not data or #data > MAX_RECORD_BYTES then
         return false, "too large for a peer"
@@ -320,7 +326,7 @@ function Node:OwnData(record)
     local unit = UnitOf(record)
     local cached = self.ownData[unit]
     if not cached or cached.seq ~= record.seq or cached.proof ~= record.proof then
-        local data, problem = OwnSendable(record, self.env.encode)
+        local data, problem = OwnSendable(record, self.env.encode, true) -- the node sends only with sharing on
         cached = { seq = record.seq, proof = record.proof, data = data, problem = problem }
         self.ownData[unit] = cached
     end

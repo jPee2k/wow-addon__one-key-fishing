@@ -454,6 +454,12 @@ Players who fish together see each other's catches right away, without waiting f
   random ID of your account, and the [fishing pools](#fishing-pools)' names and spots your client learned. **No character names** are sent with them, and the names of the players you exchange
   with are never saved. The players you exchange with directly can still tell which ID is yours, since your client
   sends your own data itself; players who get it through others see only who passed it on.
+- **Problem report**: your data also carries a small report for the addon's author, so problems are found without
+  anybody writing a bug report: the addon's version, the auction items the auction house did not answer (they jam
+  it until you log out), and up to 10 of the addon's own error entries, cleaned. It never holds names, chat, places
+  beyond the catch data above, text you typed, or anything of other addons (their code, their errors, their file
+  paths). Turning the shared database off stops it, also in an [export string](#import-and-export). `/okf debug`,
+  section "Shared database", says what your data carries and whether it is sent.
 - **When**: in the background whenever you are online, also outside fishing mode. It pauses in combat, in
   instances, on loading screens and where the game restricts addon messages, and stays within a small traffic
   budget (at most 50 KB per hour). Nothing appears in chat.

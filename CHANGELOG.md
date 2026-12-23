@@ -4,6 +4,17 @@ All notable changes to OneKeyFishing are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+After this update, restart the game: a `/reload` does not load the addon's new files.
+
+### Added
+
+- **A problem report for the author.** With the shared catch database on, your data also carries a small report:
+  the addon's version, the auction items the auction house did not answer and the addon's own errors, cleaned of
+  anything personal and of other addons. Problems then reach the author without a bug report. `/okf debug` shows what
+  your data carries; turning the shared database off stops it, also in an export string.
+
 ## [1.11.0] - 2026-12-18
 
 After this update, restart the game: a `/reload` does not load the addon's new files.

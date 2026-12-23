@@ -124,6 +124,6 @@ test("the own record goes without k when only k takes it over the size a peer ta
     local function encode(outgoing)
         return outgoing.k and string.rep("x", limit + 1) or "fits"
     end
-    eq((P.OwnSendable(record, encode)), "fits", "sent without k")
+    eq((P.OwnSendable(record, encode, true)), "fits", "sent without k")
     eq((P.OwnSendable(record, function() return string.rep("x", limit + 1) end)), false, "too large without k too")
 end)

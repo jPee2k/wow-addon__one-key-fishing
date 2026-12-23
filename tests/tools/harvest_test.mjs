@@ -6,8 +6,9 @@ import os from "node:os";
 import path from "node:path";
 import zlib from "node:zlib";
 import luaparse from "luaparse";
-import { checkCell, checkKnowledge, contestPoint, contestSquares, foldCase, harvest, parseArgs, parseSeed,
-  poolCheckReport, proofStep, seedProblems } from "../../tools/harvest.mjs";
+import { checkCell, checkKnowledge, cleanReport, contestPoint, contestSquares, foldCase, harvest, parseArgs, parseSeed,
+  patchReport, poolCheckReport, problemReport, proofStep, reportStackLine, reportText, seedProblems }
+  from "../../tools/harvest.mjs";
 
 // A JS value as Lua source, the way the game writes saved variables (string and number keys in brackets).
 function toLua(value) {
@@ -146,6 +147,359 @@ function cbor(value) {
 
 // The record as the exchange sends it: CBOR, then raw Deflate, then Base64 (Share.lua, research R4 of part 2).
 const encodedSize = (record) => zlib.deflateRawSync(cbor(record)).toString("base64").length;
+
+// --- The problem reports (spec 041) ---------------------------------------------------------------------------
+
+// The fixtures of tests/core/report_text_test.lua and tests/exchange/share/report_field_test.lua, the same inputs:
+// the harvest's copy of the rules gives what the client's gives.
+const AT = "Interface/AddOns/OneKeyFishing/";
+const TEXT_CASES = [
+  [`${AT}Catch/Stats.lua:120: attempt to index a nil value (field 'cells')`, 160,
+    "Catch/Stats.lua:120: attempt to index a nil value (field 'cells')"],
+  ["Interface\\AddOns\\OneKeyFishing\\Catch\\Stats.lua:120: attempt to call a nil value", 160,
+    "Catch/Stats.lua:120: attempt to call a nil value"],
+  [`[string "@${AT}Core/Core.lua"]:12: bad argument #1`, 160, "Core/Core.lua:12: bad argument #1"],
+  [`${AT}UI/Widgets.lua:535`, 160, "UI/Widgets.lua:535"],
+  ["Interface/AddOns/SomeOtherAddon/Hook.lua:7: boom", 160, "?:7: boom"],
+  ["Interface/AddOns/OneKeyFishingExtra/Core.lua:3: boom", 160, "?:3: boom"],
+  ["Interface/AddOns/Blizzard_SharedXML/Mixin.lua:9: boom", 160, "?:9: boom"],
+  ["Interface/FrameXML/ChatFrame.lua:42: boom", 160, "?:42: boom"],
+  ["Foo.lua:7: boom", 160, "?:7: boom"],
+  ['[string "/run print(1)"]:1: boom', 160, "?:1: boom"],
+  ["bad argument #1 to 'SetText' (string expected, got nil)", 160,
+    "bad argument #1 to 'SetText' (string expected, got nil)"],
+  ['attempt to call field "x.y" (a nil value)', 160, 'attempt to call field "x.y" (a nil value)'],
+  ["attempt to call method 'Frame:Hide' (a nil value)", 160, "attempt to call method 'Frame:Hide' (a nil value)"],
+  ["whisper to 'Jane Doe' failed", 160, "whisper to '?' failed"],
+  ['said "hello there"', 160, 'said "?"'],
+  [`\`${"a".repeat(41)}'`, 160, "`?'"],
+  ["can't find 'Jane Doe' and `x y'", 160, "can't find '?'"],
+  ["you're 'Jane' and it's 'Jane Doe'", 160, "you're 'Jane' and it's '?'"],
+  ["`GetItemInfo' is gone", 160, "`GetItemInfo' is gone"],
+  ["name \xd0\x9a\xd0\xbe\xd1\x81\xd1\x82\xd1\x8f here", 160, "name ?????????? here"],
+  ["a\tb\nc", 160, "a?b?c"],
+  ["a     b", 160, "a b"],
+  ["x".repeat(300), 160, "x".repeat(160)],
+  ["y".repeat(100), 64, "y".repeat(64)],
+  ["Interface/AddOns/Other/Hook.lua:7: whisper to 'Jane Doe' \xd0\x9a", 160, "?:7: whisper to '?' ??"],
+  ["bad 'Jon Doe'x end", 160, "bad '?"],
+  ["x'Jon Doe' end", 160, "x'?' end"],
+  ["'Jon's boat' sank", 160, "'?' sank"],
+  ["bad `value", 160, "bad `?"],
+  ['bad "value', 160, 'bad "?'],
+  ['[string "print("Jon Doe")"]:1: oops', 160, "?:1: oops"],
+  ["C:/Users/John Doe/Games/WoW/Interface/AddOns/Other/x.lua:7: boom", 160, "?:7: boom"],
+  ["D:\\Users\\Jane\\x.lua:3: boom", 160, "?:3: boom"],
+  ["Interface/AddOns/OtherAddon/media/a.tga not found", 160, "?"],
+  ["Interface/AddOns/Some Addon/Core.lua:3: boom", 160, "?:3: boom"],
+  ["Interface/AddOns/OneKeyFishing/UI/a.lua and Interface/AddOns/Other/b.tga", 160, "UI/a.lua and ?"],
+  ["Interface/AddOns/OneKeyFishing/Media/a.tga", 160, "Interface/AddOns/OneKeyFishing/Media/a.tga"],
+  ["players' data 'Bob Smith'", 160, "players'?'"],
+  ["rock'n'roll 'Bob Smith'", 160, "rock'n'?'"],
+  ["it'_'v SECRET'x", 160, "it'?'x"],
+  ["got 'a'x and 'Bob Smith'", 160, "got '?'"],
+  ["unfinished string near ''hi Bob Smith'", 160, "unfinished string near '?'"],
+  ["to 'format' (got 'Jane Doe') at 'SetText'", 160, "to 'format' (got '?'"],
+  ["Interface/AddOns/OneKeyFishing/../Other/x.lua:3: boom", 160, "?:3: boom"],
+  ["\\\\server\\Users\\Bob Smith\\Interface\\AddOns\\OneKeyFishing\\Core\\Core.lua:3: x", 160, "?:3: x"],
+  ["x 'abcdef' y", 6, "x '?"],
+  ["Interface/AddOns/OneKeyFishing/Media/x.tga", 25, "?"],
+];
+const LINE_CASES = [
+  [`${AT}Core/Core.lua:201: in function <${AT}Core/Core.lua:190>`, "Core/Core.lua:201"],
+  ["  Interface\\AddOns\\OneKeyFishing\\Catch\\Stats.lua:120: in function 'Record'", "Catch/Stats.lua:120"],
+  [`[string "@${AT}UI/Toast.lua"]:33: in function <...>`, "UI/Toast.lua:33"],
+  [`[${AT}UI/Toast.lua]:33: in function 'Show'`, "UI/Toast.lua:33"],
+  ["[Interface/AddOns/SomeOtherAddon/Hook.lua]:7: in function", null],
+  ["Catch/Stats.lua:120", "Catch/Stats.lua:120"],
+  ["Interface/AddOns/Blizzard_Menu/Menu.lua:10: in function", null],
+  ["Interface/AddOns/SomeOtherAddon/Hook.lua:7: in function", null],
+  ["Interface/AddOns/OneKeyFishingExtra/Core.lua:3: in function", null],
+  ["[C]: in function 'xpcall'", null],
+  [`in combat: yes, last addon menu: x 3 s ago, addon line: ${AT}UI/Widgets.lua:535`, null],
+];
+const goodReport = () => ({ v: 1, a: "1.12.0", u: [12345, 67890], e: [{ x: "FISH_CAUGHT",
+  m: "Catch/Stats.lua:120: attempt to index a nil value (field 'cells')", s: ["Catch/Stats.lua:120", "Core/Core.lua:201"],
+  n: 3 }] });
+
+// Saved files of records with reports, one file per entry of `files`, in a game tree with no account of its own.
+function reportEnv(files) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "okf-harvest-reports-"));
+  const addonsDir = path.join(root, "Game", "Interface", "AddOns");
+  fs.mkdirSync(addonsDir, { recursive: true });
+  const paths = files.map((records, index) => {
+    const file = path.join(root, `saved${index}.lua`);
+    fs.writeFileSync(file, savedFile(Object.fromEntries(records.map((item) => [`${item.id}@${item.epoch}`, item]))));
+    return file;
+  });
+  return { root, addonsDir, files: paths, outDir: path.join(root, "out") };
+}
+const withReport = (id, r, epoch = 0, seq = 1) => ({ ...oneCell(id, epoch, seq, "1415:3:47", cell(2, 0, { 6291: [2, 2] })), r });
+const sectionOf = (lines, title) => {
+  const start = lines.findIndex((line) => line.startsWith(title));
+  if (start < 0) {
+    return [];
+  }
+  const end = lines.findIndex((line, index) => index > start && !line.startsWith(" "));
+  return lines.slice(start, end < 0 ? lines.length : end);
+};
+
+export const reportTests = [
+  {
+    name: "the harvest's copy of the report's text rules gives the client's results, idempotent",
+    fn() {
+      for (const [input, max, expected] of TEXT_CASES) {
+        assert.equal(reportText(input, max), expected, input);
+        assert.equal(reportText(expected, max), expected, `idempotent: ${input}`);
+      }
+      const started = Date.now();
+      for (const long of ["`".repeat(4096), "a".repeat(4096), `${"a/".repeat(2048)}.lua`, '[string "'.repeat(455),
+        "AddOns/".repeat(585), "x.lua".repeat(819), "'x".repeat(2048)]) {
+        reportText(long, 160);
+      }
+      assert.ok(Date.now() - started < 1000, "linear in the text");
+      assert.equal(reportText('[string "@Interface/AddOns/OneKeyFishing/Core/Core.lua"]:3: x [string "a"]:1: y', 160),
+        "Core/Core.lua:3: x ?:1: y");
+      assert.equal(reportText(null, 160), null);
+      assert.equal(reportText(12, 160), null);
+      for (const [input, expected] of LINE_CASES) {
+        assert.equal(reportStackLine(input), expected, input);
+      }
+    },
+  },
+  {
+    name: "cleanReport keeps what fits the client's rules and drops the rest",
+    fn() {
+      assert.deepEqual(cleanReport(goodReport()), goodReport());
+      assert.equal(cleanReport(null), null);
+      assert.equal(cleanReport("x"), null);
+      for (const change of [(r) => { r.v = 0; }, (r) => { r.v = 1001; }, (r) => { r.v = 1.5; }, (r) => { r.v = "1"; },
+        (r) => { r.a = ""; }, (r) => { r.a = "1".repeat(33); }, (r) => { r.a = "1.2 beta"; }, (r) => { r.a = 12; }]) {
+        const r = goodReport();
+        change(r);
+        assert.equal(cleanReport(r), null, JSON.stringify(r));
+      }
+      assert.deepEqual(cleanReport({ ...goodReport(), u: [0, -3, 2.5, 2147483648, "7", 30, 30, 20] }).u, [20, 30]);
+      const many = cleanReport({ ...goodReport(), u: Array.from({ length: 40 }, (_, i) => 40 - i) }).u;
+      assert.deepEqual(many, Array.from({ length: 16 }, (_, i) => i + 1));
+      assert.equal(cleanReport({ v: 1, a: "1", u: ["x"] }), null, "neither u nor e left");
+      const lines = ["Catch/Stats.lua:1", "Catch/Stats.lua:2", "Catch/Stats.lua:3", "Catch/Stats.lua:4"];
+      const big = cleanReport({ v: 1, a: "1", e: Array.from({ length: 10 }, (_, i) => ({ x: `C${i + 1}`,
+        m: "m".repeat(160), s: lines, n: 1 })) }).e;
+      assert.equal(big.length, 8, "2,048 bytes: 8 entries of 230");
+      assert.equal(cleanReport({ v: 1, a: "1", e: Array.from({ length: 12 }, (_, i) => ({ x: `C${i}`, m: "m", n: 1 })) })
+        .e.length, 10);
+      const odd = cleanReport({ v: 1, a: "1", e: [{ m: "no context", n: 1 }, { x: "x", n: 1 }, { x: "x", m: "m", n: 0 },
+        { x: "", m: "m", n: 1 }, "junk", { x: "ok", m: "kept", n: 2, extra: 1 }], extra: "x" });
+      assert.deepEqual(odd, { v: 1, a: "1", e: [{ x: "ok", m: "kept", n: 2 }] });
+      const stack = cleanReport({ v: 1, a: "1", e: [{ x: "x", m: "m", n: 1, s: ["Catch/Stats.lua:1",
+        "Interface/AddOns/Other/x.lua:2", "not a line", 5, "Core/Core.lua:3", "UI/Toast.lua:4", "Fishing/Mode.lua:5",
+        "Pools/Judge.lua:6"] }] }).e[0].s;
+      assert.deepEqual(stack, ["Catch/Stats.lua:1", "Core/Core.lua:3", "UI/Toast.lua:4", "Fishing/Mode.lua:5"]);
+      const raw = cleanReport({ v: 1, a: "1", e: [{ x: `menu ${"z".repeat(100)}`, n: 1,
+        m: "Interface/AddOns/Other/Hook.lua:7: whisper to 'Jane Doe' \xd0\x9a" }] }).e[0];
+      assert.equal(raw.m, "?:7: whisper to '?' ??");
+      assert.equal(raw.x.length, 64);
+      for (const value of [{}, { v: 1 }, { v: 1, a: "1", u: "x", e: 5 }, { v: 1, a: "1", e: [{ s: "x" }] },
+        { v: 1, a: "1", e: [{ x: {}, m: {}, n: {} }] }, { v: 1, a: "1", u: [{}, true] }]) {
+        cleanReport(value);
+      }
+    },
+  },
+  {
+    name: "the run keeps the newest unit's report per ID, never stores r, and a broken r refuses nothing",
+    fn() {
+      const C = "cccccccc";
+      const D = "dddddddd";
+      const E = "eeeeeeee";
+      const env = reportEnv([
+        [withReport(C, { v: 1, a: "1.12.0", u: [111] }, 0, 1), withReport(D, "junk")],
+        [withReport(C, { v: 1, a: "1.12.0", u: [222] }, 0, 2), withReport(E, { v: 1, a: "1.12.0", u: [333] }, 1)],
+        [withReport(E, { v: 1, a: "1.12.0", u: [444] }, 0, 2)],
+        // The same unit as relayed by a client before 041 (r dropped), read before the copy that has it.
+        [withReport("ffffffff", undefined, 0, 1)],
+        [withReport("ffffffff", { v: 1, a: "1.12.0", u: [888] }, 0, 1)],
+      ]);
+      const result = harvest({ addonsDir: env.addonsDir, files: env.files, outDir: env.outDir, now: NOW });
+      assert.equal(result.ok, true);
+      const text = result.report.join("\n");
+      assert.match(text, /^ {4}222 {5}1 player\(s\)$/m, "C's newer seq");
+      assert.doesNotMatch(text, /^ {4}111 /m, "not C's older seq");
+      assert.match(text, /^ {4}333 {5}1 player\(s\)$/m, "E's higher epoch");
+      assert.doesNotMatch(text, /^ {4}444 /m, "not E's lower epoch, though read later with a higher seq");
+      assert.match(text, /^ {4}888 {5}1 player\(s\)$/m, "the same unit's copy with r wins over one without");
+      const { store } = readSeed(env.outDir);
+      assert.ok(store.contributions[`${D}@0`], "the record with a broken r is accepted");
+      assert.equal(JSON.stringify(store).includes('"r"'), false, "no r in seed/contributions.json");
+      const again = harvest({ addonsDir: env.addonsDir, files: [], outDir: env.outDir, now: NOW });
+      assert.equal(sectionOf(again.report, "Problem reports").length, 0, "a run without input prints no report");
+    },
+  },
+  {
+    name: "blocked IDs and disputed units leave their reports out",
+    fn() {
+      const G = "gggggggg";
+      const H = "hhhhhhhh";
+      const reports = new Map([[G, { epoch: 0, seq: 1, r: { v: 1, a: "1.12.0", u: [555] } }],
+        [H, { epoch: 0, seq: 1, r: { v: 1, a: "1.12.0", u: [666] } }],
+        ["kkkkkkkk", { epoch: 0, seq: 1, r: { v: 1, a: "1.12.0", u: [777] } }]]);
+      const lines = problemReport({ blocked: { [G]: "" }, disputed: { [`${H}@0`]: "x" } }, reports).join("\n");
+      assert.doesNotMatch(lines, /555|666/);
+      assert.match(lines, /777/);
+      assert.match(lines, /^Problem reports: 1 contribution\(s\) \(1\.12\.0: 1\)$/m);
+    },
+  },
+  {
+    name: "unanswered auction items: players per item, candidates at 3, one ID once, older versions only counted",
+    fn() {
+      const ids = ["paaaaaaa", "qaaaaaaa", "raaaaaaa"];
+      const env = reportEnv([
+        [withReport(ids[0], { v: 1, a: "1.12.0", u: [12345] }), withReport(ids[1], { v: 1, a: "1.12.0", u: [12345] })],
+        [withReport(ids[2], { v: 1, a: "1.11.1", u: [12345, 67890] }), withReport(ids[0], { v: 1, a: "1.12.0",
+          u: [12345] })],
+        [withReport("saaaaaaa", { v: 1, a: "1.10.0", u: [99999] })],
+      ]);
+      const unanswered = path.join("OneKeyFishing", "GameData", "AuctionUnanswered.lua");
+      const result = harvest({ addonsDir: env.addonsDir, files: env.files, outDir: env.outDir, now: NOW });
+      const section = sectionOf(result.report, "Problem reports");
+      assert.deepEqual(section, [
+        "Problem reports: 4 contribution(s) (1.12.0: 2, 1.11.1: 1, older: 1)",
+        "  Auction items the house did not answer (1.12.0, 1.11.1):",
+        "    12345   3 player(s)   candidate for GameData/AuctionUnanswered.lua",
+        "    67890   1 player(s)",
+        "  Older versions: 0 error entries from 1 contribution(s), 1 auction item(s)",
+      ]);
+      assert.equal(fs.existsSync(path.join(env.outDir, unanswered)), false, "the bundled list is not written");
+    },
+  },
+  {
+    name: "errors grouped per current version by context, message and first stack line; older ones counted",
+    fn() {
+      const entry = (n, s = ["Catch/Stats.lua:120", "Core/Core.lua:201"]) => ({ x: "FISH_CAUGHT",
+        m: "Catch/Stats.lua:120: attempt to index a nil value", s, n });
+      const reports = new Map([
+        ["aaaaaaa2", { epoch: 0, seq: 1, r: { v: 1, a: "1.12.0", e: [entry(5), { x: "ADDON_ACTION_BLOCKED",
+          m: "Frame:Hide()", n: 1 }] } }],
+        ["aaaaaaa3", { epoch: 0, seq: 1, r: { v: 1, a: "1.12.0", e: [entry(12, ["Catch/Stats.lua:120"])] } }],
+        ["aaaaaaa4", { epoch: 0, seq: 1, r: { v: 1, a: "1.11.1", e: [{ x: "Receipt", m: "Catch/Receipt.lua:88: bad",
+          s: ["Catch/Receipt.lua:88"], n: 5 }] } }],
+        ["aaaaaaa5", { epoch: 0, seq: 1, r: { v: 1, a: "1.10.0", e: [entry(1), entry(2)] } }],
+        ["aaaaaaa6", { epoch: 0, seq: 1, r: { v: 1, a: "dev", e: [entry(1)] } }],
+      ]);
+      assert.deepEqual(problemReport({ blocked: {}, disputed: {} }, reports), [
+        "Problem reports: 5 contribution(s) (1.12.0: 2, 1.11.1: 1, older: 2)",
+        "  Errors of 1.12.0:",
+        "    2 player(s), 17x  FISH_CAUGHT  Catch/Stats.lua:120: attempt to index a nil value",
+        "        at Catch/Stats.lua:120 < Core/Core.lua:201",
+        "    1 player(s), 1x   ADDON_ACTION_BLOCKED  Frame:Hide()",
+        "  Errors of 1.11.1:",
+        "    1 player(s), 5x   Receipt  Catch/Receipt.lua:88: bad",
+        "        at Catch/Receipt.lua:88",
+        "  Older versions: 3 error entries from 2 contribution(s), 0 auction item(s)",
+      ]);
+    },
+  },
+];
+
+// --- The patch report (spec 041, research R9) --------------------------------------------------------------------
+
+// A store of included contributions: [id, { build: { key: { item: catches } } }] each.
+function patchStore(list, resets = {}) {
+  const contributions = {};
+  for (const [id, builds] of list) {
+    contributions[`${id}@0`] = { id, epoch: 0, seq: 1, builds: Object.fromEntries(Object.entries(builds).map(
+      ([build, cells]) => [build, Object.fromEntries(Object.entries(cells).map(([key, items]) => {
+        const c = Object.values(items).reduce((sum, n) => sum + n, 0);
+        return [key, { c, m: 0, t: c * 10, i: Object.fromEntries(Object.entries(items).map(([item, n]) =>
+          [item, { 1: n, 2: n }])) }];
+      }))])) };
+  }
+  return { contributions, blocked: {}, disputed: {}, resets };
+}
+const PLAYERS = ["paaaaaa2", "paaaaaa3", "paaaaaa4", "paaaaaa5"];
+const OLD = "1.60.1";
+const NEW = "1.61.0";
+// A place whose main fish swaps: `before` catches of 6291 per player before, `after` of 6303 after, for `players`.
+const swapped = (key, players, before, after) => players.map((id) => [id, { [OLD]: { [key]: { 6291: before } },
+  [NEW]: { [key]: { 6303: after } } }]);
+const listedMaps = (lines) => lines.filter((line) => /^ {2}map /.test(line)).map((line) => line.match(/map (\d+)/)[1]);
+
+export const patchTests = [
+  {
+    name: "the patch report: nothing with one game version; a swapped fish lists its map with the reset line",
+    fn() {
+      assert.deepEqual(patchReport(patchStore([[PLAYERS[0], { [OLD]: { "1415:3:47": { 6291: 500 } } }]]), OLD), []);
+      const store = patchStore([...swapped("1415:3:47", PLAYERS.slice(0, 3), 50, 70),
+        ...PLAYERS.slice(0, 3).map((id) => [`${id.slice(0, 7)}z`, { [OLD]: { "1417:3:47": { 6291: 50 } },
+          [NEW]: { "1417:3:47": { 6291: 70 } } }])]);
+      const lines = patchReport(store, NEW);
+      assert.match(lines[0], /^Patch report: 1\.61\.0 against the earlier game versions \(share change >= 0\.4/);
+      assert.deepEqual(listedMaps(lines), ["1415"], "the unchanged map is not listed");
+      assert.ok(lines.includes("  map 1415: share change 1.00 over 1 place(s), 150 catches before, 210 after from 3 "
+        + "contribution(s)"), lines.join("\n"));
+      assert.ok(lines.includes("    if the catch changed: npm run harvest -- --reset 1415"));
+      assert.deepEqual(listedMaps(patchReport({ ...store, resets: { 1415: NEW } }, NEW)), [], "reset to the newest");
+    },
+  },
+  {
+    name: "the patch report's thresholds: 200 catches after from 3 contributions, places of 100 / 50, score 0.4",
+    fn() {
+      const at = (players, before, after) => listedMaps(patchReport(patchStore(swapped("1415:3:47", players, before,
+        after)), NEW));
+      assert.deepEqual(at(PLAYERS.slice(0, 2), 100, 150), [], "2 contributions");
+      assert.deepEqual(at(PLAYERS.slice(0, 3), 34, 67), ["1415"], "102 before, 201 after");
+      assert.deepEqual(at(PLAYERS.slice(0, 3), 33, 67), [], "99 before: not compared");
+      assert.deepEqual(at(PLAYERS.slice(0, 3), 34, 66), [], "198 after");
+      // Score: 60 % of the catch after stays 6291, 40 % is a new fish: total variation exactly 0.4.
+      const mixed = (share) => listedMaps(patchReport(patchStore(PLAYERS.slice(0, 4).map((id) => [id, {
+        [OLD]: { "1415:3:47": { 6291: 50 } }, [NEW]: { "1415:3:47": { 6291: 100 - share, 6303: share } } }])), NEW));
+      assert.deepEqual(mixed(40), ["1415"], "0.40");
+      assert.deepEqual(mixed(39), [], "0.39");
+      // A place under 50 after is not compared, even beside one that is.
+      const small = patchReport(patchStore(PLAYERS.slice(0, 3).map((id) => [id, {
+        [OLD]: { "1415:3:47": { 6291: 50 }, "1415:3:48": { 6291: 50 } },
+        [NEW]: { "1415:3:47": { 6303: 70 }, "1415:3:48": { 6303: 16 } } }])), NEW);
+      assert.ok(small.some((line) => line.includes("over 1 place(s)")), small.join("\n"));
+    },
+  },
+  {
+    name: "the patch report's new items: 10 catches from 3 contributions on a map of 2,000 catches before",
+    fn() {
+      const store = (before, catches, players, extra = []) => patchStore([
+        [PLAYERS[3], { [OLD]: { "1416:2:x": { 6358: before } } }],
+        ...players.map((id, index) => [id, { [NEW]: { "1416:2:47": { 6359: catches[index] } } }]),
+        ...extra]);
+      const lines = patchReport(store(2000, [4, 4, 2], PLAYERS.slice(0, 3)), NEW);
+      assert.deepEqual(listedMaps(lines), ["1416"]);
+      assert.ok(lines.includes("  map 1416: no share change measured, 2000 catches before, 10 after from 3 "
+        + "contribution(s)"), lines.join("\n"));
+      assert.ok(lines.includes("    new items: 6359 (10 catches)"));
+      assert.deepEqual(listedMaps(patchReport(store(2000, [4, 4, 1], PLAYERS.slice(0, 3)), NEW)), [], "9 catches");
+      assert.deepEqual(listedMaps(patchReport(store(2000, [5, 5], PLAYERS.slice(0, 2)), NEW)), [], "2 contributions");
+      assert.deepEqual(listedMaps(patchReport(store(1999, [4, 4, 2], PLAYERS.slice(0, 3)), NEW)), [], "1,999 before");
+      // The share change first, a map listed only for new items last.
+      const both = patchReport(store(2000, [4, 4, 2], PLAYERS.slice(0, 3),
+        swapped("1999:3:47", ["taaaaaa2", "taaaaaa3", "taaaaaa4"], 50, 70)), NEW);
+      assert.deepEqual(listedMaps(both), ["1999", "1416"]);
+    },
+  },
+  {
+    name: "the patch report counts a map reset to an older version from its reset on, and no blocked contribution",
+    fn() {
+      const MID = "1.60.5";
+      const list = PLAYERS.slice(0, 3).map((id) => [id, { [OLD]: { "1415:3:47": { 6303: 50 } },
+        [MID]: { "1415:3:47": { 6291: 50 } }, [NEW]: { "1415:3:47": { 6291: 70 } } }]);
+      assert.deepEqual(listedMaps(patchReport(patchStore(list), NEW)), ["1415"], "with 1.60.1 the shares moved");
+      assert.deepEqual(listedMaps(patchReport(patchStore(list, { 1415: MID }), NEW)), [], "from 1.60.5 on they did not");
+      const blocked = patchStore(swapped("1415:3:47", PLAYERS.slice(0, 3), 50, 70));
+      blocked.blocked[PLAYERS[0]] = "";
+      assert.deepEqual(listedMaps(patchReport(blocked, NEW)), [], "2 contributions left");
+      const disputed = patchStore(swapped("1415:3:47", PLAYERS.slice(0, 3), 50, 70));
+      disputed.disputed[`${PLAYERS[1]}@0`] = "x";
+      assert.deepEqual(listedMaps(patchReport(disputed, NEW)), []);
+    },
+  },
+];
 
 export const tests = [
   {
@@ -1487,4 +1841,6 @@ export const tests = [
       assert.match(report[0], /1 export point\(s\), 1 bundled spot\(s\), 0 difference\(s\)/);
     },
   },
+  ...reportTests,
+  ...patchTests,
 ];

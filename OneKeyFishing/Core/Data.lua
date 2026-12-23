@@ -416,3 +416,184 @@ function ns.ItemKind(itemID)
     end
     return "other"
 end
+
+-- The problem report's text rules (specs/041-author-reports research R4): a context or a message of the error log,
+-- and its stack lines, as the own record may carry them. Nothing of the player, of chat or of another addon: bytes
+-- outside printable ASCII, paths outside the addon's own folder and quoted values are masked. Pure functions, used
+-- by the build (CatchDB/Report.lua), on every receive (Exchange/Share.lua) and mirrored by the harvest.
+local MAX_IDENTIFIER_BYTES = 40 -- a quoted name longer than this is a value, not an identifier
+local MAX_TEXT_INPUT = 4096 -- the work per text is bounded; the result is far shorter
+local MAX_STACK_LINE_BYTES = 80
+
+-- A file path as the report keeps it: inside the addon's own folder (the folder name equal, not a prefix) its path
+-- there with "/"; the kept form itself (a relative "<Folder>/<path>.lua", which only the addon's paths become) stays;
+-- anything else gives nil.
+-- The game names the addon's files as Interface/AddOns/OneKeyFishing/<path>.lua (V131, accepted: specs/041).
+local function ReportPath(path)
+    path = path:gsub("\\", "/")
+    if not path:find("%.lua$") or path:find("..", 1, true) then -- ".." could climb into another folder
+        return nil
+    end
+    local folder, rest = path:match("AddOns/([^/]+)/(.+)$")
+    if folder then
+        return folder == ns.name and rest:find("^[%w_%-/%.]+$") and rest or nil
+    end
+    if path:find("^Interface/") or not path:find("^[%w_%-]+/[%w_%-/%.]+$") then
+        return nil
+    end
+    return path
+end
+
+-- Quotes ('...', "...", and the game's `...') around anything but an identifier are masked, the quotes kept. One
+-- scan from the left, so a masked text never pairs with a later quote (the cleaning stays idempotent), in linear time:
+-- an opening quote that nothing closes masks the rest of the text. An apostrophe of a contraction ("can't", "you're":
+-- a letter before it, one or two letters after it) is no quote.
+local CLOSING = { ["'"] = "'", ['"'] = '"', ["`"] = "'" }
+local function IsApostrophe(text, at)
+    if text:sub(at, at) ~= "'" or not text:sub(at - 1, at - 1):find("%a") then
+        return false
+    end
+    local suffix = text:match("^%a+", at + 1)
+    return suffix ~= nil and #suffix <= 2
+end
+
+-- The first position from `from` on where `pattern` finds a quote (apostrophes skipped), or nil.
+local function FindQuote(text, pattern, from)
+    local at = text:find(pattern, from)
+    while at and IsApostrophe(text, at) do
+        at = text:find(pattern, at + 1)
+    end
+    return at
+end
+
+local function MaskQuotes(text)
+    -- A pair is kept only when it holds an identifier and touches no word ([%w_]) on either side. Anything else (a
+    -- value, a pair a stray quote shifted: a possessive, the empty pair of Lua's "near ''...") masks everything
+    -- through the last quote of the text, so no quote is left to pair a value with; an unclosed quote masks the rest.
+    local last = text:match("^.*()['\"`]") -- anchored: one try, linear
+    local out, from = {}, 1
+    while true do
+        local open = FindQuote(text, "['\"`]", from)
+        if not open then
+            break
+        end
+        local quote = text:sub(open, open)
+        local close = FindQuote(text, CLOSING[quote], open + 1)
+        table.insert(out, text:sub(from, open - 1))
+        if not close then
+            table.insert(out, quote .. "?")
+            return table.concat(out)
+        end
+        local content = text:sub(open + 1, close - 1)
+        if #content <= MAX_IDENTIFIER_BYTES and content:find("^[%a_][%w_%.:]*$")
+            and not text:sub(open - 1, open - 1):find("[%w_]") and not text:sub(close + 1, close + 1):find("[%w_]") then
+            table.insert(out, text:sub(open, close))
+            from = close + 1
+        else
+            table.insert(out, quote .. "?" .. CLOSING[quote])
+            from = last + 1
+        end
+    end
+    table.insert(out, text:sub(from))
+    return table.concat(out)
+end
+
+-- Every pass below is linear in the text (plain finds, maximal runs, no backtracking over a long run): a received
+-- report is cleaned again, and a peer's texts must not cost the receiver more than their length.
+local PATH_CHAR = "[%w_%-%./\\]"
+local PATH_END = "[^:'\"<>%]]*" -- where a path ends: ":", a quote, "<", ">", "]"
+local CHUNK_OPEN, CHUNK_CLOSE = '[string "', '"]'
+
+-- A chunk name of a file stands for its path; any other chunk (a /run line, quotes and all) is masked whole.
+local function ChunkNames(text)
+    local out, from = {}, 1
+    while true do
+        local open = text:find(CHUNK_OPEN, from, true)
+        local close = open and text:find(CHUNK_CLOSE, open + #CHUNK_OPEN, true)
+        if not close then
+            break -- no later chunk name is closed either
+        end
+        local inner = text:sub(open + #CHUNK_OPEN, close - 1):gsub("^@", "")
+        table.insert(out, text:sub(from, open - 1))
+        table.insert(out, inner:find('^[^"]*%.lua$') and inner or "?")
+        from = close + #CHUNK_CLOSE
+    end
+    table.insert(out, text:sub(from))
+    return table.concat(out)
+end
+
+-- Every path through an addon folder (any file, a folder name with spaces too) up to where a path ends: another
+-- folder's masked whole (with the path before it); the own folder's kept, its rest searched again.
+local function MaskAddOns(text)
+    local out, from = {}, 1
+    while true do
+        local at = text:find("AddOns[/\\]", from)
+        if not at then
+            break
+        end
+        local head = at
+        while head > from and text:sub(head - 1, head - 1):find(PATH_CHAR) do
+            head = head - 1
+        end
+        local folder = text:match("^[^/\\:'\"<>%]]*[/\\]", at + 7)
+        table.insert(out, text:sub(from, head - 1))
+        if folder and folder:sub(1, -2) == ns.name then
+            table.insert(out, text:sub(head, at + 6) .. folder)
+            from = at + 7 + #folder
+        else
+            table.insert(out, "?")
+            from = at + 7 + #text:match("^" .. PATH_END, at + 7)
+        end
+    end
+    table.insert(out, text:sub(from))
+    return table.concat(out)
+end
+
+-- A run of path characters holding ".lua": the run up to its last ".lua" is a path (kept as ReportPath keeps it, else
+-- "?"), the rest of the run stays.
+local function LuaPath(run)
+    local last, at = nil, run:find(".lua", 1, true)
+    while at do
+        last, at = at, run:find(".lua", at + 1, true)
+    end
+    if not last then
+        return nil
+    end
+    return (ReportPath(run:sub(1, last + 3)) or "?") .. run:sub(last + 4)
+end
+
+local function Clean(text)
+    text = ChunkNames((text:gsub("[^\32-\126]", "?")))
+    text = text:gsub("\\\\" .. PATH_END, "?") -- a network path (\\server\...): the player's folders
+    text = text:gsub("%a:[/\\]" .. PATH_END, "?") -- a drive path: the player's folders
+    text = MaskAddOns(text):gsub(PATH_CHAR .. "+", LuaPath)
+    return (MaskQuotes(text):gsub(" +", " "))
+end
+
+-- The text cleaned and cut to maxBytes, or nil for a value that is not a string. Idempotent: the cut text is cleaned
+-- once more (a cut inside a quote or a path is masked like the rest) and cut again.
+function ns.ReportText(text, maxBytes)
+    if type(text) ~= "string" then
+        return nil
+    end
+    return Clean(Clean(text:sub(1, MAX_TEXT_INPUT)):sub(1, maxBytes)):sub(1, maxBytes)
+end
+
+-- The "<path>.lua:<n>" of a stack line of the addon's own folder whose path stands at the line's start (after spaces
+-- and an optional chunk name, '[string "@<path>"]' or the modern client's '[<path>]'), else nil: Blizzard's, another
+-- addon's, a [C] line and a blocked action's state line ("in combat: ..., addon line: <path>") give nil.
+function ns.ReportStackLine(line)
+    if type(line) ~= "string" then
+        return nil
+    end
+    local path, number = line:match('^%s*%[string "@?([^"]*)"%]:(%d+)')
+    if not path then
+        path, number = line:match('^%s*%[([^%]"]*%.lua)%]:(%d+)')
+    end
+    if not path then
+        path, number = line:match("^%s*([%w_%-%./\\]+%.lua):(%d+)")
+    end
+    local place = path and ReportPath(path)
+    place = place and (place .. ":" .. number)
+    return place and #place <= MAX_STACK_LINE_BYTES and place or nil
+end
