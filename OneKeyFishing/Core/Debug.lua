@@ -290,6 +290,8 @@ local function BuildReport()
 
     -- No anonymous ID and no names: the exchange state in numbers only.
     Section(lines, "Shared database", function()
+        -- CatchDB/Report.lua is new in 041: loaded only after a game restart.
+        add("%s", ns.CatchDB.DescribeReport and ns.CatchDB.DescribeReport() or "report: not loaded (restart the game)")
         for _, line in ipairs(ns.Share.Describe()) do
             add("%s", line)
         end

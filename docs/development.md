@@ -233,6 +233,18 @@ release.
   `blocked`); `-- --unblock <id>` takes it back. The outlier report of a run says which IDs to look at: fast casting,
   odd item shares, items nobody else reports and odd pieces per catch, in the catch part and in the Luremaster part
   `l` (its items, pieces per extra fish, and extra pieces per catch of a rank; spec 031).
+- "Problem reports" (spec 041): the problem reports `r` of the records of this run's input, the newest unit of each
+  contribution ID, without blocked IDs and disputed units; read from the input only and never kept
+  (`seed/contributions.json` holds no `r`). The auction items the house did not answer in the two newest addon
+  versions with the contributions behind each (`candidate for GameData/AuctionUnanswered.lua` at 3; the file is never
+  written), the errors of each of those versions grouped by context, message and first stack line, and one line for
+  the older versions (`dev` among them). Nothing is printed when no report came.
+- "Patch report" (spec 041): while the included contributions hold more than one game version, the maps whose catch the
+  newest version changed, with the `-- --reset <mapID>` to run: the catch-weighted share change of places with 100
+  catches before and 50 after, at least 0.4 with 200 catches after from 3 contributions, or a new item of 10 catches
+  from 3 contributions on a map of 2,000 catches before. A map reset to the newest version is left out. The
+  thresholds are the `PATCH_*` constants at the top of the patch report's part of `tools/harvest.mjs`, set against the
+  noise of random splits of the players (spec 041 research R9).
 - `-- --synthetic 3000` writes a random seed for a load test (never commit it).
 - A seed with an item that `OneKeyFishing/GameData/ItemKinds.lua` does not list fails `tests/catalog/kinds_test.lua`:
   give the new item its kind there (fish, containers, trophies, potions, reagents, quest, other) in the same change (specs 014 and 023).

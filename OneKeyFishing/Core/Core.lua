@@ -264,6 +264,10 @@ local function AddonLine(stack)
     end
 end
 
+-- Read by the problem report (CatchDB/Report.lua, spec 041 research R3): an error log entry is the addon's own when
+-- this gives a place for its stack.
+ns.AddonStackLine = AddonLine
+
 -- The first `count` lines of a stack, the leading ones of the addon's own event dispatch left out (xpcall's `[C]` line
 -- and Core.lua's lines before the handler); the refused game function's own `[C]` line stays.
 local function StackHead(stack, count)

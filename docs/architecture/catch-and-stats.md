@@ -240,6 +240,9 @@ Rebuilt in spec 018 ([specs/018-auction-scan](../../specs/018-auction-scan/), th
 - **The guard**: the item of the scan's request that was unanswered when the line stalled is remembered in
   `scanGuard.items[itemID] = group`, also when the window was closed and opened again on a silent line; a late
   response forgets it. `scanGuard.version` is the addon version: another version empties the table.
+  `Auction.UnansweredItems()` (spec 041, research R5) reads it for the own record's problem report: the items of the
+  running version, sorted, without `GameData.AuctionUnanswered`, at most 16; read only like `Describe` (an earlier
+  version's guard counts as empty and is left as it is).
 - `Auction.GetState()` (`"closed"`, `"ready"`, `"scanning"`, `"stalled"`), `Auction.IsOffered()` (spec 031: the
   one rule whether the addon offers its scan at all, false while `Prices.UsesAuctionator()`; the scan buttons, the
   minimap menu, `CanScan` and `WhyNot` ask it), `Auction.CanScan()` (the one "can scan now" rule of every entry),

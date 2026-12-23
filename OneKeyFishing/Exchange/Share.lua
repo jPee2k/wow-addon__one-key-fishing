@@ -235,8 +235,108 @@ local function CleanKnowledge(k)
 end
 Share.CleanKnowledge = CleanKnowledge
 
--- A checked record with only the record's fields (part 1 and the proof of part 3), so nothing else a peer sends
--- reaches the saved data.
+-- The record's problem report r (specs/041-author-reports, data-model "Validation"): never refuses a record; what
+-- breaks a rule is dropped, the texts are cleaned again (a peer may send raw ones), fields this version does not know
+-- are gone. nil when nothing is left of it.
+local MAX_REPORT_FORMAT = 1000
+local MAX_REPORT_ITEMS = 16
+local MAX_REPORT_ERRORS = 10
+local MAX_REPORT_ERROR_BYTES = 2048 -- the strings of the entries together
+local MAX_STACK_LINES = 4
+local MAX_STACK_LINE_BYTES = 80
+local MAX_REPORT_COUNT = 1000000000
+local MAX_CONTEXT_BYTES, MAX_MESSAGE_BYTES = 64, 160
+local ITEM_ID_MAX = 2147483647
+-- The list entries looked at, valid or not: a peer's record of thousands of broken entries costs no more than these.
+local MAX_REPORT_ITEMS_SEEN, MAX_REPORT_ERRORS_SEEN, MAX_STACK_LINES_SEEN = 256, 30, 30
+
+local function WholeIn(value, low, high)
+    return type(value) == "number" and value == math.floor(value) and value >= low and value <= high
+end
+
+local function CleanReportItems(list)
+    if type(list) ~= "table" then
+        return nil
+    end
+    local ids, seen = {}, {}
+    for i, id in ipairs(list) do
+        if i > MAX_REPORT_ITEMS_SEEN then
+            break
+        end
+        if WholeIn(id, 1, ITEM_ID_MAX) and not seen[id] then
+            seen[id] = true
+            table.insert(ids, id)
+        end
+    end
+    table.sort(ids)
+    for i = #ids, MAX_REPORT_ITEMS + 1, -1 do
+        ids[i] = nil
+    end
+    return #ids > 0 and ids or nil
+end
+
+local function CleanReportEntry(entry)
+    if type(entry) ~= "table" or not WholeIn(entry.n, 1, MAX_REPORT_COUNT) then
+        return nil
+    end
+    local context = ns.ReportText(entry.x, MAX_CONTEXT_BYTES)
+    if not context or context == "" then
+        return nil
+    end
+    local message = ns.ReportText(entry.m, MAX_MESSAGE_BYTES)
+    if not message or message == "" then
+        return nil
+    end
+    local lines, bytes = {}, #context + #message
+    for i, line in ipairs(type(entry.s) == "table" and entry.s or {}) do
+        if #lines >= MAX_STACK_LINES or i > MAX_STACK_LINES_SEEN then
+            break
+        end
+        if type(line) == "string" and #line <= MAX_STACK_LINE_BYTES
+            and line:find("^[%w_%-/]+%.lua:%d+$") and ns.ReportStackLine(line) == line then -- no full path
+            table.insert(lines, line)
+            bytes = bytes + #line
+        end
+    end
+    return { x = context, m = message, s = #lines > 0 and lines or nil, n = entry.n }, bytes
+end
+
+local function CleanReportEntries(list)
+    if type(list) ~= "table" then
+        return nil
+    end
+    local entries, budget = {}, MAX_REPORT_ERROR_BYTES
+    for i, entry in ipairs(list) do
+        if #entries >= MAX_REPORT_ERRORS or i > MAX_REPORT_ERRORS_SEEN then
+            break
+        end
+        local clean, bytes = CleanReportEntry(entry)
+        if clean then
+            if bytes > budget then
+                break -- the entries past the budget are dropped from the end
+            end
+            budget = budget - bytes
+            table.insert(entries, clean)
+        end
+    end
+    return #entries > 0 and entries or nil
+end
+
+local function CleanReport(r)
+    if type(r) ~= "table" or not WholeIn(r.v, 1, MAX_REPORT_FORMAT) or type(r.a) ~= "string" or #r.a < 1 or #r.a > 32
+        or r.a:find("[^%w%.%-]") then
+        return nil
+    end
+    local items, entries = CleanReportItems(r.u), CleanReportEntries(r.e)
+    if not items and not entries then
+        return nil
+    end
+    return { v = r.v, a = r.a, u = items, e = entries }
+end
+Share.CleanReport = CleanReport
+
+-- A checked record with only the record's fields (part 1 and the proof of part 3, the pool knowledge k, the problem
+-- report r), so nothing else a peer sends reaches the saved data.
 local function CleanRecord(record, seen)
     local builds = {}
     for build, cells in pairs(record.builds) do
@@ -246,7 +346,7 @@ local function CleanRecord(record, seen)
         end
     end
     return { id = record.id, epoch = record.epoch, seq = record.seq, proof = record.proof, builds = builds,
-        k = CleanKnowledge(record.k), seen = seen }
+        k = CleanKnowledge(record.k), r = CleanReport(record.r), seen = seen }
 end
 
 -- store -> { unit -> the stored record whose chain the background walk (SeedChainWork) has not reached yet }: not
@@ -559,7 +659,7 @@ function Store.ForSending(record)
         end
     end
     return { id = record.id, epoch = record.epoch, seq = record.seq, proof = record.proof, builds = builds,
-        k = CleanKnowledge(record.k) }
+        k = CleanKnowledge(record.k), r = CleanReport(record.r) }
 end
 
 ---------------------------------------------------------------------------

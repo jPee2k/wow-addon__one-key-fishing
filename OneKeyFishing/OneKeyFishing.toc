@@ -105,6 +105,7 @@ CatchDB\Index.lua
 CatchDB\Views.lua
 CatchDB\Events.lua
 CatchDB\Pools.lua
+CatchDB\Report.lua
 # Catch exchange
 Exchange\Comm.lua
 Exchange\CommReceive.lua

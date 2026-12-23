@@ -91,7 +91,10 @@ frame.
   menu it opens, named by its caller). The events' entries add the addon's place on the stack to the state line ("addon line", searched past the 10 lines kept) and keep the stack they came with, its first 10 lines
   after the addon's own event dispatch (the game fires them inside the refused call, so the stack holds its
   callers: seen in game 2026-11-26). A hook entry means the addon's code was the closest on the way to the block,
-  not that it caused it: the game may blame another addon's taint. `ns.RecordEntry(context, message, stack)` adds an
+  not that it caused it: the game may blame another addon's taint. `ns.AddonStackLine(stack)` (spec 041) is that rule
+  read only: the place of the first stack line in an addon's folder when it is this addon's, else nil; the problem
+  report (`CatchDB/Report.lua`) reads the log and takes an entry with it, or a block the game named the addon for.
+  `ns.RecordEntry(context, message, stack)` adds an
   entry without an error: nothing goes to the game's error handler. The report's last section is "Errors and blocked
   actions". A repeat counts into its entry and its state replaces the entry's (the latest fight and menu), also
   for a block recorded before the saved variables load: `AttachErrorLog` gives the saved entry its newer stack for
@@ -218,6 +221,14 @@ Shared helpers; the game data they read is in `GameData/` ([game-data.md](game-d
   `ns.HexToBase32(hex, count)` and `ns.ProofStep(link)` (the first 80 bits of the SHA-256 of a link as 16 base32
   characters): one step down a version chain ([catch-db.md](catch-db.md)). The tests swap a fast stand-in for
   `ns.ProofStep` unless `real_proof` is set.
+- The problem report's text rules (spec 041, research R4): `ns.ReportText(text, maxBytes)` cleans a context or a message
+  (every byte outside printable ASCII to `?`; a path in the addon's own folder to its path there, any other
+  `<path>.lua`, any file of another addon's folder, a drive or network path and a path with `..` to `?`; a quoted value
+  that is not an identifier masked through the last quote of the text, an unclosed quote masking the rest; spaces folded;
+  cut, the cut cleaned once more), idempotent and linear in the text;
+  `ns.ReportStackLine(line)` gives `<path>.lua:<n>` of a stack line of the addon's own folder whose path starts the
+  line (also in the modern client's `[<path>.lua]:<n>`), else nil. Pure functions; `CatchDB/Report.lua` builds with them, `Share.CleanReport` cleans received reports
+  with them, and `tools/harvest.mjs` mirrors them (V131, accepted: the paths the game writes into the error log).
 - `ns.ItemKind(itemID)` (spec 028): the kind of an item, `GameData.ItemKinds`' list by ID, then the client's class
   numbers, else `"other"`; in layer 0 so the game layer's sort of a catch (`Fishing/Luremaster.lua`) uses it, and
   `Catalog.ItemKind` calls it.
