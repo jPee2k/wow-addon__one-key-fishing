@@ -198,6 +198,15 @@ channel as it ships; the stub flag `channel_off` switches it off for the tests o
   `k` never costs its record. A client before 040 drops `k` and relays the record; 32 names and 200 points add under
   4 KB before compression, and the own record goes without `k` when only `k` takes it over `MAX_RECORD_BYTES`
   (`OwnSendable`). With sharing off nothing is sent; the imported records' `k` still counts (`CatchDB/Pools.lua`).
+- Spec 041: the record gains the problem report `r = { v, a, u, e }` ([catch-db.md](catch-db.md) "The problem
+  report"): `CleanRecord` and `Store.ForSending` keep it through `Share.CleanReport(r)`, fresh tables of what fits the
+  rules (data-model.md of the spec), every text cleaned again by `ns.ReportText` and each stack line kept only when it
+  is its own `ns.ReportStackLine` (a peer may send raw ones); nil when neither items nor entries are left. No check
+  reads `r` (`CheckRecord` stays as it was), so a broken report never costs its record. `OwnSendable(record, encode,
+  withReport)`: without `withReport` `r` is left out at once; over `MAX_RECORD_BYTES` the record goes without `r`
+  first, then without `k`. `Node:OwnData` asks with it (the node sends only with sharing on); the export asks with
+  `Share.IsEnabled()`, so with sharing off every own unit (the live record and those a roll kept) goes into the string
+  without `r`. A client before 041 drops `r` when it relays a record (it copies a fixed field list).
 
 ## Exchange/ShareNode.lua and ShareProtocol.lua: the protocol
 
@@ -287,7 +296,7 @@ Spec `specs/027-import-export/` (format in `contracts/export-string.md`, researc
   (`Share.Encode(Store.ForSending(record))`), `<check>` = `ns.Base32(Share.Hash(tokens joined by ","), 7)`. Whitespace
   and text around the markers are ignored.
 - `Share.Export(store)`: `CatchDB.FlushSeq()`, then the own units (proof ready, cells of a game version,
-  `CheckRecord`, at most 32 KB), then others' by `seen`, newest first, each checked again (with sharing off only the
+  `CheckRecord`, at most 32 KB; their problem report `r` only with sharing on, spec 041), then others' by `seen`, newest first, each checked again (with sharing off only the
   imported ones), until `EXPORT_LIMIT` (256 KB; V78 accepted 2026-11-26, strings up to 149 KB seen in the edit box). In frame steps within `P.WithinBudget`.
 - `Share.Import(text, store)`: the parse (`empty`, `cut`, `format`), the checksum in slices of 16 KB per step
   (`damaged`); then one record per step: `Decode`, the own ID (`own`), `IsBlocked` and `CheckRecord`, a newer version's

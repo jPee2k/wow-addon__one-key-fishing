@@ -797,6 +797,40 @@ local function WriteKnowledge()
     end
 end
 
+-- The own record's problem report r (spec 041, research R2): written at a settled cast when the record or the report
+-- changed since the last write to that record (a roll starts the new record without it; its next settled cast writes
+-- it there), so the change rides on that cast's seq; nil removes it. Only while CatchDB/Report.lua is loaded (new in
+-- 041: loaded only after a game restart). A failing build is recorded (ns.Safe) and keeps the old report.
+local reportWritten = {} -- { record, signature }
+
+-- The report's content in a fixed order, to tell a changed report from the same one built again.
+local function ReportSignature(r)
+    if not r then
+        return ""
+    end
+    local parts = { tostring(r.v), tostring(r.a), table.concat(r.u or {}, ",") }
+    for _, entry in ipairs(r.e or {}) do
+        table.insert(parts, table.concat({ entry.x, entry.m, table.concat(entry.s or {}, ","), entry.n }, "\1"))
+    end
+    return table.concat(parts, "\2")
+end
+
+local function WriteReport()
+    local build, own = P.BuildReport, OwnRecord()
+    if not build or not own then
+        return
+    end
+    local ok, report = ns.Safe("CatchDB.WriteReport", build)
+    if not ok then
+        return
+    end
+    local signature = ReportSignature(report)
+    if reportWritten.record ~= own or reportWritten.signature ~= signature then
+        own.r = report
+        reportWritten = { record = own, signature = signature }
+    end
+end
+
 local function Settle(cast, caught, castID, talent, cut)
     local own = caught and P.OwnItems()
     local seconds = math.max(1, math.floor((cast.stop or GetTime()) - cast.start + 0.5))
@@ -858,6 +892,7 @@ local function Settle(cast, caught, castID, talent, cut)
     end
     BumpMap(KeyMapID(cast.key))
     WriteKnowledge()
+    WriteReport()
     Changed(CatchDB.IsBuild(build))
     for _, itemID in ipairs(first) do
         ns.Fire("ITEM_FIRST_CAUGHT", itemID, castID)

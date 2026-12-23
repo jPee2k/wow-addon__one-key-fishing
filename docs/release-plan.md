@@ -30,6 +30,8 @@ goes into [tech-debt.md](tech-debt.md) and a 1.2.x patch.
 | R12 | The German name of Old Man Heming | A deDE client at Heming before his tooltip loaded | `specs/001-interface-language/verification.md` |
 | V102 (037) | The Wide-Brimmed Fishing Hat's use takes the pole from `target-slot` 16 and puts its lure on it | Wear the hat, fishing mode on, a bare pole: one key press puts +25 on the pole for 10 minutes (the 30 s wait after the gear swap first) | `specs/037-simple-batch/verification.md` |
 | V127 (040) | A fishing pool's loot holds only items of its kind's table; the pool-only items are 10 to 20 % of the pool catches | A few sessions at schools: "What can be caught here" with Water: Pools lists only the schools' items (`docs/checklists/fishing-pools.md`, step 8) | `specs/040-fishing-pools/verification.md` |
+| V128 (040) | The bundled pool names of the nine locales other than enUS are the names their clients show (the marker stays in `GameData/PoolNames.lua` until then) | A player of each language hovers a school: `/okf debug` "Fishing pools" lists no bundled name under "unknown this session" | `specs/040-fishing-pools/verification.md` |
+| V131 (041) | The error log names the addon's files as `Interface/AddOns/OneKeyFishing/<path>.lua` (also with `\` or in `[string "@..."]`), which the report keeps as `<path>.lua:<n>` | An entry of this version in `/okf debug`'s error log: after a logout the own record's `["r"]["e"]` holds it with its file as `<path>.lua:<n>` and its stack lines `s` (`docs/checklists/author-reports.md`, step 2); or a harvest's "Problem reports" with stack lines | `specs/041-author-reports/verification.md` |
 | V106 (036) | The compact statistics row's arrows (the scroll bar's up arrow) turn left and right by `SetRotation` | A session with more than 11 kinds of items, the window folded: the arrows at the row's ends point outwards | `specs/036-stats-window/verification.md` |
 
 ## Checklist steps still open
@@ -54,6 +56,12 @@ goes into [tech-debt.md](tech-debt.md) and a 1.2.x patch.
   found.
 - [checklists/best-catches.md](checklists/best-catches.md) (spec 036): the compact row's scroll with more than 11
   items in a session (step 4).
+- [checklists/fishing-pools.md](checklists/fishing-pools.md) (1.11.0, spec 040): the pool share (step 8, V127) once
+  the release has brought pool catches; then the author decides whether a harvest resets the pool zones
+  (`npm run harvest -- --reset <mapID>`, research R18): the catches counted before 1.11.0 mix pools and open water
+  and all count as open water.
+- [checklists/author-reports.md](checklists/author-reports.md) (spec 041): the error entries in the saved file (step 2,
+  V131) once the error log holds an entry of the version; the harvest's sections on real reports after the release.
 
 ## 1.6.0 (released 2026-11-23)
 

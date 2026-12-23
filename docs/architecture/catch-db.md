@@ -12,8 +12,9 @@ module table, constants and change stamps, place keys, the seed accessors, the o
 for the exchange), its version chain, roll and settle), `Checks.lua` (the checks of other players' records, pure
 functions), `Index.lua` (the indexes the views read: the seed's keys, the cells of others' records, the frozen own
 records, the own places and items), `Views.lua` (sums, weights, the queries, `Describe`) and `Events.lua` (the game's
-events: `ADDON_LOADED`, casts and catches, the index upkeep on `SHARED_DATA_CHANGED`, logout) and `Pools.lua` (the other
-players' pool knowledge pushed down to `ns.Pools`, spec 040, below). The files share their
+events: `ADDON_LOADED`, casts and catches, the index upkeep on `SHARED_DATA_CHANGED`, logout), `Pools.lua` (the other
+players' pool knowledge pushed down to `ns.Pools`, spec 040, below) and `Report.lua` (the own record's problem report
+`r`, spec 041, below). The files share their
 internals through `CatchDB.private` (not an API): a name a later file re-binds into a local is never reassigned; the
 reassigned state (`version`, `ownItems`, `ownIndex`, `poolData`, `others`, `frozen`) lives on that table as
 `P.<name>`.
@@ -305,6 +306,34 @@ Share's `CleanCell` copies `a`; the harvest checks, sums
   spots with a reason); names are string values with decimal escapes for every byte above 127, so the seed stays ASCII.
   `npm run harvest -- --pool-check <file.csv>` compares `GameData/PoolSpots.lua` with a ForeverTDB export
   (`objectID,uiMapID,x,y` in percent) and writes nothing.
+
+## The problem report (`CatchDB/Report.lua`, spec 041)
+
+Spec `specs/041-author-reports/` (data-model.md, research R2-R5 and R10, contracts/report-format.md).
+
+- The own record's `r = { v, a, u, e }` (format, addon version, unanswered auction items, cleaned error entries),
+  absent when there is nothing to report. `Settle` calls `WriteReport()` right after `WriteKnowledge()`: it builds the
+  report through `P.BuildReport()` (in `ns.Safe("CatchDB.WriteReport")`: a failing build is recorded and keeps the old
+  report) and writes `own.r` only when the record or the report's signature changed since the last write to that
+  record (`reportWritten = { record, signature }`), so the change rides on that cast's seq; nil removes it. A roll
+  starts the new record without `r`; its next settled cast writes it. Nothing outside `Settle` writes `r`.
+- The restart rule: `Report.lua` is new in 041. While it is not loaded (`P.BuildReport` nil) `Settle` writes nothing,
+  and `Core/Debug.lua` says `report: not loaded (restart the game)`.
+- `P.BuildReport()`: `u` from `Auction.UnansweredItems()` (the scan guard of the running version, sorted, without
+  `GameData.AuctionUnanswered`, at most 16); `e` from `ns.GetErrors()`, newest first: an entry is the addon's own when
+  its context is a block the game named the addon for (`ADDON_ACTION_FORBIDDEN`, `ADDON_ACTION_BLOCKED`,
+  `INTERFACE_ACTION_BLOCKED`) or when `ns.AddonStackLine(stack)` gives a place (the first stack line in an addon's
+  folder is in this one: code loaded after the addon, an extension point's handler, fails in its own folder first and
+  is never reported). Each goes as `{ x = context, m = message, s = the ReportStackLine places of its stack, n =
+  count }` into `Share.CleanReport`, which cleans the texts (`ReportText`, 64 and 160 bytes) and applies every limit
+  (10 entries, 2,048 bytes of strings, 4 stack lines, 16 items): the build and a receiver use the same rules. Nil when
+  it holds neither.
+  The error log and the guard are read, never written.
+- `CatchDB.DescribeReport()`: `report: <n> error(s), <m> auction item(s) in the own record; sent: yes` or `...; sent:
+  no (sharing off)`, or `report: none`; the "Shared database" section of `/okf debug` starts with it.
+- The exchange copies `r` only through `Share.CleanReport` and never refuses a record for it
+  ([exchange.md](exchange.md)). The harvest reads the reports of its input only, never stores them, and prints the
+  "Problem reports" and "Patch report" sections ([development.md](../development.md)).
 
 ## The version chain
 

@@ -559,6 +559,28 @@ function MarkBusy(restart)
     end)
 end
 
+-- The guard's items of the running version, sorted, without the bundled list's (GameData.AuctionUnanswered), the
+-- MAX_REPORT_ITEMS lowest of more: the own record's problem report (spec 041, research R5). Read only, as Describe.
+local MAX_REPORT_ITEMS = 16
+function Auction.UnansweredItems()
+    local saved = ns.db.scanGuard
+    local ids = {}
+    if type(saved) ~= "table" or saved.version ~= ns.version or type(saved.items) ~= "table" then
+        return ids
+    end
+    local bundled = ns.GameData.AuctionUnanswered
+    for itemID in pairs(saved.items) do
+        if type(itemID) == "number" and not bundled[itemID] then
+            table.insert(ids, itemID)
+        end
+    end
+    table.sort(ids)
+    for i = #ids, MAX_REPORT_ITEMS + 1, -1 do
+        ids[i] = nil
+    end
+    return ids
+end
+
 -- Lines for /okf debug (English, item IDs and counts only).
 function Auction.Describe()
     -- Read only: an earlier version's guard counts as empty here and is emptied by the next scan.

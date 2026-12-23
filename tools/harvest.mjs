@@ -10,7 +10,9 @@
 //                                                 lines "objectID,uiMapID,x,y" (x, y in percent); writes nothing
 // Saved files are parsed, never executed. Accepted contributions are kept in seed/contributions.json, keyed by
 // "<id>@<epoch>": a newer seq replaces the stored record, so the same input never counts twice, and a run that
-// changes no sums leaves SeedData.lua and its epoch as they are.
+// changes no sums leaves SeedData.lua and its epoch as they are. After the outlier report a run prints the problem
+// reports r of its input (spec 041: read from the input only, never kept) and the patch report (the maps the newest
+// game version changed, with the --reset to run; thresholds in the PATCH_* constants).
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -572,6 +574,266 @@ function checkRecord(record, notes) {
   }
   const k = checkKnowledge(record.k);
   return { id: record.id, epoch: record.epoch, seq: record.seq, proof: record.proof, builds, ...(k ? { k } : {}) };
+}
+
+// --- The problem report r (spec 041, data-model "Validation") ---------------------------------------------------
+// The same rules as Core/Data.lua (ns.ReportText, ns.ReportStackLine) and Share.CleanReport (Exchange/Share.lua): a
+// report is never a reason to refuse a record; what breaks a rule is dropped. Strings come as their bytes (the
+// parser's pseudo-latin1), so a length is a byte count as in the game.
+
+const MAX_REPORT_FORMAT = 1000;
+const MAX_REPORT_ITEMS = 16;
+const MAX_REPORT_ERRORS = 10;
+const MAX_REPORT_ERROR_BYTES = 2048;
+const MAX_CONTEXT_BYTES = 64;
+const MAX_MESSAGE_BYTES = 160;
+const MAX_STACK_LINES = 4;
+const MAX_STACK_LINE_BYTES = 80;
+const MAX_REPORT_COUNT = 1000000000;
+const MAX_IDENTIFIER_BYTES = 40;
+const MAX_TEXT_INPUT = 4096;
+const MAX_REPORT_ITEMS_SEEN = 256; // the list entries looked at, valid or not (Share.lua)
+const MAX_REPORT_ERRORS_SEEN = 30;
+const MAX_STACK_LINES_SEEN = 30;
+const LUA_SPACE = "[ \\t\\n\\v\\f\\r]"; // Lua's %s; JS's \s also takes 0xa0 and other bytes
+const PATH_CHARS = "[A-Za-z0-9_\\-./\\\\]+";
+const CHUNK_LINE = new RegExp(`^${LUA_SPACE}*\\[string "@?([^"]*)"\\]:(\\d+)`);
+const BRACKET_LINE = new RegExp(`^${LUA_SPACE}*\\[([^\\]"]*\\.lua)\\]:(\\d+)`); // the modern client's [<path>]:<n>
+const PATH_LINE = new RegExp(`^${LUA_SPACE}*(${PATH_CHARS}\\.lua):(\\d+)`);
+
+// A path as the report keeps it (Core/Data.lua ReportPath): inside the addon's own folder its path there, the kept
+// relative form as it is, anything else null.
+function reportPath(path) {
+  const unixPath = path.replace(/\\/g, "/");
+  if (!unixPath.endsWith(".lua") || unixPath.includes("..")) {
+    return null;
+  }
+  const inAddon = unixPath.match(/AddOns\/([^/]+)\/(.+)$/);
+  if (inAddon) {
+    return inAddon[1] === ADDON && /^[A-Za-z0-9_\-/.]+$/.test(inAddon[2]) ? inAddon[2] : null;
+  }
+  if (unixPath.startsWith("Interface/") || !/^[A-Za-z0-9_-]+\/[A-Za-z0-9_\-/.]+$/.test(unixPath)) {
+    return null;
+  }
+  return unixPath;
+}
+
+const CLOSING = { "'": "'", '"': '"', "`": "'" };
+const LETTERS = /[A-Za-z]+/y;
+// An apostrophe of a contraction ("can't", "you're": a letter before it, one or two letters after it) is no quote.
+function isApostrophe(text, at) {
+  if (text[at] !== "'" || !/[A-Za-z]/.test(text[at - 1] || "")) {
+    return false;
+  }
+  LETTERS.lastIndex = at + 1;
+  const suffix = LETTERS.exec(text);
+  return suffix !== null && suffix[0].length <= 2;
+}
+
+function findQuote(text, chars, from) {
+  for (let at = from; at < text.length; at += 1) {
+    if (chars.includes(text[at]) && !isApostrophe(text, at)) {
+      return at;
+    }
+  }
+  return -1;
+}
+
+// One scan from the left in linear time: an opening quote that nothing closes masks the rest of the text.
+function maskQuotes(text) {
+  // A pair is kept only when it holds an identifier and touches no word on either side; anything else masks through
+  // the last quote of the text, an unclosed quote the rest (Core/Data.lua MaskQuotes).
+  const last = Math.max(text.lastIndexOf("'"), text.lastIndexOf('"'), text.lastIndexOf("`"));
+  const isWord = (char) => /^[A-Za-z0-9_]$/.test(char || "");
+  const out = [];
+  let from = 0;
+  for (;;) {
+    const open = findQuote(text, "'\"`", from);
+    if (open < 0) {
+      break;
+    }
+    const quote = text[open];
+    const close = findQuote(text, CLOSING[quote], open + 1);
+    out.push(text.slice(from, open));
+    if (close < 0) {
+      out.push(`${quote}?`);
+      return out.join("");
+    }
+    const content = text.slice(open + 1, close);
+    if (content.length <= MAX_IDENTIFIER_BYTES && /^[A-Za-z_][A-Za-z0-9_.:]*$/.test(content)
+      && !isWord(text[open - 1]) && !isWord(text[close + 1])) {
+      out.push(text.slice(open, close + 1));
+      from = close + 1;
+    } else {
+      out.push(`${quote}?${CLOSING[quote]}`);
+      from = last + 1;
+    }
+  }
+  out.push(text.slice(from));
+  return out.join("");
+}
+
+// The passes of Core/Data.lua, each linear in the text (a long run of path characters must not cost more).
+const PATH_CHAR = /[A-Za-z0-9_\-./\\]/;
+const PATH_END = "[^:'\"<>\\]]*";
+const PATH_END_AT = new RegExp(PATH_END, "y");
+const FOLDER_AT = /[^/\\:'"<>\]]*[/\\]/y;
+const NETWORK_PATH = new RegExp(`\\\\\\\\${PATH_END}`, "g");
+const DRIVE_PATH = new RegExp(`[A-Za-z]:[/\\\\]${PATH_END}`, "g");
+const PATH_RUN = /[A-Za-z0-9_\-./\\]+/g;
+const CHUNK_OPEN = '[string "';
+const CHUNK_CLOSE = '"]';
+
+function chunkNames(text) {
+  const out = [];
+  let from = 0;
+  for (;;) {
+    const open = text.indexOf(CHUNK_OPEN, from);
+    const close = open < 0 ? -1 : text.indexOf(CHUNK_CLOSE, open + CHUNK_OPEN.length);
+    if (close < 0) {
+      break;
+    }
+    const inner = text.slice(open + CHUNK_OPEN.length, close).replace(/^@/, "");
+    out.push(text.slice(from, open), /^[^"]*\.lua$/.test(inner) ? inner : "?");
+    from = close + CHUNK_CLOSE.length;
+  }
+  out.push(text.slice(from));
+  return out.join("");
+}
+
+function maskAddOns(text) {
+  const out = [];
+  let from = 0;
+  const marker = /AddOns[/\\]/g;
+  for (;;) {
+    marker.lastIndex = from;
+    const found = marker.exec(text);
+    if (!found) {
+      break;
+    }
+    const at = found.index;
+    let head = at;
+    while (head > from && PATH_CHAR.test(text[head - 1])) {
+      head -= 1;
+    }
+    FOLDER_AT.lastIndex = at + 7;
+    const folder = (FOLDER_AT.exec(text) || [null])[0];
+    out.push(text.slice(from, head));
+    if (folder && folder.slice(0, -1) === ADDON) {
+      out.push(text.slice(head, at + 7) + folder);
+      from = at + 7 + folder.length;
+    } else {
+      out.push("?");
+      PATH_END_AT.lastIndex = at + 7;
+      from = at + 7 + PATH_END_AT.exec(text)[0].length;
+    }
+  }
+  out.push(text.slice(from));
+  return out.join("");
+}
+
+function luaPath(run) {
+  const last = run.lastIndexOf(".lua");
+  return last < 0 ? run : (reportPath(run.slice(0, last + 4)) ?? "?") + run.slice(last + 4);
+}
+
+function clean(text) {
+  const named = chunkNames(text.replace(/[^\x20-\x7e]/g, "?"));
+  const masked = maskAddOns(named.replace(NETWORK_PATH, "?").replace(DRIVE_PATH, "?")).replace(PATH_RUN, luaPath);
+  return maskQuotes(masked).replace(/ +/g, " ");
+}
+
+// ns.ReportText: the text cleaned and cut to maxBytes (the cut cleaned once more), or null for a value not a string.
+export function reportText(text, maxBytes) {
+  if (typeof text !== "string") {
+    return null;
+  }
+  return clean(clean(text.slice(0, MAX_TEXT_INPUT)).slice(0, maxBytes)).slice(0, maxBytes);
+}
+
+// ns.ReportStackLine: "<path>.lua:<n>" of a stack line of the addon's own folder whose path starts the line, else null.
+export function reportStackLine(line) {
+  if (typeof line !== "string") {
+    return null;
+  }
+  const found = line.match(CHUNK_LINE) || line.match(BRACKET_LINE) || line.match(PATH_LINE);
+  const place = found && reportPath(found[1]);
+  const kept = place && `${place}:${found[2]}`;
+  return kept && kept.length <= MAX_STACK_LINE_BYTES ? kept : null;
+}
+
+// Lua's ipairs over a list: the values up to the first hole (a list of luaTable has the keys 1, 2, ...).
+function luaList(value) {
+  if (Array.isArray(value)) {
+    const end = value.findIndex((item) => item === null || item === undefined);
+    return end < 0 ? value : value.slice(0, end);
+  }
+  if (typeof value !== "object" || value === null) {
+    return [];
+  }
+  const list = [];
+  while (value[list.length + 1] !== undefined && value[list.length + 1] !== null) {
+    list.push(value[list.length + 1]);
+  }
+  return list;
+}
+const isTable = (value) => typeof value === "object" && value !== null;
+
+function cleanReportEntry(entry) {
+  if (!isTable(entry) || !isWhole(entry.n, 1, MAX_REPORT_COUNT)) {
+    return null;
+  }
+  const x = reportText(entry.x, MAX_CONTEXT_BYTES);
+  const m = x ? reportText(entry.m, MAX_MESSAGE_BYTES) : null;
+  if (!x || !m) {
+    return null;
+  }
+  const s = [];
+  for (const line of luaList(isTable(entry.s) ? entry.s : []).slice(0, MAX_STACK_LINES_SEEN)) {
+    if (s.length >= MAX_STACK_LINES) {
+      break;
+    }
+    if (typeof line === "string" && line.length <= MAX_STACK_LINE_BYTES
+      && /^[A-Za-z0-9_\-/]+\.lua:\d+$/.test(line) && reportStackLine(line) === line) {
+      s.push(line);
+    }
+  }
+  return { x, m, ...(s.length ? { s } : {}), n: entry.n };
+}
+
+// Share.CleanReport: a fresh copy of what fits the rules, or null when nothing is left.
+export function cleanReport(r) {
+  if (!isTable(r) || !isWhole(r.v, 1, MAX_REPORT_FORMAT) || typeof r.a !== "string" || r.a.length < 1
+    || r.a.length > 32 || /[^A-Za-z0-9.-]/.test(r.a)) {
+    return null;
+  }
+  const seen = new Set();
+  for (const id of luaList(isTable(r.u) ? r.u : []).slice(0, MAX_REPORT_ITEMS_SEEN)) {
+    if (isWhole(id, 1, MAX_ITEM_ID)) {
+      seen.add(id);
+    }
+  }
+  const u = [...seen].sort((a, b) => a - b).slice(0, MAX_REPORT_ITEMS);
+  const e = [];
+  let budget = MAX_REPORT_ERROR_BYTES;
+  for (const entry of luaList(isTable(r.e) ? r.e : []).slice(0, MAX_REPORT_ERRORS_SEEN)) {
+    if (e.length >= MAX_REPORT_ERRORS) {
+      break;
+    }
+    const clean = cleanReportEntry(entry);
+    if (clean) {
+      const bytes = clean.x.length + clean.m.length + (clean.s || []).reduce((sum, line) => sum + line.length, 0);
+      if (bytes > budget) {
+        break;
+      }
+      budget -= bytes;
+      e.push(clean);
+    }
+  }
+  if (!u.length && !e.length) {
+    return null;
+  }
+  return { v: r.v, a: r.a, ...(u.length ? { u } : {}), ...(e.length ? { e } : {}) };
 }
 
 // --- The pool knowledge k (spec 040, data-model "The record's knowledge k") ------------------------------------
@@ -1509,6 +1771,207 @@ function outlierReport(store, oldItems) {
 
 const byNumber = (a, b) => Number(a) - Number(b);
 
+// --- The problem reports (spec 041, research R8, contracts/harvest-report.md) ----------------------------------
+
+const CANDIDATE_PLAYERS = 3; // contributions behind an unanswered item before it is a candidate for the bundled list
+const CURRENT_VERSIONS = 2; // the newest addon versions among the reports; the others are "older"
+
+// The section "Problem reports": the run's reports (the newest unit of each contribution ID in the input), without
+// blocked IDs and disputed units. One contribution counts once per item and per error group.
+export function problemReport(store, reports) {
+  const list = [];
+  for (const [id, { epoch, r }] of reports) {
+    if (r && store.blocked[id] === undefined && store.disputed[`${id}@${epoch}`] === undefined) {
+      list.push({ id, r });
+    }
+  }
+  if (!list.length) {
+    return [];
+  }
+  const current = [...new Set(list.map(({ r }) => r.a).filter((version) => BUILD.test(version)))]
+    .sort((a, b) => compareBuilds(b, a)).slice(0, CURRENT_VERSIONS);
+  const perVersion = new Map(current.map((version) => [version, 0]));
+  const items = new Map(); // item ID -> Set of contribution IDs (current versions)
+  const groups = new Map(current.map((version) => [version, new Map()])); // version -> key -> group
+  const older = { contributions: 0, entries: 0, items: new Set() };
+  for (const { id, r } of list) {
+    if (!perVersion.has(r.a)) {
+      older.contributions += 1;
+      older.entries += (r.e || []).length;
+      (r.u || []).forEach((itemID) => older.items.add(itemID));
+      continue;
+    }
+    perVersion.set(r.a, perVersion.get(r.a) + 1);
+    for (const itemID of r.u || []) {
+      (items.get(itemID) || items.set(itemID, new Set()).get(itemID)).add(id);
+    }
+    const byKey = groups.get(r.a);
+    for (const entry of r.e || []) {
+      const key = [entry.x, entry.m, (entry.s || [])[0] || ""].join("\n");
+      const group = byKey.get(key) || byKey.set(key, { entry, ids: new Set(), count: 0 }).get(key);
+      group.ids.add(id);
+      group.count += entry.n;
+    }
+  }
+  const counts = current.map((version) => `${version}: ${perVersion.get(version)}`);
+  if (older.contributions) {
+    counts.push(`older: ${older.contributions}`);
+  }
+  const lines = [`Problem reports: ${list.length} contribution(s) (${counts.join(", ")})`];
+  if (items.size) {
+    lines.push(`  Auction items the house did not answer (${current.join(", ")}):`);
+    const sorted = [...items].sort(([a, x], [b, y]) => y.size - x.size || a - b);
+    for (const [itemID, ids] of sorted) {
+      const mark = ids.size >= CANDIDATE_PLAYERS ? "   candidate for GameData/AuctionUnanswered.lua" : "";
+      lines.push(`    ${String(itemID).padEnd(8)}${ids.size} player(s)${mark}`);
+    }
+  }
+  for (const version of current) {
+    const sorted = [...groups.get(version).values()].sort((a, b) => b.ids.size - a.ids.size || b.count - a.count);
+    if (!sorted.length) {
+      continue;
+    }
+    lines.push(`  Errors of ${version}:`);
+    for (const { entry, ids, count } of sorted) {
+      lines.push(`    ${ids.size} player(s), ${`${count}x`.padEnd(4)} ${entry.x}  ${entry.m}`);
+      if (entry.s) {
+        lines.push(`        at ${entry.s.join(" < ")}`);
+      }
+    }
+  }
+  if (older.contributions) {
+    lines.push(`  Older versions: ${older.entries} error entries from ${older.contributions} contribution(s), `
+      + `${older.items.size} auction item(s)`);
+  }
+  return lines;
+}
+
+// --- The patch report (spec 041, research R9) --------------------------------------------------------------------
+// The thresholds were set against the noise of random splits of the players of a map (research R9); tune them here.
+const PATCH_PLACE_BEFORE = 100; // catches a place needs before the newest game version to be compared
+const PATCH_PLACE_AFTER = 50; // and under it
+const PATCH_SCORE = 0.4; // the map's catch-weighted mean of the places' total variation
+const PATCH_MAP_AFTER = 200; // catches after over the compared places
+const PATCH_PLAYERS = 3; // contributions with catches after over the compared places
+const PATCH_NEW_CATCHES = 10; // catches after of an item the map never had before
+const PATCH_NEW_PLAYERS = 3; // contributions behind them
+const PATCH_NEW_BEFORE = 2000; // catches before on the map, so an item missing before is not just rare
+
+const itemCatches = (entry) => (isTable(entry) ? Number(entry["1"]) || 0 : 0); // as checkItems reads it
+
+// Total variation distance between two item -> catches tables.
+function shareDistance(a, b) {
+  const totalA = Object.values(a).reduce((sum, n) => sum + n, 0);
+  const totalB = Object.values(b).reduce((sum, n) => sum + n, 0);
+  if (!totalA || !totalB) {
+    return 0;
+  }
+  let distance = 0;
+  for (const itemID of new Set([...Object.keys(a), ...Object.keys(b)])) {
+    distance += Math.abs((a[itemID] || 0) / totalA - (b[itemID] || 0) / totalB);
+  }
+  return distance / 2;
+}
+
+// The section "Patch report": the maps whose catch the newest game version changed, from the included contributions;
+// nothing while they hold one game version. A map reset to the newest version is left out, one reset to an older
+// version compares only from its reset on.
+export function patchReport(store, newest) {
+  const records = included(store);
+  const builds = new Set(records.flatMap((record) => Object.keys(record.builds)));
+  if (!newest || builds.size < 2) {
+    return [];
+  }
+  const maps = new Map();
+  const mapOf = (mapID) => maps.get(mapID) || maps.set(mapID, { places: new Map(), seenBefore: new Set(),
+    before: 0, after: 0, afterIDs: new Set(), fresh: new Map() }).get(mapID);
+  for (const record of records) {
+    for (const [build, buildCells] of Object.entries(record.builds)) {
+      for (const [key, cell] of Object.entries(buildCells)) {
+        const mapID = key.match(PLACE_KEY)[1];
+        const reset = store.resets[mapID];
+        if (reset && (compareBuilds(reset, newest) >= 0 || compareBuilds(build, reset) < 0)) {
+          continue;
+        }
+        const after = compareBuilds(build, newest) === 0;
+        const map = mapOf(mapID);
+        const place = map.places.get(key) || map.places.set(key, { before: {}, after: {}, beforeC: 0, afterC: 0,
+          ids: new Set() }).get(key);
+        const side = after ? place.after : place.before;
+        for (const [itemID, entry] of Object.entries(cell.i || {})) {
+          const catches = itemCatches(entry);
+          side[itemID] = (side[itemID] || 0) + catches;
+          if (!after && catches > 0) {
+            map.seenBefore.add(itemID);
+          } else if (after && catches > 0) {
+            const fresh = map.fresh.get(itemID) || map.fresh.set(itemID, { catches: 0, ids: new Set() }).get(itemID);
+            fresh.catches += catches;
+            fresh.ids.add(record.id);
+          }
+        }
+        if (after) {
+          place.afterC += cell.c;
+          map.after += cell.c;
+          if (cell.c > 0) {
+            place.ids.add(record.id);
+            map.afterIDs.add(record.id);
+          }
+        } else {
+          place.beforeC += cell.c;
+          map.before += cell.c;
+        }
+      }
+    }
+  }
+  const listed = [];
+  for (const [mapID, map] of maps) {
+    let weighted = 0;
+    let before = 0;
+    let after = 0;
+    let places = 0;
+    const ids = new Set();
+    for (const place of map.places.values()) {
+      if (place.beforeC >= PATCH_PLACE_BEFORE && place.afterC >= PATCH_PLACE_AFTER) {
+        places += 1;
+        weighted += shareDistance(place.before, place.after) * place.afterC;
+        before += place.beforeC;
+        after += place.afterC;
+        place.ids.forEach((id) => ids.add(id));
+      }
+    }
+    const score = after ? weighted / after : 0;
+    const share = places > 0 && score >= PATCH_SCORE && after >= PATCH_MAP_AFTER && ids.size >= PATCH_PLAYERS;
+    const fresh = map.before < PATCH_NEW_BEFORE ? [] : [...map.fresh]
+      .filter(([itemID, item]) => !map.seenBefore.has(itemID) && item.catches >= PATCH_NEW_CATCHES
+        && item.ids.size >= PATCH_NEW_PLAYERS)
+      .sort(([a, x], [b, y]) => y.catches - x.catches || Number(a) - Number(b));
+    if (share || fresh.length) {
+      listed.push({ mapID, share, score, places, before, after, ids, map, fresh });
+    }
+  }
+  listed.sort((a, b) => Number(b.share) - Number(a.share) || (a.share ? b.score - a.score : 0)
+    || Number(a.mapID) - Number(b.mapID));
+  const lines = [`Patch report: ${newest} against the earlier game versions (share change >= ${PATCH_SCORE} over `
+    + `places of ${PATCH_PLACE_BEFORE} / ${PATCH_PLACE_AFTER} catches,`,
+  `  >= ${PATCH_MAP_AFTER} catches and ${PATCH_PLAYERS} contributions after; new items >= ${PATCH_NEW_CATCHES} `
+    + `catches from ${PATCH_NEW_PLAYERS} contributions, ${PATCH_NEW_BEFORE} catches before)`];
+  if (!listed.length) {
+    lines.push("  no map over the thresholds");
+  }
+  for (const { mapID, share, score, places, before, after, ids, map, fresh } of listed) {
+    lines.push(share
+      ? `  map ${mapID}: share change ${score.toFixed(2)} over ${places} place(s), ${before} catches before, `
+        + `${after} after from ${ids.size} contribution(s)`
+      : `  map ${mapID}: no share change measured, ${map.before} catches before, ${map.after} after from `
+        + `${map.afterIDs.size} contribution(s)`);
+    if (fresh.length) {
+      lines.push(`    new items: ${fresh.map(([itemID, item]) => `${itemID} (${item.catches} catches)`).join(", ")}`);
+    }
+    lines.push(`    if the catch changed: npm run harvest -- --reset ${mapID}`);
+  }
+  return lines;
+}
+
 // `open part, part, ... part close` on lines of at most MAX_LINE characters; continuation lines start with
 // `indent`. Without parts: `open close` with "{ }" written as "{}".
 function wrap(open, parts, indent, close) {
@@ -1716,6 +2179,9 @@ export function harvest(options = {}) {
     ...(options.files || []).map((file) => ({ file, name: path.basename(file) }))];
   const notes = [];
   const units = new Set(); // every <id>@<epoch> accepted from the input, however often it came
+  // The problem reports of this run (spec 041, research R8): contribution ID -> { epoch, seq, r } of its newest unit
+  // in the input. Never stored: seed/contributions.json keeps checkRecord's fields only.
+  const reports = new Map();
   let read = 0;
   let rejected = 0;
   for (const { file, name } of files) {
@@ -1746,6 +2212,13 @@ export function harvest(options = {}) {
           store.disputed[storeKey] = name;
         }
         units.add(storeKey);
+        const held = reports.get(clean.id);
+        // The same unit twice: a copy relayed by a client before 041 lost its r, so the copy with one wins.
+        const same = held && clean.epoch === held.epoch && clean.seq === held.seq;
+        if (!held || clean.epoch > held.epoch || (clean.epoch === held.epoch && clean.seq > held.seq)
+          || (same && !held.r)) {
+          reports.set(clean.id, { epoch: clean.epoch, seq: clean.seq, r: cleanReport(record.r) });
+        }
       } catch (error) {
         rejected += 1;
         notes.push(`  rejected  ${name} ${String(key).slice(0, 4)}...: ${error.message}`);
@@ -1829,6 +2302,8 @@ export function harvest(options = {}) {
   report.push(`New places: ${newPlaces}   New items: ${newItems}   Places in total: ${Object.keys(cells).length}`);
   report.push(...resetNotes);
   report.push(...outlierReport(store, oldItems));
+  report.push(...problemReport(store, reports));
+  report.push(...patchReport(store, newest));
   if (bytes > MAX_SEED_BYTES) {
     report.push(`error: the seed would be ${kb(bytes)}, more than the 1 MB limit; nothing was written`);
     return { ok: false, report, bytes };

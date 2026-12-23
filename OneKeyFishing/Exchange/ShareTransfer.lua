@@ -91,7 +91,8 @@ local function Encoded(store, unit, record)
         if ns.CatchDB.IsBlocked(record.id) then
             return nil
         end
-        local data, problem = OwnSendable(record, Share.Encode)
+        -- The problem report r only with sharing on (spec 041 FR-003): every own unit, live or kept by a roll.
+        local data, problem = OwnSendable(record, Share.Encode, Share.IsEnabled())
         return data or nil, problem
     end
     local outgoing = Store.ForSending(record)
