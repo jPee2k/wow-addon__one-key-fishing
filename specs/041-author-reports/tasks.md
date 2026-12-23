@@ -334,7 +334,7 @@ unchanged map not, a reset map left out after `--reset`.
 - [X] T041 Hand the in-game checklist `docs/checklists/author-reports.md` to the author, one check per message; record
   the results in `verification.md` and `docs/forever-api.md`; remove the marker only after the author's confirmation
   or acceptance
-- [ ] T042 After the checks: the author decides the release; `docs/ROADMAP.md` loses "Reports for the author" at the
+- [X] T042 After the checks: the author decides the release; `docs/ROADMAP.md` loses "Reports for the author" at the
   release
 
 ---

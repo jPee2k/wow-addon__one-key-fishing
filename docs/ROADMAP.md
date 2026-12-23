@@ -66,22 +66,3 @@ take together are one entry with its parts. An item marked "an idea, not decided
   and fish sent to another character are sold where the statistics do not live. To decide before a spec: whether the
   sold sum is a number next to Value or replaces it, how a sold piece is tied to a caught one, and whether the
   statistics stay per character.
-- **Reports for the author** (one spec for both parts: both are read by `npm run harvest`):
-  - *Problem reports through the catch exchange* (an idea, not decided): players rarely write bug reports by hand, and
-    the addon cannot send anything outside the game, so the shared catch record carries a small report the author's
-    harvest collects.
-    - *Auction items that jam the house*: the items of the player's `scanGuard` with the addon version. The harvest
-      (`npm run harvest`) prints each item with the number of distinct players who reported it; the author adds one
-      reported by several players to `GameData/AuctionUnanswered.lua` before the next release (a person decides, the
-      threshold of distinct players keeps one broken or forged record from banning an item, as the catalog's rule of 3
-      players does).
-    - *Error log*: the entries of `db.errors` (the `ns.Safe` log: context, message, stack, version), deduplicated by
-      their message and place, a count per entry, a cap per record, only entries of recent addon versions. The harvest
-      groups them by version and place across players, so a bug shows up with how many players hit it.
-    - Open questions for its spec: the size and traffic budget (the record's limits in
-      [exchange.md](architecture/exchange.md)); what a stack may hold (addon file paths only, no character or chat
-      data); whether reports follow the sharing switch or have their own; how long an entry is kept after it was sent; a
-      format version so older clients ignore the field.
-  - *A harvest report after a game patch*: compare item shares before and after the patch in every zone and print the
-    zones with a notable difference or new items, so the author knows where `npm run harvest -- --reset <mapID>` is due.
-    Today the reset is a manual judgement.

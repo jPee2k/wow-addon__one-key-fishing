@@ -170,6 +170,11 @@ GameData.ItemKinds = {
         [14047] = "reagents", -- Runecloth (7 / 5)
         [16204] = "reagents", -- Illusion Dust (7 / 12; seed of epoch 9, 2026-11-23)
         [8165] = "reagents", -- Worn Dragonscale (a Leatherworking leather; seed of epoch 25, 2026-12-18)
+        -- Reagents of the seed of epoch 26 (2026-12-23; names and classes from the client's data on wago.tools, wowf
+        -- 1.60.1.71619, read in game the same day, all as here): a gem and two enchanting shards
+        [7909] = "reagents", -- Aquamarine (7 / 11)
+        [11139] = "reagents", -- Large Glowing Shard (7 / 12)
+        [14343] = "reagents", -- Small Brilliant Shard (7 / 12)
         [11137] = "reagents", -- Vision Dust (7 / 12; seed of epoch 10, 2026-11-23)
         -- Reagents of the seed of epoch 7 (2026-11-20): ore, bars, hides, cloth, herbs, dust and elemental water; some
         -- are the Fishing Hut's bonus catches
@@ -430,6 +435,22 @@ GameData.ItemKinds = {
         [9940] = "other", -- Abjurer's Hood
         [10122] = "other", -- Ornate Girdle
         [14166] = "other", -- Buccaneer's Bracers
+        -- Other of the seed of epoch 26 (2026-12-23; classes from the client's data on wago.tools, wowf 1.60.1.71619,
+        -- the names missing there from Wowhead Classic; all 13 read in game the same day, as here): gear, weapons, a
+        -- pattern
+        [1438] = "other", -- Warrior's Shield (4 / 6)
+        [2992] = "other", -- Burnished Gloves (4 / 3)
+        [4292] = "other", -- Pattern: Green Woolen Bag (9 / 2)
+        [4575] = "other", -- Medicine Staff (2 / 10)
+        [6540] = "other", -- Willow Pants (4 / 1)
+        [6605] = "other", -- Dervish Gloves (4 / 2)
+        [7470] = "other", -- Regal Wizard Hat (4 / 1)
+        [7522] = "other", -- Gossamer Boots (4 / 1)
+        [8162] = "other", -- Jouster's Legplates (4 / 4)
+        [8256] = "other", -- Serpentskin Boots (4 / 2)
+        [9971] = "other", -- Embossed Plate Pauldrons (4 / 4)
+        [10213] = "other", -- Elegant Bracers (4 / 1)
+        [15323] = "other", -- Percussion Shotgun (2 / 3)
 
     },
     -- For an item not in byItem: "<classID>:<subClassID>" first, then "<classID>"; anything else is "other".
