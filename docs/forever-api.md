@@ -74,6 +74,13 @@ Steps, one at a time, each handed to the author as an in-game check:
 5. **The code.** Read the function the stack names in the client export; when the file is missing there, the
    export is older than the client (compare `.build.info`) and the author re-exports.
 
+## Reading Lua errors
+
+The client writes every Lua error with its stack to `<WoW folder>/_forever_/Logs/General.log` (lines with `[E][Lua]
+Lua Error:`), also when no error window is shown (seen 2026-12-29). Claude can read it directly: do that first when the
+author reports errors, and after every in-game check. The same file shows the `/reload`s (`isReloadingUI="true"`) and,
+by its first line, when the game was started, so it tells which version of the code an error came from.
+
 ## From the client export
 
 Facts read from the export of build 1.60.1.70685 for the public channel (`specs/004-public-channel-sync`, research
@@ -183,6 +190,26 @@ Facts read from the client export (build 1.60.1) and LibAHTab's source for the a
     `HEADER_<name>` entry drawn as an empty spacer row. It is built at the Settings registration and again at each
     `ADDON_LOADED` of an addon with bindings. The client keeps a key by its binding's name, not its group. The
     addon's group "OneKeyFishing" (`category="BINDING_HEADER_ONEKEYFISHING"`) is V125.
+
+Facts read from the client export (build 1.60.1) on 2026-12-29 about units, battlegrounds and the quest list; not
+checked in game unless "Verified in game" says so:
+
+- `C_Map.GetPlayerMapPosition` "only works for the player and party members" (its documentation): a focus outside the
+  group has no position.
+- `UnitPvpClassification(unit)` returns a `PvPUnitClassification` or nil, the flag carriers among its values.
+  Blizzard's deprecated arena frames treat the arena units as the flag carriers on a battleground.
+- `C_PvP.GetBattlefieldFlagPosition(flagIndex, uiMapID)` returns x, y (both nilable) and a texture's file ID.
+- `GetFileIDFromPath(path)` is declared as never nil, so an unknown file probably gives 0, which is true in Lua: compare
+  with 0 before an `or` fallback.
+- The quest list on the right is `ObjectiveTrackerFrame` (`Blizzard_ObjectiveTracker`), with its sections in `modules`
+  and its fold button in `Header.MinimizeButton`:
+  - its fold (`isCollapsed`) starts false at every load and is not saved, so the list is open after every login and
+    `/reload`; the game opens it by itself through `ForceExpand` (an auto quest popup, a scenario's timer);
+  - `SetCollapsed` from addon code writes `isCollapsed` and runs the whole layout, the quest item buttons included, so
+    their click (`UseQuestLogSpecialItem`) could be blocked by the taint. That function is not in the generated
+    documentation, so whether it is protected is not known;
+  - `Hide()` on a section that slides (`section:IsSliding()`, a scenario's new stage) runs `EndSlide` and `MarkDirty`,
+    which write into the game's tables: make it invisible until its `OnEndSlide`, then hide it.
 
 ## Verified in game
 
@@ -782,6 +809,28 @@ Facts read from the client export (build 1.60.1) and LibAHTab's source for the a
     world map's own coordinates (67.5, 21.1).
   - The client's object cache (`Cache/WDB/<locale>/gameobjectcache.wdb`) holds the pools the client has seen, with
     their names and data, but an addon cannot read it; it is written when the game exits.
+
+- Units, maps and the interface on battlegrounds and beyond (2026-12-29, build 1.60.1.71619):
+  - `C_NamePlate.GetNamePlateForUnit` raises an error for the unit tokens of a group and of the arena: `arena1` ("Arena<n>
+    unit tokens are not allowed for this call.") and `raid1`, `party1` ("Raid<n>/Party<n> unit tokens ..."). `focus` and
+    `nameplate1` pass. To find the nameplate of a group member, compare the `nameplate<n>` units with it by
+    `UnitIsUnit`.
+  - Units `arena<n>` exist on a battleground, and `UnitGUID` takes them without an error.
+  - With a friendly player in focus on a battleground the nameplate is not forbidden, `raid1` and `focus` can be
+    compared (`C_Secrets.CanCompareUnitTokens`), and neither the comparison nor the focus's identity is secret.
+  - On a battleground (map 1460) `C_Map.GetPlayerMapPosition` gives nil even for the player, so nothing can be placed on
+    the minimap there. An addon's own `UnitPositionFrame` on the world map still draws a unit there, by the token
+    `focus` as well as by `raid10`: the client places it, no coordinates are needed.
+  - A raid marker cannot be set on a battleground (the author tried).
+  - `Minimap.SetBlipTexture` is nil: the minimap's own dots cannot be restyled. The CVar `nameplateOtherAtBase` exists
+    (value "0"; what 2 does is not tested).
+  - The quest list's sections can be hidden with `Hide()` from an addon, again in a hooked `OnShow` each time the game
+    shows one, and shown again with `Show()` by an own button over the game's fold button: the list folds and opens.
+    Not checked yet: a quest item's button after that, a new quest while folded, a fight.
+  - A `/reload` loaded new Lua files, in new folders, and the changed TOC without a game restart: the game ran from 08:50
+    to 14:40, the files were written at 10:22, and the `/reload` of 10:30 ran them (their paths are in `General.log`).
+    Seen with one addon, linked into `Interface/AddOns` as a folder link. The rule "a new file needs a game restart"
+    ([development.md](development.md)) stays until this is checked with a plain folder and an addon update.
 
 ## Open questions
 
