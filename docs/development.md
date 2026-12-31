@@ -67,7 +67,8 @@ Run it after every change. It checks:
   (`ns["CatchDB"].private`) or after a string with `--` is found as well;
 - a test file names its subject, not a module of its area (below);
 - locale keys in sync;
-- the bundled seed `CatchDB/SeedData.lua` exists, is at most 1 MB, the `ns.SeedData` fields, place keys;
+- the bundled seed `CatchDB/SeedData.lua` exists, is at most 1 MB, the `ns.SeedData` fields, place keys, its shared
+  entries `P` (sorted, no two equal, every one used, every item entry a `P[n]`);
 - no packager keywords in addon Lua and XML (see Packaging);
 - the TOC has `Interface`, `Title`, `Notes`, `Category`, `Author` and `Version: @project-version@`, and
   `## Notes-<code>` / `## Category-<code>` for every translation with a client locale;
@@ -224,6 +225,10 @@ release.
 
 - Accepted contributions are kept in `seed/contributions.json` (repository only) by `<id>@<epoch>`, so the same
   input never counts twice, and a run without new sums leaves the seed and its epoch alone.
+- The seed's layout (spec 044, [seed-layout.md](../specs/044-performance/contracts/seed-layout.md)): every different
+  `{ catches, pieces }` entry is written once, in a local `P` at the top, and the cells name `P[n]` (16,011 entries of
+  epoch 26 are 1,793 tables). The tool reads both this layout and the older one with the entries written out; the addon
+  never writes into a table of the seed (`tests/catchdb/seed_shared_test.lua`).
 - `-- --reset <mapID>` counts a map only from the newest game version on (after a patch that changed its catch).
 - The seed's `pools` (spec 040): the fishing pool names and spots three or more contributions report, minus
   `seed/pool-blocklist.json` (`{ "names": { "<locale>": [{ "name": "...", "why": "..." }] }, "spots": { "<uiMapID>":

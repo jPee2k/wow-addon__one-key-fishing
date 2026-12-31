@@ -13,7 +13,7 @@ end)
 local L = ns.L
 ns.StatsFrame.Toggle()
 local window = _G.OneKeyFishingStatsFrame
-local here = window.herePage
+local here = stats_page("herePage")
 click(L["What can be caught here"], window)
 
 test("a character with no catches sees the bundled numbers", function()

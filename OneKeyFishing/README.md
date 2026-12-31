@@ -770,6 +770,9 @@ Typing commands is optional: everything is also available from the menus. `/onek
 3. Open an issue at https://github.com/jPee2k/wow-addon__one-key-fishing/issues (or a comment on the CurseForge
    page) with the report, what you did and what happened. Copy any Lua error text as well.
 
+The section "Background work" says what the addon's work between frames cost since the login, and "Shared database" how
+much of the stored catch data had to be checked again: useful when the game feels slow.
+
 The report ends with the addon's recent errors and blocked actions ("Errors and blocked actions"): where each
 happened, how often and when, with a few lines of the code behind it. An error listed there needs no separate copy.
 When the game says "Interface action failed because of an AddOn" or offers to disable OneKeyFishing, the report has

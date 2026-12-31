@@ -82,7 +82,8 @@
 --                                       true: UnitIsFeignDeath("player")
 --                                       (specs/033-weapons-interrupted; default false: alive)
 --   spell_names[spellID] = "Fishing"    C_Spell.GetSpellName (nil by default)
--- Helpers: enter_fishing_mode(), owe_gear(), equipped_slots(), chat_count(text), cut_cast(seconds) (a cast cut short
+-- Helpers: work_runner(schedule) (the env.work of an exchange node),
+--          enter_fishing_mode(), owe_gear(), equipped_slots(), chat_count(text), cut_cast(seconds) (a cast cut short
 -- before a bite, specs/032-honest-misses).
 -- The fishing sounds (specs/013-fishing-sounds):
 --   sound_calls                         PlaySoundFile calls, { path, channel } (read; emptied by enter_fishing_mode)
@@ -227,6 +228,7 @@
 --   map_world_sizes[mapID] = { w, h }   C_Map.GetMapWorldSize (yards)
 --   minimap_radius = n                  C_Minimap.GetViewRadius (default 233)
 --   player_facing = r                   GetPlayerFacing (nil: no facing, as in an instance)
+--   player_position = { y, x }          UnitPosition("player") (nil: none, as in an instance)
 --   WorldMapFrame                       a map canvas (AddDataProvider, AcquirePin from its pinPools, GetMapID,
 --                                       Denormalize*Size); world_map_id (default 1434) and world_map_size the shown map
 --                                       and the canvas; world_map_providers / world_map_acquired (read);
@@ -579,6 +581,19 @@ function advance(seconds)
     now = target
 end
 
+-- One frame: the timers due now, not the ones they create.
+function run_frame()
+    local due = {}
+    for i = #timers, 1, -1 do
+        if timers[i].at <= now then
+            table.insert(due, 1, table.remove(timers, i))
+        end
+    end
+    for _, timer in ipairs(due) do
+        timer.fn()
+    end
+end
+
 -- Runs every pending timer (and the ones they create), moving the clock as far as needed.
 function flush_timers()
     local passes = 0
@@ -592,6 +607,28 @@ function flush_timers()
             last = math.max(last, timer.at)
         end
         advance(last - now)
+    end
+end
+
+-- A job runner of a test's own (the env.work of an exchange node: two nodes in one Lua state must not share the names
+-- of ns.Work): one chunk per frame step, armed with schedule(fn) (C_Timer.After(0) when nil).
+function work_runner(schedule)
+    schedule = schedule or function(fn) C_Timer.After(0, fn) end
+    local steps = {}
+    return function(name, step)
+        local running = steps[name] ~= nil
+        steps[name] = step
+        if running then
+            return
+        end
+        local function Frame()
+            if steps[name]() then
+                schedule(Frame)
+            else
+                steps[name] = nil
+            end
+        end
+        schedule(Frame)
     end
 end
 
@@ -2874,6 +2911,19 @@ function fish_cast(items, seconds, sources, quantities)
     advance(2)
 end
 
+-- A page of the open statistics window ("herePage", "catalogPage" or "bestPage"), which its tab builds when it is first
+-- selected (specs/044-performance): the tab is clicked, then the one open before again.
+function stats_page(field)
+    local window = _G.OneKeyFishingStatsFrame
+    local open = ns.db.statsTab
+    local index = { stats = 1, here = 2, catalog = 3, best = 4 }
+    for _, key in ipairs({ field:match("^(%a+)Page$"), open }) do
+        local tab = window.Tabs[index[key]]
+        tab.scripts.OnClick(tab)
+    end
+    return window[field]
+end
+
 -- A cast the player cuts short (specs/032-honest-misses): the channel's end is known (channel_info, 30 s), the
 -- channel stops after `seconds` (default 5) with no loot and no fish line; channel_info is cleared afterwards.
 function cut_cast(seconds)
@@ -3218,6 +3268,12 @@ C_Minimap = {
     end,
 }
 
+function UnitPosition(unit)
+    if unit == "player" and player_position then
+        return player_position[1], player_position[2], 0, 0
+    end
+end
+
 function GetPlayerFacing()
     return player_facing
 end
@@ -3311,6 +3367,12 @@ local function MapCanvas(name)
     end
     function map:DenormalizeHorizontalSize(size) return size * world_map_size[1] end
     function map:DenormalizeVerticalSize(size) return size * world_map_size[2] end
+    -- MapCanvasMixin:OnShow of the client
+    map:SetScript("OnShow", function(self)
+        for provider in pairs(self.dataProviders) do
+            provider:RefreshAllData(true)
+        end
+    end)
     function map:SetPinPosition(pin, x, y)
         pin:ClearAllPoints()
         pin:SetPoint("CENTER", self.canvas, "TOPLEFT", x * world_map_size[1], -y * world_map_size[2])
@@ -3380,6 +3442,14 @@ local function LoadAndEnter(beforeLogin, isInitialLogin, isReloadingUi)
     fire("PLAYER_LOGIN")
     fire("PLAYER_ENTERING_WORLD", isInitialLogin, isReloadingUi)
     check_no_errors() -- a handler that failed while loading stops the file
+end
+
+-- Before another login in the same file: the earlier load hears no event and has no timer any more, as after a /reload.
+function forget_addon()
+    timers = {}
+    for _, frame in ipairs(frames) do
+        frame.events = {}
+    end
 end
 
 function load_addon(beforeLogin)

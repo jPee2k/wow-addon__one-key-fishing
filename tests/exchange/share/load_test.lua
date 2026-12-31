@@ -51,10 +51,11 @@ test("a query for a busy map and for an empty map returns", function()
     eq(empty.scope, "none", "the empty map")
 end)
 
-test("a full session's records merge one per frame step", function()
+test("a full session's records merge one after another, each in two chunks", function()
     advance(0) -- the own record's version chain is built in frame steps after the login: done before counting
     local node = Share.NewNode(ns.db.shared, {
         now = GetTime, time = GetTime, after = function(delay, fn) C_Timer.After(delay, fn) end,
+        work = work_runner(),
         send = function() end, broadcast = function() end, forEachFriend = function() end,
         canSend = function() return true end, absorbed = function() return {} end,
         seedEpoch = function() return 0 end, encode = Share.Encode, decode = Share.Decode,
@@ -79,7 +80,7 @@ test("a full session's records merge one per frame step", function()
     end
     eq(#node.merges, 8, "queued")
     local longest = 0
-    for step = 1, 8 do
+    for step = 1, 16 do -- its decode and check, then its store with the eviction
         local index
         for i, timer in ipairs(timers) do
             if timer.at <= GetTime() then
@@ -91,7 +92,7 @@ test("a full session's records merge one per frame step", function()
         started = os.clock()
         table.remove(timers, index).fn()
         longest = math.max(longest, os.clock() - started)
-        eq(#node.merges, 8 - step, "one record per step")
+        eq(#node.merges, 8 - math.floor(step / 2), "one record per two chunks")
     end
     print(("    longest merge step with 20,000 stored places: %.4f s"):format(longest))
     for _, id in ipairs(units) do

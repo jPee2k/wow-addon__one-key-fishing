@@ -18,6 +18,7 @@ end)
 
 test("a Shared database page with the setting, the explanation and a status line", function()
     assert(page, "registered as a subcategory")
+    page:Show() -- its first show builds it
     local label = assert(find_frame(L["Use the shared catch database"], page), "checkbox label")
     local checkbox = label.parent
     assert(checkbox.scripts.OnClick, "a checkbox")
@@ -104,6 +105,7 @@ end)
 ---------------------------------------------------------------------------
 test("the main page has Show catch chances in tooltips, on by default; off fires SETTINGS_CHANGED", function()
     eq(ns.db.settings.tooltipChances, true, "on by default")
+    settings_pages["OneKeyFishing"]:Show()
     local checkbox = assert(find_frame(L["Show catch chances in tooltips"]), "the checkbox").parent
     local changed
     ns.On("SETTINGS_CHANGED", function(key) changed = key end)

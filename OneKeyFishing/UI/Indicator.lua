@@ -76,8 +76,9 @@ frame.contest2 = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"
 frame.contest2:SetPoint("TOP", frame.contest1, "BOTTOM", 0, -2)
 
 local COLORS = { green = { 0.1, 1, 0.1 }, red = { 1, 0.27, 0.27 } }
+local WHITE = { 1, 1, 1 }
 local function Paint(text, color)
-    local c = COLORS[color] or { 1, 1, 1 }
+    local c = COLORS[color] or WHITE
     text:SetTextColor(c[1], c[2], c[3])
 end
 
@@ -114,16 +115,36 @@ frame:SetScript("OnUpdate", function(self, delta)
     FillContest(timerShown)
 end)
 
-bar:SetScript("OnUpdate", function(self)
+-- The cast's end (ms) and the second the bar's text shows. The channel is read when the bar shows, when a cast starts
+-- and when the game changes it, not at every frame (and at every frame while the game gives none).
+local castEnd, shownSecond
+
+local function ReadCast()
     local _, _, _, startMS, endMS = UnitChannelInfo("player")
-    if not startMS then
+    castEnd, shownSecond = startMS and endMS, nil
+    if castEnd then
+        bar:SetMinMaxValues(0, endMS - startMS)
+    end
+end
+
+bar:SetScript("OnShow", ReadCast)
+bar:SetScript("OnUpdate", function(self)
+    if not castEnd then
+        ReadCast()
+    end
+    if not castEnd then
         return
     end
-    local remaining = math.max(0, endMS - GetTime() * 1000)
-    self:SetMinMaxValues(0, endMS - startMS)
+    local remaining = math.max(0, castEnd - GetTime() * 1000)
     self:SetValue(remaining)
-    self.text:SetFormattedText("%.0f", remaining / 1000)
+    local second = math.floor(remaining / 1000 + 0.5)
+    if second ~= shownSecond then
+        shownSecond = second
+        self.text:SetFormattedText("%d", second)
+    end
 end)
+ns.On("FISHING_CAST_START", ReadCast)
+ns.RegisterUnitEvent("UNIT_SPELLCAST_CHANNEL_UPDATE", "player", ReadCast)
 
 ---------------------------------------------------------------------------
 -- State
@@ -175,7 +196,10 @@ local function ShowNoBobber()
     return false
 end
 
+local updateAsked = false -- an update waits for the next frame (UpdateSoon)
+
 function Indicator.Update()
+    updateAsked = false
     if not (ns.Mode.IsActive() and ns.db.settings.indicator) then
         pulse:Stop()
         frame:Hide()
@@ -217,6 +241,21 @@ function Indicator.Update()
         bar:Hide()
     end
     frame:Show()
+end
+
+local function RunAsked()
+    if updateAsked then
+        ns.Safe("Indicator", Indicator.Update)
+    end
+end
+
+-- One update for all the events of a frame (a catch sends five); none outside fishing mode, where the indicator is
+-- hidden since MODE_CHANGED.
+local function UpdateSoon()
+    if not updateAsked and ns.Mode.IsActive() then
+        updateAsked = true
+        C_Timer.After(0, RunAsked)
+    end
 end
 
 ---------------------------------------------------------------------------
@@ -261,25 +300,33 @@ end)
 ns.On("CONTEST_CHANGED", function()
     FillContest(ns.db.settings.sessionTimer)
 end)
-ns.On("MODE_CHANGED", Indicator.Update)
-ns.On("ACTION_STATE", Indicator.Update)
-ns.RegisterEvent("BAG_UPDATE_DELAYED", Indicator.Update)
--- The next action depends on the loot window: no container is opened over it.
-ns.RegisterEvent("LOOT_READY", Indicator.Update)
-ns.RegisterEvent("LOOT_CLOSED", function()
+local CONTAINER_DECIDED = 1.2 -- s after a loot window closed: Bags.lua has decided about a container left with loot
+ns.On("MODE_CHANGED", function(active)
     Indicator.Update()
-    C_Timer.After(1.2, Indicator.Update) -- after Bags.lua decides about a container left with loot
+    if active then
+        C_Timer.After(CONTAINER_DECIDED, Indicator.Update) -- a loot window may have closed just before
+    end
 end)
-ns.RegisterEvent("PLAYER_EQUIPMENT_CHANGED", Indicator.Update)
-ns.RegisterEvent("UPDATE_BINDINGS", Indicator.Update)
-ns.RegisterEvent("PLAYER_SOFT_INTERACT_CHANGED", Indicator.Update)
-ns.RegisterEvent("UNIT_INVENTORY_CHANGED", function(_, unit)
+ns.On("ACTION_STATE", UpdateSoon)
+ns.RegisterEvent("BAG_UPDATE_DELAYED", UpdateSoon)
+-- The next action depends on the loot window: no container is opened over it.
+ns.RegisterEvent("LOOT_READY", UpdateSoon)
+ns.RegisterEvent("LOOT_CLOSED", function()
+    UpdateSoon()
+    if ns.Mode.IsActive() then
+        C_Timer.After(CONTAINER_DECIDED, Indicator.Update)
+    end
+end)
+ns.RegisterEvent("PLAYER_EQUIPMENT_CHANGED", UpdateSoon)
+ns.RegisterEvent("UPDATE_BINDINGS", UpdateSoon)
+ns.RegisterEvent("PLAYER_SOFT_INTERACT_CHANGED", UpdateSoon)
+ns.RegisterUnitEvent("UNIT_INVENTORY_CHANGED", "player", function(_, unit)
     -- Also fires when a lure is applied to the pole or removed from it.
-    if unit == "player" then
-        Indicator.Update()
+    if unit == "player" and ns.Mode.IsActive() then
+        UpdateSoon()
         C_Timer.After(0.5, Indicator.Update) -- the lure state can still be the old one at this event
     end
 end)
-ns.On("LURE_READY", Indicator.Update) -- a lure came off cooldown
+ns.On("LURE_READY", UpdateSoon) -- a lure came off cooldown
 -- The lure the key offers depends on the Fishing skill (Bags.FindLure): a skill-up may make one usable.
-ns.RegisterEvent("SKILL_LINES_CHANGED", function() Indicator.Update() end)
+ns.RegisterEvent("SKILL_LINES_CHANGED", UpdateSoon)

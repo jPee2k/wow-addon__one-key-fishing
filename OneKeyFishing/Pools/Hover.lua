@@ -74,12 +74,12 @@ local function KeepUnknown(text)
 end
 
 -- True while a hover holds: its time not run out, the player on its map, within HOVER_YARDS and not turned more than
--- STICKY_TURN (on a map without a size the move is not measured).
-local function StillValid(h)
+-- STICKY_TURN (on a map without a size the move is not measured). place: the player's, asked when not given.
+local function StillValid(h, place)
     if GetTime() - h.time > P.HOVER_SECONDS then
         return false
     end
-    local place = P.PlayerPlace()
+    place = place or P.PlayerPlace()
     local yards = h.x and place.x and place.mapID == h.mapID and P.Yards(h.mapID, h, place)
     if place.mapID ~= h.mapID or (yards and yards > P.HOVER_YARDS) then
         return false
@@ -87,9 +87,9 @@ local function StillValid(h)
     return not (h.facing and place.facing and P.Turn(h.facing, place.facing) > P.STICKY_TURN)
 end
 
--- The valid hover, or nil (cleared when its time ran out, the player moved or turned).
-function P.Hover()
-    if hover and not StillValid(hover) then
+-- The valid hover, or nil (cleared when its time ran out, the player moved or turned). place: as in StillValid.
+function P.Hover(place)
+    if hover and not StillValid(hover, place) then
         hover = nil
     end
     return hover
@@ -165,8 +165,25 @@ function P.CheckTip()
     end
 end
 
+local lastRead = {} -- { text, mapID, stamp, ids }: the last name read, its kinds on that map (nil for no pool's name)
+
+local function KindsOf(text, mapID)
+    local stamp = Pools.Stamp()
+    if lastRead.text ~= text or lastRead.mapID ~= mapID or lastRead.stamp ~= stamp then
+        local ids = P.LookupName(text)
+        lastRead.text, lastRead.mapID, lastRead.stamp = text, mapID, stamp
+        lastRead.ids = ids and P.NarrowToZone(ids, mapID)
+    end
+    return lastRead.ids
+end
+
+-- Writes a read of `text` at `place` into a hover's table.
+local function Renew(h, text, place)
+    h.name, h.time, h.mapID, h.x, h.y, h.facing = text, place.time, place.mapID, place.x, place.y, place.facing
+end
+
 -- One read of the object under the mouse (the poll's step). A known pool name makes the hover, narrowed to the kinds
--- of the current zone.
+-- of the current zone; the same hover again renews its table.
 function P.Read()
     if not ns.Mode.IsActive() or InCombatLockdown() or ns.Mode.InFight() or UnitIsDeadOrGhost("player") then
         return
@@ -175,22 +192,23 @@ function P.Read()
     if not text then
         return
     end
-    local ids = P.LookupName(text)
     local place = P.PlayerPlace()
+    local ids = KindsOf(text, place.mapID)
     if not ids then
         local folded = KeepUnknown(text)
         if folded then
-            unknownHover = { name = text, folded = folded, time = place.time, mapID = place.mapID, x = place.x,
-                y = place.y, facing = place.facing }
+            unknownHover = unknownHover or {}
+            unknownHover.folded = folded
+            Renew(unknownHover, text, place)
         end
         return
     end
-    local new = { ids = P.NarrowToZone(ids, place.mapID), time = place.time, mapID = place.mapID, x = place.x,
-        y = place.y, facing = place.facing, name = text }
-    local fresh = not P.Hover()
-    hover = new
+    local fresh = not P.Hover(place)
+    hover = hover or {}
+    hover.ids = ids
+    Renew(hover, text, place)
     if fresh then
-        Notice(new, place)
+        Notice(hover, place)
     end
 end
 

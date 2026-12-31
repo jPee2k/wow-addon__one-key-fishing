@@ -13,7 +13,7 @@ local CHANNEL_WINDOW, CHANNEL_FIRST_MIN = P.CHANNEL_WINDOW, P.CHANNEL_FIRST_MIN
 local CHANNEL_FIRST_MAX, CHANNEL_ROUND_MIN = P.CHANNEL_FIRST_MAX, P.CHANNEL_ROUND_MIN
 local CHANNEL_ROUND_MAX, CHANNEL_MOVE_MIN = P.CHANNEL_ROUND_MAX, P.CHANNEL_MOVE_MIN
 local CHANNEL_MOVE_MAX, OwnRecord, CountUnits = P.CHANNEL_MOVE_MAX, P.OwnRecord, P.CountUnits
-local NoActivity = P.NoActivity
+local NoActivity, PROOF_CHUNK = P.NoActivity, P.PROOF_CHUNK
 local L = ns.L
 
 ---------------------------------------------------------------------------
@@ -92,6 +92,7 @@ local function Start()
         now = GetTime,
         time = time,
         after = C_Timer.After,
+        work = ns.Work.Run,
         send = ns.Comm.Send,
         broadcast = ns.Comm.Broadcast,
         channelBroadcast = ns.Comm.ChannelBroadcast,
@@ -214,21 +215,40 @@ ns.RegisterEvent("GROUP_ROSTER_UPDATE", function()
     HelloSoon()
 end)
 
+-- The check of the stored records against the seed at this login, for the debug report: the records and chain links
+-- walked, and the records left out since their checked mark was current.
+local seedCheck = { records = 0, links = 0, marked = 0 }
+
+-- One chunk of the job "seed check": PROOF_CHUNK links of the first record's chain.
+local function SeedCheckStep(work)
+    local entry, waiting = work[1], #work
+    local left = entry.state and entry.state.left or entry.record.seq - entry.held.seq
+    local done = Store.CheckSeedChains(ns.db.shared, work, PROOF_CHUNK)
+    seedCheck.links = seedCheck.links + math.min(PROOF_CHUNK, left)
+    seedCheck.records = seedCheck.records + waiting - #work
+    return not done
+end
+
+local function SeedCheckLine()
+    local numbers = ns.Work.Numbers("seed check")
+    local perLink = numbers and numbers.workMs and seedCheck.links > 0
+        and ("%.2f ms a link"):format(numbers.workMs / seedCheck.links) or "not measured"
+    return ("seed check at this login: %d records, %d links, %s; marks held %d"):format(seedCheck.records,
+        seedCheck.links, perLink, seedCheck.marked)
+end
+
 ns.RegisterEvent("ADDON_LOADED", function(_, loadedName)
     if loadedName ~= ns.name or not ns.db then
         return
     end
     Store.CleanUp(ns.db.shared)
     Store.Evict(ns.db.shared)
-    -- Copies of units the seed holds in part must continue the seed's proof: walked in the background.
-    local work = Store.SeedChainWork(ns.db.shared)
-    local function Step()
-        if not Store.CheckSeedStep(ns.db.shared, work, DebugClock) then
-            C_Timer.After(0, Step)
-        end
-    end
+    -- Copies of units the seed holds in part must continue the seed's proof: walked in the background, once per version
+    -- (the checked mark of Share.lua).
+    local work, marked = Store.SeedChainWork(ns.db.shared)
+    seedCheck.marked = marked
     if #work > 0 then
-        C_Timer.After(0, Step)
+        ns.Work.Run("seed check", function() return SeedCheckStep(work) end)
     end
 end)
 
@@ -450,6 +470,7 @@ function Share.Describe()
         "last exchange: " .. (status.lastExchange and (math.floor(status.lastExchange) .. " s ago") or "none"),
         ("rejected senders %d, session running %s, merges queued %d, longest merge step %.2f ms"):format(
             status.rejected, tostring(status.session), status.merges, status.longestStep),
+        SeedCheckLine(),
         "own record offered: " .. OwnOffered(),
         RulesLine(),
         Share.TransferLine(),

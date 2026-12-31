@@ -11,8 +11,6 @@ local INDENT = 24
 local ROW_GAP = 6
 local LABEL_WIDTH = 500
 
-local page
-
 -- The rows under the main switch (data-model "Settings"), built when the page is made: the texts need the language.
 local function Rows()
     return {
@@ -72,9 +70,7 @@ local function Write(key, value)
     ns.Fire("SETTINGS_CHANGED", key)
 end
 
-local function CreatePage()
-    local frame = CreateFrame("Frame")
-    frame:Hide() -- the panel shows it with Show (UI/Settings.lua)
+local function BuildPage(frame)
     local title = ns.CreateText(frame, "GameFontNormalLarge")
     title:SetPoint("TOPLEFT", PADDING, -PADDING)
     title:SetText(L["Stranglethorn Fishing Extravaganza"])
@@ -137,13 +133,12 @@ local function CreatePage()
             radio.text:SetFontObject(areas and "GameFontHighlight" or "GameFontDisable")
         end
     end
-    frame:SetScript("OnShow", frame.Sync)
     ns.On("SETTINGS_CHANGED", function(key)
         if type(key) == "string" and key:find("^contest") and frame:IsShown() then
             frame.Sync()
         end
     end)
-    return frame
+    return frame.Sync
 end
 
 ns.RegisterEvent("PLAYER_LOGIN", function()
@@ -151,6 +146,5 @@ ns.RegisterEvent("PLAYER_LOGIN", function()
         return
     end
     -- After UI/TransferPage.lua's page (TOC order): the last page under OneKeyFishing.
-    page = CreatePage()
-    ns.SettingsUI.AddPage(page, L["Extravaganza"])
+    ns.SettingsUI.AddPage(ns.SettingsUI.CreatePage(BuildPage), L["Extravaganza"])
 end)

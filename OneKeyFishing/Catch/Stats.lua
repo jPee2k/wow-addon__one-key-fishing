@@ -371,7 +371,7 @@ end)
 ns.On("MODE_CHANGED", UpdateTimer)
 ns.On("SETTINGS_CHANGED", UpdateTimer)
 
-ns.RegisterEvent("PLAYER_FLAGS_CHANGED", function(_, unit)
+ns.RegisterUnitEvent("PLAYER_FLAGS_CHANGED", "player", function(_, unit)
     if unit == "player" then
         UpdateTimer()
     end

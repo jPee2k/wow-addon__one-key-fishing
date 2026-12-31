@@ -14,8 +14,7 @@ local TOP_ZONES = 10 -- the zones the tab lists
 local TOP_ITEMS = 5 -- the items a row's tooltip names
 local LEVEL_MARGIN = 3 -- Safe for me hides a zone whose lowest level is above the character's by more than this
 BestPlaces.UNPRICED_MARK = 0.25 -- from this share of the catch without a price the gold carries a "*"
-local STEP_MS, MAPS_PER_STEP = 3, 8 -- a build step's budget by debugprofilestop, or maps where there is no clock
-local SYNC_MAPS = 4 -- up to this many maps are computed by the read that needs them; more go to frame steps
+local SYNC_MAPS = 4 -- up to this many maps are computed by the read that needs them; more go to the job
 local CONTINENTS = { "all", "kalimdor", "eastern" } -- the Continent menu's values, in order
 BestPlaces.CONTINENTS = CONTINENTS
 
@@ -297,7 +296,18 @@ end
 local rankings = {} -- view filter key + bonus value -> { maps = { mapID -> zone }, ... }
 local recent = {} -- the keys of the kept rankings, the latest last: KEEP_RANKINGS of them, as the catalog keeps two
 local KEEP_RANKINGS = 2
+local BUILD_JOB = "best places"
+local queue = {} -- the rankings still to build: the job (ns.Work) walks the first, a dropped one leaves
 local spotCache = {} -- mapID|key -> { cells, generation, list }
+
+-- The ranking's place in the queue, nil when it does not wait.
+local function QueuePlace(ranking)
+    for place, waiting in ipairs(queue) do
+        if waiting == ranking then
+            return place
+        end
+    end
+end
 
 -- Keeps the latest rankings only; a dropped one takes its spots along.
 local function Touch(key)
@@ -310,6 +320,10 @@ local function Touch(key)
     table.insert(recent, key)
     while #recent > KEEP_RANKINGS do
         local dropped = table.remove(recent, 1)
+        local place = QueuePlace(rankings[dropped])
+        if place then
+            table.remove(queue, place)
+        end
         rankings[dropped] = nil
         for cacheKey in pairs(spotCache) do
             if cacheKey:sub(-#dropped - 1) == "|" .. dropped then
@@ -335,11 +349,12 @@ local function Ranking(filter)
     return ranking
 end
 
--- Into ranking.maps, or into the table a build in frame steps fills (swapped in when it ends, so a read meanwhile never
--- ranks old and new numbers together).
+-- Into ranking.maps, or into the table a build by the job fills (swapped in when it ends, so a read meanwhile never
+-- ranks old and new numbers together). A zone keeps its top items only: its other ones are read by nobody.
 local function Compute(ranking, mapID, into)
     local view = ns.CatchDB.QueryMap(mapID, ranking.filter)
     local zone = Numbers(view, ranking.bonus)
+    zone.items = nil
     zone.mapID, zone.order, zone.stamp, zone.generation = mapID, mapID, ns.CatchDB.MapStamp(mapID), generation
     zone.continent, zone.faction = BestPlaces.Continent(mapID), BestPlaces.ZoneFaction(mapID)
     local min, max = BestPlaces.ZoneLevels(mapID)
@@ -352,38 +367,54 @@ local function Stale(ranking, mapID)
     return not zone or zone.stamp ~= ns.CatchDB.MapStamp(mapID) or zone.generation ~= generation
 end
 
-local function Clock()
-    return type(debugprofilestop) == "function" and debugprofilestop() or nil
+-- One chunk of the job: one map of the first ranking in the queue.
+local function Step()
+    local ranking = queue[1]
+    if not ranking then
+        return false -- dropped meanwhile (other filters were chosen)
+    end
+    local mapID = table.remove(ranking.pending)
+    if mapID then
+        Compute(ranking, mapID, ranking.fresh)
+    end
+    if not ranking.pending[1] then
+        for freshID, zone in pairs(ranking.fresh) do
+            ranking.maps[freshID] = zone
+        end
+        ranking.state, ranking.fresh = "ready", nil
+        table.remove(queue, 1)
+        Bump()
+    end
+    return queue[1] ~= nil
 end
 
-local function Step(ranking)
-    if rankings[ranking.key] ~= ranking then
-        return -- dropped (another filter was chosen): its build ends here
-    end
-    local start, done = Clock(), 0
-    while ranking.pending[1] do
-        Compute(ranking, table.remove(ranking.pending), ranking.fresh)
-        done = done + 1
-        local now = Clock()
-        if (now and now - start >= STEP_MS) or (not now and done >= MAPS_PER_STEP) then
-            break
+-- A queue without its job: a map of the first ranking raised an error. It leaves the queue, to be built again at its
+-- next request, and the others go on.
+local function DropFailed()
+    if queue[1] and not ns.Work.IsActive(BUILD_JOB) then
+        table.remove(queue, 1).seen = nil
+        if queue[1] then
+            ns.Work.Run(BUILD_JOB, Step)
         end
     end
-    if ranking.pending[1] then
-        C_Timer.After(0, function() Step(ranking) end)
-    else
-        for mapID, zone in pairs(ranking.fresh) do
-            ranking.maps[mapID] = zone
-        end
-        ranking.building, ranking.state, ranking.fresh = false, "ready", nil
-        Bump()
+end
+
+local function Enqueue(ranking, maps)
+    ranking.pending, ranking.fresh = maps, {}
+    if ranking.state ~= "ready" then
+        ranking.state = "building"
+    end
+    table.insert(queue, ranking)
+    if not ns.Work.IsActive(BUILD_JOB) then
+        ns.Work.Run(BUILD_JOB, Step)
     end
 end
 
 -- Brings the ranking up to date: the maps whose stamp or generation moved are recomputed, up to SYNC_MAPS at once,
--- more in frame steps while the last complete ranking answers.
+-- more by the job while the last complete ranking answers.
 local function Freshen(ranking)
-    if ranking.building then
+    DropFailed()
+    if QueuePlace(ranking) then
         return
     end
     local mark = ns.CatchDB.GetStampVersion() .. ":" .. generation
@@ -406,21 +437,16 @@ local function Freshen(ranking)
             ranking.maps[mapID], removed = nil, true
         end
     end
-    if ranking.state == "empty" or #changed > SYNC_MAPS then
-        ranking.pending, ranking.building, ranking.fresh = changed, true, {}
-        if ranking.state ~= "ready" then
-            ranking.state = "building"
-        end
-        C_Timer.After(0, function() Step(ranking) end)
+    if ranking.state ~= "ready" or #changed > SYNC_MAPS then
+        Enqueue(ranking, changed)
         return
     end
     for _, mapID in ipairs(changed) do
         Compute(ranking, mapID)
     end
-    if #changed > 0 or removed or ranking.state ~= "ready" then
+    if #changed > 0 or removed then
         Bump() -- the tab redraws on the version: a new catch must show
     end
-    ranking.state = "ready"
 end
 
 -- Safe for me hides the other faction's zones (spec 026) and the zones whose lowest level is above the character's

@@ -110,11 +110,13 @@ test("the minimap: the areas within the view, around the player", function()
     near(here.vertexColor[4], 0.35, "fainter on the minimap, over its own icons")
     -- Rotating: a quarter turn moves the next square from the east to the north or south.
     C_CVar.SetCVar("rotateMinimap", "1")
+    fire("CVAR_UPDATE", "rotateMinimap", "1")
     player_facing = math.pi / 2
     ns.ContestLayer.Refresh()
     local turned = anchor(byX(shownTextures(overlay))[1], "CENTER")
     eq(math.abs(turned[4]) < math.abs(point[4]), true, "turned")
     C_CVar.SetCVar("rotateMinimap", "0")
+    fire("CVAR_UPDATE", "rotateMinimap", "0")
     player_facing = nil
     player_map_id = 1429
     ns.ContestLayer.Refresh()

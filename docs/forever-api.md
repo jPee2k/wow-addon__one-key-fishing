@@ -213,6 +213,11 @@ checked in game unless "Verified in game" says so:
 
 ## Verified in game
 
+- The addon profiler (2026-12-30, build 1.60.1, spec 044): `C_AddOnProfiler.GetAddOnMetric(name, metric)` answers in ms,
+  with `Enum.AddOnProfilerMetric` (`SessionAverageTime`, `RecentAverageTime` (the last 60 frames), `PeakTime`, `LastTime`
+  and `CountTimeOver1Ms` / `5Ms` / `10Ms` / `50Ms` / `100Ms` / `500Ms`, the frames above that). The counters run since the
+  login and a `/reload` does not reset them, so a measurement is the difference of two readings. The commands are in
+  [research/performance-research.md](research/performance-research.md), section 7.
 - The auction house's Fish tab (spec 038, 2026-12-09, build 1.60.1.71346, Auctionator installed): LibAHTab-1-0 minor 5
   works in Forever. Made one frame after `PLAYER_INTERACTION_MANAGER_FRAME_SHOW` (Auctioneer) by an addon loaded after
   Auctionator (`OptionalDeps`), the tab lands last: Buy, Sell, Auctions, Shopping, Selling, Cancelling, Auctionator,

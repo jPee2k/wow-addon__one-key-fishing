@@ -16,6 +16,7 @@ load_addon(function()
         blocked = { names = { enUS = { "Blocked Pool" } }, spots = { [1421] = { 900, 900 } } },
     } }
 end)
+advance(0) -- the login's build is a job
 
 local Pools, P = ns.Pools, ns.Pools.private
 local Store = ns.Share.Store

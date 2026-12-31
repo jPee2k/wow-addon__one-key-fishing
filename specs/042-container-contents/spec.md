@@ -288,6 +288,8 @@ The value of a container, the statistics after an opening and the auction scan o
 - The bounds of FR-015, the notes' wording and the page's layout are the plan's; the size of SC-005 is an estimate that
   the plan's research has to measure.
 - The openings are a new part of the saved data and of the record: no saved field is renamed or reshaped.
-- Specs 042 and 043 are built and reviewed one after the other and released together.
+- Specs 042 and 043 are built and reviewed one after the other and released together, after spec 044 (a lighter addon),
+  which changes the layout of the bundled database first: the plan of 042 starts from
+  `specs/044-performance/contracts/seed-layout.md`.
 - Out of scope: prices and values (spec 043), a tab of its own, contents in the bag tooltips, opening containers the
   addon does not open today, unlocking chests, the loot of anything that cannot be fished up.

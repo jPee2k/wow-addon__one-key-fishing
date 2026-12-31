@@ -398,7 +398,8 @@ if (!fs.existsSync(seedPath)) {
   if (bytes > MAX_SEED_BYTES) {
     problem(rel(seedPath), `${bytes} bytes, more than the 1 MB limit`);
   }
-  for (const message of seedAst ? seedProblems(seedAst) : []) { // no AST: the syntax error is reported above
+  // No AST: the syntax error is reported above.
+  for (const message of seedAst ? seedProblems(seedAst, { requireShared: true }) : []) {
     problem(rel(seedPath), message);
   }
 }

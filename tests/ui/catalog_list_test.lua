@@ -30,7 +30,7 @@ end)
 local L = ns.L
 ns.StatsFrame.Toggle()
 local window = _G.OneKeyFishingStatsFrame
-local tab = window.catalogPage
+local tab = stats_page("catalogPage")
 
 -- The rows the list shows (the scroll list's, made the way the game makes the rows in sight), without the kind
 -- headers of spec 014 (row.kindHeader).

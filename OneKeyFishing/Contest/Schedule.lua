@@ -92,14 +92,8 @@ local function ContestOn(sundayDays, offset)
     return contest
 end
 
--- The contest running (phase "on" or "turnin") or the next one: data-model "The contest". `now` an epoch (tests).
 -- VERIFY(V108): the contest runs 14:00 to 16:00 of GetCurrentCalendarTime on the realm; Riggle takes fish until 17:00
-function Contest.Current(now)
-    local epoch, offset = Clock()
-    if not epoch then
-        return nil
-    end
-    now = now or epoch
+local function ContestAt(now, offset)
     local days = math.floor((now + offset) / DAY)
     local weekday = (days + 4) % 7 + 1
     local contest = ContestOn(days - (weekday - X.SCHEDULE.weekday) % 7, offset)
@@ -115,6 +109,24 @@ function Contest.Current(now)
     end
     contest.now = now
     return contest
+end
+
+local kept -- { epoch, offset, contest }: the last answer of Contest.Current(), dropped with every correction
+
+-- The contest running (phase "on" or "turnin") or the next one: data-model "The contest"; read only, one table for
+-- every call of a realm second. `now` an epoch (tests).
+function Contest.Current(now)
+    local epoch, offset = Clock()
+    if not epoch then
+        return nil
+    end
+    if now then
+        return ContestAt(now, offset)
+    end
+    if not (kept and kept.epoch == epoch and kept.offset == offset) then
+        kept = { epoch = epoch, offset = offset, contest = ContestAt(epoch, offset) }
+    end
+    return kept.contest
 end
 
 function Contest.Phase()
@@ -136,11 +148,10 @@ local function ReadCalendar()
         lastCalendar = "chat lockdown"
         return
     end
-    local epoch = Clock()
-    if not epoch then
+    local contest = Contest.Current()
+    if not contest then
         return
     end
-    local contest = Contest.Current(epoch)
     local id = contest.id
     readFor = id
     local wall = WallTime(contest.sunday * DAY)
@@ -168,32 +179,54 @@ local function ReadCalendar()
             and type(event.endTime) == "table" then
             local start, stop = WallSeconds(event.startTime), WallSeconds(event.endTime)
             if stop > start then
-                corrections[id] = { start = start, stop = stop }
+                corrections[id], kept = { start = start, stop = stop }, nil
                 lastCalendar = "listed"
                 return
             end
         end
     end
-    corrections[id] = nil
+    corrections[id], kept = nil, nil
     lastCalendar = "not listed"
 end
 private.ReadCalendar = ReadCalendar
 
+local opened = false -- the calendar was asked for this session
+
 -- The calendar read again when the contest changed since its last read (a session across a Sunday: Notices.lua's
--- check asks); the game's calendar keeps its month loaded, so no OpenCalendar.
+-- check asks); the game's calendar keeps its month loaded, so no OpenCalendar. Never opened, it has nothing to read.
 function private.ReadCalendarFor(id)
-    if readFor ~= id then
+    if opened and readFor ~= id then
         ReadCalendar()
         return true
     end
     return false
 end
 
-ns.RegisterEvent("PLAYER_LOGIN", function()
+-- Loads the calendar's month from the server, as the game's calendar button does, and reads it: once a session, when
+-- the helper is on (the login, its switch) or the player opens the contest window. Until then the schedule is the
+-- clock's.
+function Contest.OpenCalendar()
+    if opened then
+        return
+    end
+    opened = true
     if C_Calendar and C_Calendar.OpenCalendar then
-        C_Calendar.OpenCalendar() -- loads the month once a login, as the game's calendar button does
+        C_Calendar.OpenCalendar()
     end
     ReadCalendar()
+end
+
+local function OpenIfOn()
+    if Contest.IsOn() then
+        Contest.OpenCalendar()
+    end
+end
+
+ns.RegisterEvent("PLAYER_LOGIN", OpenIfOn)
+ns.On("SETTINGS_CHANGED", function(key)
+    if key == "contestHelper" then
+        OpenIfOn()
+    end
 end)
 ns.RegisterEvent("CALENDAR_UPDATE_EVENT_LIST", function()
     ReadCalendar()

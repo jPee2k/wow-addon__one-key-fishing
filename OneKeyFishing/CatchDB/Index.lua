@@ -5,8 +5,12 @@ local _, ns = ...
 local CatchDB = ns.CatchDB
 local P = CatchDB.private
 local KeyMapRange, KeyMapID, AddToOwnIndex, Seed = P.KeyMapRange, P.KeyMapID, P.AddToOwnIndex, P.Seed
--- P.others: { byKey = { place -> { entry -> true } }, byPrefix = { prefix -> { entry -> true } }, byRecord }
+-- P.others: { byKey = { place -> { entry -> true } }, byPrefix = { prefix -> { entry -> true } }, byRecord, imported
+-- (the same three sets of the imported records), at = { prefix -> an entry's at }, walk = { keys, at } until it is
+-- built }
 -- P.frozen: the frozen own records; P.ownIndex: the places of the own catch; P.ownItems: its items
+
+local INDEX_JOB, INDEX_CHUNK = "others index", 25 -- the job that builds P.others, stored records per chunk
 
 -- The seed's keys per "<mapID>:<range>", built once per seed (the seed is large and never changes in place).
 local seedIndex, indexedSeed
@@ -25,10 +29,12 @@ local function SeedIndex(cells)
     return seedIndex
 end
 
--- Every cell of the other players' records (Share.lua) as an entry { cell, id, build, place, prefix }, in sets by
--- place key and by "<mapID>:<range>": one index for all of them, so a query does not walk every record. Built on
--- the first query; SHARED_DATA_CHANGED with the changed keys updates only those records, without the keys it is
--- built anew; an own catch leaves it alone.
+-- Every cell of the other players' records (Share.lua) as an entry { cell, place, src, at }, in sets by place key and
+-- by "<mapID>:<range>": one index for all of them, so a query does not walk every record. src = { id, build, other =
+-- true } is one table for the entries of a record's build, at = { prefix, mapID, range } one for those of a prefix:
+-- four fields an entry, since there are thousands (spec 044, research R4). Built by a job
+-- after the login, or whole by the first query that comes before its end; SHARED_DATA_CHANGED with the changed keys
+-- updates only those records, without the keys the index is dropped; an own catch leaves it alone.
 
 local function AddToSet(sets, name, entry)
     sets[name] = sets[name] or {}
@@ -57,11 +63,16 @@ local function IndexRecord(key)
     end
     local entries = {}
     for build, cells in pairs(record.builds) do
+        local src = { id = record.id, build = build, other = true }
         for place, cell in pairs(type(cells) == "table" and cells or {}) do
             local prefix = KeyMapRange(place)
             if prefix then
-                local entry = { cell = cell, id = record.id, build = build, place = place, prefix = prefix,
-                    other = true, mapID = KeyMapID(prefix), range = tonumber(prefix:match(":(%d)$")) }
+                local at = P.others.at[prefix]
+                if not at then
+                    at = { prefix = prefix, mapID = KeyMapID(prefix), range = tonumber(prefix:match(":(%d)$")) }
+                    P.others.at[prefix] = at
+                end
+                local entry = { cell = cell, place = place, src = src, at = at }
                 for _, set in ipairs(sets) do
                     AddToSet(set.byKey, place, entry)
                     AddToSet(set.byPrefix, prefix, entry)
@@ -87,7 +98,7 @@ local function UnindexRecord(key)
     for _, set in ipairs({ P.others, P.others.imported }) do
         for _, entry in ipairs(set.byRecord[key] or {}) do
             RemoveFromSet(set.byKey, entry.place, entry)
-            RemoveFromSet(set.byPrefix, entry.prefix, entry)
+            RemoveFromSet(set.byPrefix, entry.at.prefix, entry)
         end
         set.byRecord[key] = nil
     end
@@ -107,22 +118,69 @@ local function Frozen()
     return P.frozen
 end
 
-local function Others()
+-- One chunk of the build; true while more records are left. The walk is part of the index it fills, so an index
+-- dropped meanwhile (P.others = nil) starts over with a new one.
+local function IndexChunk()
     if not P.others then
-        P.others = { byKey = {}, byPrefix = {}, byRecord = {},
-            imported = { byKey = {}, byPrefix = {}, byRecord = {} } }
+        P.others = { byKey = {}, byPrefix = {}, byRecord = {}, at = {},
+            imported = { byKey = {}, byPrefix = {}, byRecord = {} }, walk = { keys = {}, at = 0 } }
         for key in pairs(ns.db.shared.records) do
+            table.insert(P.others.walk.keys, key)
+        end
+    end
+    local others = P.others
+    local walk = others.walk
+    if not walk then
+        return false
+    end
+    for _ = 1, INDEX_CHUNK do
+        walk.at = walk.at + 1 -- before the record: one that raises an error is not met again
+        local key = walk.keys[walk.at]
+        if key and not others.byRecord[key] then -- a change may have brought it already
             IndexRecord(key)
         end
     end
+    if walk.at < #walk.keys then
+        return true
+    end
+    others.walk = nil
+    return false
+end
+
+-- The index, always whole: what is left of its build is done at once.
+local function Others()
+    if not P.others or P.others.walk then
+        if ns.Work.IsActive(INDEX_JOB) then
+            ns.Work.Finish(INDEX_JOB)
+        end
+        repeat until not IndexChunk() -- no job, or one that ended by an error
+    end
     return P.others
 end
+
+ns.RegisterEvent("PLAYER_LOGIN", function()
+    if ns.db then
+        ns.Work.Run(INDEX_JOB, IndexChunk)
+    end
+end)
 
 -- The other players' cells that count (specs/027-import-export, research R5): every record while sharing is on,
 -- only the imported ones while it is off. The views read others' cells only through this.
 local function CountedOthers()
     local others = Others()
     return ns.Share.IsEnabled() and others or others.imported
+end
+
+-- The keys of the records CountedOthers holds, sorted, read from the store: a walk over the records needs no index.
+local function CountedKeys()
+    local enabled, keys = ns.Share.IsEnabled(), {}
+    for key, record in pairs(ns.db.shared.records) do
+        if CountedUnit(key, record) == "other" and (enabled or ns.Share.IsImported(key)) then
+            table.insert(keys, key)
+        end
+    end
+    table.sort(keys)
+    return keys
 end
 
 -- True for a record key of the own ID: the live record, or one a roll froze under "<myID>@<epoch>".
@@ -207,6 +265,6 @@ end
 
 -- Shared with CatchDB/Views.lua and CatchDB/Events.lua through CatchDB.private.
 P.SeedIndex, P.Others, P.Frozen, P.OwnIndex = SeedIndex, Others, Frozen, OwnIndex
-P.CountedOthers = CountedOthers
+P.CountedOthers, P.CountedKeys = CountedOthers, CountedKeys
 P.SeedItems, P.OwnItems = SeedItems, OwnItems
 P.IsOwnKey, P.IndexRecord, P.UnindexRecord = IsOwnKey, IndexRecord, UnindexRecord

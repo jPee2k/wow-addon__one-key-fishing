@@ -53,6 +53,7 @@ local function NewNode(name, id, opts)
         now = GetTime,
         time = GetTime,
         after = function(delay, fn) C_Timer.After(delay, fn) end,
+        work = work_runner(),
         send = function(address, text)
             local to, kind = Find(address)
             if to then
@@ -457,7 +458,7 @@ test("a node ignores its own HELLO echo, and HELLO never carries the anonymous I
     assert(not net.log[1].text:find(A_ID, 1, true), "no ID in HELLO: " .. net.log[1].text)
 end)
 
-test("received records are merged one per frame step", function()
+test("received records are merged one after another, a chunk per frame step", function()
     NewNet()
     local a = NewNode("A", A_ID)
     SessionWith(a, "w:X")
@@ -473,13 +474,20 @@ test("received records are merged one per frame step", function()
     end
     eq(#a.node.merges, 3, "queued")
     -- Run only the timer that is due now: one frame step.
-    for i, timer in ipairs(timers) do
-        if timer.at <= GetTime() then
-            table.remove(timers, i).fn()
-            break
+    local function Frame()
+        for i, timer in ipairs(timers) do
+            if timer.at <= GetTime() then
+                table.remove(timers, i).fn()
+                break
+            end
         end
     end
+    Frame()
+    eq(#a.node.merges, 3, "the first decoded and checked")
+    eq(a.store.records["kkkkkkkk@0"], nil, "not stored yet")
+    Frame()
     eq(#a.node.merges, 2, "one merged")
+    assert(a.store.records["kkkkkkkk@0"], "stored")
     advance(0)
     eq(#a.node.merges, 0, "the rest on the next steps")
     for _, id in ipairs(ids) do

@@ -38,7 +38,7 @@ such as `Core/Core.lua` or `Locales/enUS.lua` are inside `OneKeyFishing/`, which
   `/dump`) is at most 255 characters, the chat line's limit (a longer one is cut and fails): count it with a tool
   before giving it, and split a longer one into several. Code built on an assumption only the game can
   confirm carries `-- VERIFY(<id>): <what>`, explained in the feature's `verification.md` (features 001 to 006,
-  008, 009, 013, 016, 018, 019, 020, 022, 024, 025, 026, 027, 028, 029, 030, 031, 032, 033, 034, 035, 036, 037, 038, 039, 040 and 041 have one); a marker is removed only after the author confirms the behaviour in game, or when the
+  008, 009, 013, 016, 018, 019, 020, 022, 024, 025, 026, 027, 028, 029, 030, 031, 032, 033, 034, 035, 036, 037, 038, 039, 040, 041 and 044 have one); a marker is removed only after the author confirms the behaviour in game, or when the
   author accepts the assumption without a check (its `verification.md` row then says "Accepted" and what happens
   if it is wrong). A marker whose code is removed is withdrawn: its `verification.md` row says "Withdrawn" and why
   (V116 and V117 of spec 038).
@@ -114,7 +114,7 @@ folder only for a new area, with its document in `docs/architecture/` and its fo
 | `Core/Localization.lua` (after `Libs/`) | `ns.L`, the translation registry, language resolution | [core.md](docs/architecture/core.md) |
 | `Locales/*.lua` | `enUS.lua` (the keys), then one complete translation per language, before `Core/Core.lua` | [core.md](docs/architecture/core.md) |
 | `GameData/*.lua` (`FishingSpells`, `FishingRanks`, `NpcNames`, `Bobber`, `Lures`, `LureEnchants`, `LureHats`, `Luremaster`, `CampBonuses`, `FishedQuestItems`, `FishedContainers`, `AuctionUnanswered`, `ItemKinds`, `FishingPoles`, `EquipSlots`, `Icons`, `SoundKits`, `Continents`, `ZoneLevels`, `ZoneFactions`, `TownFactions`, `Extravaganza`, `Pools`, `PoolNames`, `PoolSpots`) | the game data model `ns.GameData`, one file per entity, data only, before `Core/Core.lua` | [game-data.md](docs/architecture/game-data.md) |
-| `Core/Core.lua` | events, the message bus `ns.On` / `ns.Fire`, each handler run through `ns.Safe` (the error log, also the actions the game blocked: `ns.RecordEntry`, `ns.NoteMenu`), chat output and popups, saved variables and migrations, the slash dispatcher | [core.md](docs/architecture/core.md) |
+| `Core/Core.lua` | events, the message bus `ns.On` / `ns.Fire`, each handler run through `ns.Safe` (the error log, also the actions the game blocked: `ns.RecordEntry`, `ns.NoteMenu`), the background work under one frame limit (`ns.Work`, spec 044), chat output and popups, saved variables and migrations, the slash dispatcher | [core.md](docs/architecture/core.md) |
 | `Core/Data.lua` | shared helpers (the Fishing spell and bobber checks, the aura restriction, bag iterator, names and the own name, text folding, base32, SHA-256, rolling counts) | [core.md](docs/architecture/core.md) |
 | `Core/MapPin.lua` | the game's map pin with its tracking (the minimap's arrow; the map stays closed), and chat map links: every pin of the addon (the next rank, the catalog) | [core.md](docs/architecture/core.md) |
 | `Fishing/Gear.lua`, `Fishing/Bags.lua`, `Fishing/Camera.lua` | the fishing gear swap (nothing asked while dead or a ghost: the restore waits for the revival, spec 033), the bonus by item stat, the gear page's "Your items" (`Gear.Candidates`, spec 037); lures, the worn lure hat (spec 037) and fished containers; the camera zoom | [fishing-mode.md](docs/architecture/fishing-mode.md) |
@@ -222,6 +222,16 @@ Cross-module rules:
   `EachHeldCells` (`CatchDB/Views.lua`), applies the same rule through `Share.IsImported`. A layer outside `CatchDB/`
   reads per-player cells only through `CatchDB.EachCountedRecord(mapID, fn)` (spec 025: the views' sources of `"all"`,
   `fn(cells, id, inSeed, own)` per player) and weights them through `CatchDB.CappedSum` (the own never capped).
+- Background work that is spread over frames runs as a job of `ns.Work` (`Core/Core.lua`, spec 044; the exchange's node
+  and the transfer through their `env.work`), a small chunk at a time; no module keeps a `C_Timer.After(0)` chain or a
+  frame budget of its own, and "in progress" is `ns.Work.IsActive(name)`, so an error leaves nothing waiting.
+- No code writes into a table of `ns.SeedData`: equal entries of the seed are one table (spec 044).
+- `shared.checked` (spec 044: the stored records whose chain was walked to the seed's proof) is written only by the store
+  of `Exchange/Share.lua`, goes with its record and never leaves the client.
+- An event of the player's unit only is registered with `ns.RegisterUnitEvent(event, "player", fn)`, never with
+  `ns.RegisterEvent`, which refuses it then (spec 044).
+- A settings page is made with `SettingsUI.CreatePage(build)` and a statistics tab by its `build` in `pages`
+  (`UI/StatsFrame.lua`): both are built at their first show (spec 044), so no other code may count on their widgets.
 - Extension points for code loaded after the addon (spec 027, `contracts/extension-points.md`): `Share.SetSessionRules`
   / `ResetSessionRules` / `SessionRules`, `Share.AddStatusLine`, `Debug.AddSection`, `ns.MinimapMenu.AddEntries`,
   `SettingsUI.AddPage`. The addon itself sets no session rule; with none used, nothing changes.
@@ -268,7 +278,8 @@ Messages (`ns.Fire` -> `ns.On`; a new one must be listed here):
 - `POOL_NOTICE` (text, tip: the fishing pools' tip, once per session, `tip` true, or "Fishing pool nearby",
   `Pools/Hover.lua`, spec 040, which checks `settings.poolNotices` first; `UI/Toast.lua` shows a default toast, the
   tip's as long as a warning's), `POOLS_CHANGED` (the pool knowledge changed: a learned name, an own point, the shared
-  tables; the map layer, the pools line and the best places redraw)
+  tables; the map layer, the pools line and the best places redraw; a catch that only confirms an own point already
+  caught at twice sends none, spec 044)
 
 ## Forever API
 

@@ -25,12 +25,14 @@ functions. A file an update adds loads only after a game restart, so every UI re
   `GameData.Extravaganza.SCHEDULE` (Sunday 14:00 to 16:00 realm time, one hour of turn-in, the "contest day" from
   13:00). Its `id` is the scheduled start in the realm's wall time
   (not an epoch: a daylight saving change on the Sunday keeps it); `start`, `stop`, `turnInEnd`, `dayFrom`, `phase`, `now`,
-  `fromCalendar`. `Contest.Phase()` is its phase (`"before"`, `"on"`, `"turnin"`), nil without a clock.
+  `fromCalendar`. One table answers every call of a realm second (read only; dropped with every calendar correction), and
+  a check hands its contest on, so it is worked out once a check (spec 044). `Contest.Phase()` is its phase (`"before"`, `"on"`, `"turnin"`), nil without a clock.
   Known limit: the epochs use the offset in force now, and the addon has no time zone data, so before a daylight
   saving change on the contest's Sunday (about 2:00) the countdown and the day-before notice can be an hour off; the
   start notice and the phases are right once the clock has changed.
-- The calendar's correction (research R3, `VERIFY(V107)`): at login, on `CALENDAR_UPDATE_EVENT_LIST`
-  (`C_Calendar.OpenCalendar` asked once) and at `Contest.Check()` for a contest new to the session
+- The calendar's correction (research R3, `VERIFY(V107)`): `Contest.OpenCalendar()` asks the game for the month
+  (`C_Calendar.OpenCalendar`) once a session, at the login or its switch when the helper is on, else when the player opens
+  the contest window; until then the schedule is the clock's (spec 044). On `CALENDAR_UPDATE_EVENT_LIST` and at `Contest.Check()` for a contest new to the session
   (`private.ReadCalendarFor`), the contest Sunday's day events are read; holiday 301 of type `HOLIDAY` replaces the
   start and the end of that contest (`corrections[id]`, kept in the realm's wall time and turned into epochs with the
   offset in force when the contest is read, so a daylight saving change moves them with the clock); not listed drops
@@ -54,7 +56,7 @@ functions. A file an update adds loads only after a game restart, so every UI re
 - `Contest.Check()`: at login (after 5 s), entering the world after a loading screen (not the login's or a
   `/reload`'s own, which wait for the delay), a zone change, the end of a fight, the calendar's answer and on its own
   ticker: 15 minutes, 15 seconds within the last hour and during the contest, never later than the next threshold (a
-  token drops an older timer); without the realm's clock, 15 seconds for at most 8 checks in a row. It fires `CONTEST_CHANGED("phase")` when the phase changes.
+  timer pending for that moment or an earlier one stays, else a token drops it, so timers do not pile up); without the realm's clock, 15 seconds for at most 8 checks in a row. It fires `CONTEST_CHANGED("phase")` when the phase changes.
 - Before the start (research R5): the thresholds `d1`, `h1`, `m30`, `m5` once per account, realm and contest; every due one
   is marked, the nearest shown with the true time left (`m5` is a warning); a missed one is never caught up. During
   (R6, R8): the start and the first winner while the contest is on, the end at most 5 minutes late, else dropped.

@@ -24,8 +24,8 @@ private.ItemCount = ItemCount
 -- something reads or changes it; a /reload keeps what was added.
 local lastMark -- GetTime() since when fishing mode counts, nil while it does not
 local markLeft -- the contest's seconds left at lastMark: a mark never counts past the end
-local function Accrue()
-    local contest = Contest.Current()
+local function Accrue(contest)
+    contest = contest or Contest.Current()
     if not contest then
         lastMark = nil
         return nil

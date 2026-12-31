@@ -195,6 +195,7 @@ local function NewSimNode(i)
         now = function() return clock end,
         time = function() return clock end,
         after = function(delay, fn) Schedule(clock + delay, fn) end,
+        work = work_runner(function(fn) Schedule(clock, fn) end),
         send = function(address, text)
             local to = byName[address:match("^w:(.+)$") or ""]
             if Transmit(info, text) and to then

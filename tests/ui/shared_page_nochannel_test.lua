@@ -9,6 +9,8 @@ local page = settings_pages[L["Shared database"]]
 
 test("without the channel the page has no channel setting, sentence or state line", function()
     assert(page, "the page")
+    page:Show() -- its first show builds it
+    assert(find_frame(L["Use the shared catch database"], page), "built")
     eq(find_frame(L["Use the public channel"], page), nil, "no setting")
     eq(page.channelBox, nil, "no checkbox")
     eq(page.channelLine, nil, "no state line")

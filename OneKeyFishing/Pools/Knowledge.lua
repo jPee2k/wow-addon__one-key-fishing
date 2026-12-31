@@ -25,9 +25,9 @@ Pools.MAX_RECORD_POINTS = 200 -- k.s
 Pools.MAX_RECORD_IDS = 8 -- the object IDs of one entry
 Pools.MAX_NAME_BYTES = 64
 
-local stamp = 0 -- raised by every change of the knowledge; the spots are cached per map and stamp
+local stamp = 0 -- raised by every change of the knowledge
 local shared = { names = {}, spots = {}, blocked = { names = {}, spots = {} } }
-local spotCache = {} -- mapID -> { stamp, list }
+local spotCache = {} -- mapID -> its spots, until P.Changed drops them
 local bundledNames = {} -- locale -> folded name -> { objectID, ... }
 
 ---------------------------------------------------------------------------
@@ -138,13 +138,18 @@ function P.MapYards(mapID)
 end
 Pools.MapYards = P.MapYards -- CatchDB/Pools.lua merges the reported points by yards
 
+-- Yards between two points of a map of this size (map fractions).
+local function Distance(x1, y1, x2, y2, width, height)
+    return math.sqrt(((x1 - x2) * width) ^ 2 + ((y1 - y2) * height) ^ 2)
+end
+
 -- Yards between two points { x, y } of one map (map fractions), nil when the map has no size.
 function P.Yards(mapID, a, b)
     local width, height = P.MapYards(mapID)
     if not width then
         return nil
     end
-    return math.sqrt(((a.x - b.x) * width) ^ 2 + ((a.y - b.y) * height) ^ 2)
+    return Distance(a.x, a.y, b.x, b.y, width, height)
 end
 
 -- The point ESTIMATE_YARDS ahead of a place { mapID, x, y, facing } (map fractions: the bearing of R5 turned around,
@@ -177,9 +182,16 @@ function Pools.Stamp()
     return stamp
 end
 
-function P.Changed()
+-- The knowledge changed: the spots of `maps` (a set of map IDs; every map's without it) are built again.
+function P.Changed(maps)
     stamp = stamp + 1
-    spotCache = {}
+    if maps then
+        for mapID in pairs(maps) do
+            spotCache[mapID] = nil
+        end
+    else
+        spotCache = {}
+    end
     ns.Fire("POOLS_CHANGED")
 end
 
@@ -305,36 +317,36 @@ end
 ---------------------------------------------------------------------------
 -- The spots of a map (research R10)
 ---------------------------------------------------------------------------
+-- The first of a list of points { x, y } within MERGE_YARDS of x, y on a map of this size, or nil.
+local function PointNear(points, x, y, width, height)
+    for _, point in ipairs(points) do
+        if Distance(point.x, point.y, x, y, width, height) <= P.MERGE_YARDS then
+            return point
+        end
+    end
+end
+
 -- Adds the flat list { x, y, mask, ... } (tenths of a percent) of one source to `spots`: a point within MERGE_YARDS
 -- of a spot joins it (its kinds, its source; a confirming source confirms it), else it is a new spot.
-local function AddPoints(spots, mapID, flat, source, confirms)
+local function AddPoints(spots, flat, source, confirms, width, height)
     for i = 1, #(flat or {}) - 2, 3 do
-        local point = { x = flat[i] / 1000, y = flat[i + 1] / 1000 }
-        local near
-        for _, spot in ipairs(spots) do
-            local yards = P.Yards(mapID, spot, point)
-            if yards and yards <= P.MERGE_YARDS then
-                near = spot
-                break
-            end
-        end
+        local x, y = flat[i] / 1000, flat[i + 1] / 1000
+        local near = PointNear(spots, x, y, width, height)
         if near then
             near.mask = P.MaskOr(near.mask, flat[i + 2])
             near.sources[source] = true
             near.confirmed = near.confirmed or confirms
         else
-            table.insert(spots, { x = point.x, y = point.y, mask = flat[i + 2], sources = { [source] = true },
+            table.insert(spots, { x = x, y = y, mask = flat[i + 2], sources = { [source] = true },
                 confirmed = confirms })
         end
     end
 end
 
--- True when a point lies within MERGE_YARDS of a spot the seed's blocklist refuses.
-local function Blocked(mapID, point)
-    local flat = shared.blocked.spots[mapID]
+-- True when a spot lies within MERGE_YARDS of one the seed's blocklist refuses (flat: { x, y, ... }).
+local function Blocked(spot, flat, width, height)
     for i = 1, #(flat or {}) - 1, 2 do
-        local yards = P.Yards(mapID, point, { x = flat[i] / 1000, y = flat[i + 1] / 1000 })
-        if yards and yards <= P.MERGE_YARDS then
+        if Distance(spot.x, spot.y, flat[i] / 1000, flat[i + 1] / 1000, width, height) <= P.MERGE_YARDS then
             return true
         end
     end
@@ -343,46 +355,40 @@ end
 
 -- The spots of a map: { { x, y, mask, confirmed, sources }, ... } (x, y map fractions; sources a set of "bundled",
 -- "shared", "own"). Confirmed: the seed or 3 other players hold it ("shared"), or an own pool catch found it; else it
--- is a bundled spot only (faint). Built once per map and stamp; an empty list for a map without spots or size.
+-- is a bundled spot only (faint). Kept until the knowledge of the map changes; the map layer keeps each spot's icon in
+-- it. An empty list for a map without spots, and for one whose size the game does not give (yet): that one is not kept.
 function Pools.Spots(mapID)
-    local cached = mapID and spotCache[mapID]
-    if cached and cached.stamp == stamp then
-        return cached.list
+    if mapID and spotCache[mapID] then
+        return spotCache[mapID]
     end
-    local spots = {}
-    if mapID and P.MapYards(mapID) then
-        AddPoints(spots, mapID, ns.GameData.PoolSpots[mapID], "bundled", false)
-        AddPoints(spots, mapID, shared.spots[mapID], "shared", true)
-        local kept = {}
-        for _, spot in ipairs(spots) do
-            if not Blocked(mapID, spot) then
-                table.insert(kept, spot)
-            end
-        end
-        spots = kept
-        -- The own points: one on a known spot (any n) confirms it; a new one counts from its second pool catch.
-        for _, point in ipairs(ns.db and ns.db.pools.points[mapID] or {}) do
-            local near
-            for _, spot in ipairs(spots) do
-                local yards = P.Yards(mapID, spot, point)
-                if yards and yards <= P.MERGE_YARDS then
-                    near = spot
-                    break
-                end
-            end
-            if near then
-                near.mask = P.MaskOr(near.mask, point.mask)
-                near.sources.own = true
-                near.confirmed = true
-            elseif (point.n or 0) >= 2 then
-                table.insert(spots, { x = point.x, y = point.y, mask = point.mask, sources = { own = true },
-                    confirmed = true })
-            end
-        end
-    end
+    local spots, width, height = {}, nil, nil
     if mapID then
-        spotCache[mapID] = { stamp = stamp, list = spots }
+        width, height = P.MapYards(mapID)
     end
+    if not width then
+        return spots
+    end
+    local points = {}
+    AddPoints(points, ns.GameData.PoolSpots[mapID], "bundled", false, width, height)
+    AddPoints(points, shared.spots[mapID], "shared", true, width, height)
+    for _, spot in ipairs(points) do
+        if not Blocked(spot, shared.blocked.spots[mapID], width, height) then
+            table.insert(spots, spot)
+        end
+    end
+    -- The own points: one on a known spot (any n) confirms it; a new one counts from its second pool catch.
+    for _, point in ipairs(ns.db and ns.db.pools.points[mapID] or {}) do
+        local near = PointNear(spots, point.x, point.y, width, height)
+        if near then
+            near.mask = P.MaskOr(near.mask, point.mask)
+            near.sources.own = true
+            near.confirmed = true
+        elseif (point.n or 0) >= 2 then
+            table.insert(spots, { x = point.x, y = point.y, mask = point.mask, sources = { own = true },
+                confirmed = true })
+        end
+    end
+    spotCache[mapID] = spots
     return spots
 end
 
@@ -392,10 +398,14 @@ end
 
 -- The spot of mapID nearest to { x, y } and its distance in yards, or nil.
 function Pools.NearestSpot(mapID, x, y)
-    local best, bestYards
-    for _, spot in ipairs(Pools.Spots(mapID)) do
-        local yards = P.Yards(mapID, spot, { x = x, y = y })
-        if yards and (not bestYards or yards < bestYards) then
+    local spots, best, bestYards = Pools.Spots(mapID), nil, nil
+    if #spots == 0 then
+        return nil
+    end
+    local width, height = P.MapYards(mapID)
+    for _, spot in ipairs(width and spots or {}) do
+        local yards = Distance(spot.x, spot.y, x, y, width, height)
+        if not bestYards or yards < bestYards then
             best, bestYards = spot, yards
         end
     end
@@ -414,8 +424,10 @@ local function OwnPointCount()
 end
 
 -- Drops the least used own point (the lowest n; the first of them in map order) until the limit holds; never the
--- point just added (keep), which could otherwise never reach its second catch once the limit is full.
+-- point just added (keep), which could otherwise never reach its second catch once the limit is full. Returns the set
+-- of the maps that lost one.
 local function TrimOwnPoints(keep)
+    local trimmed = {}
     while OwnPointCount() > P.MAX_OWN_POINTS do
         local worstMap, worstIndex, worstN
         for mapID, points in pairs(ns.db.pools.points) do
@@ -430,7 +442,9 @@ local function TrimOwnPoints(keep)
         if #ns.db.pools.points[worstMap] == 0 then
             ns.db.pools.points[worstMap] = nil
         end
+        trimmed[worstMap] = true
     end
+    return trimmed
 end
 
 -- A pool catch (Judge.lua): start = the cast's { mapID, x, y, facing }, ids its candidate kinds, spot the geometry's
@@ -461,16 +475,14 @@ function P.MarkPoint(start, ids, spot)
     local mask = P.MaskOf(ids)
     local points = ns.db.pools.points
     points[start.mapID] = points[start.mapID] or {}
-    local kept
-    for _, own in ipairs(points[start.mapID]) do
-        local yards = P.Yards(start.mapID, own, point)
-        if yards and yards <= P.MERGE_YARDS then
-            kept = own
-            break
-        end
-    end
+    local kept, changed = PointNear(points[start.mapID], point.x, point.y, width, height), {}
     if kept then
         local n = kept.n or 1
+        if kept.known and n >= 2 and P.MaskOr(kept.mask, mask) == kept.mask then
+            -- Its spot stays as it is: only the record's knowledge gets the count.
+            kept.n, stamp = n + 1, stamp + 1
+            return
+        end
         if point.known and not kept.known then
             kept.x, kept.y, kept.known = point.x, point.y, true
         elseif not kept.known then
@@ -482,9 +494,10 @@ function P.MarkPoint(start, ids, spot)
     else
         local added = { x = point.x, y = point.y, mask = mask, n = 1, known = point.known or nil }
         table.insert(points[start.mapID], added)
-        TrimOwnPoints(added)
+        changed = TrimOwnPoints(added)
     end
-    P.Changed()
+    changed[start.mapID] = true
+    P.Changed(changed)
 end
 
 ---------------------------------------------------------------------------

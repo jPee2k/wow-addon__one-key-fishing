@@ -1,19 +1,17 @@
 -- CatchDB/Pools.lua: the other players' pool knowledge (docs/architecture/catch-db.md, specs/040-fishing-pools research
--- R13). Part of the module ns.CatchDB, layer 2. It walks the counted records (CountedOthers: every record with sharing
+-- R13). Part of the module ns.CatchDB, layer 2. It walks the counted records (CountedKeys: every record with sharing
 -- on, the imported ones with it off) for their k and counts distinct players per name (locale, folded name, IDs) and
 -- per spot (points merged within Pools.MERGE_YARDS). A name or a spot of REPORTERS players or more, not on the seed's
 -- blocklist and not against the bundled names (a bundled name of the same locale for other IDs wins), goes down to
--- Pools.SetShared with the seed's own pools table, after the index is built and on every SHARED_DATA_CHANGED (in frame
--- steps of STEP_RECORDS records). The seed's names are always carried.
+-- Pools.SetShared with the seed's own pools table, at the login and after every SHARED_DATA_CHANGED (the job "pool
+-- knowledge"). The seed's names are always carried.
 local _, ns = ...
 local CatchDB = ns.CatchDB
 local P = CatchDB.private
 
 local REPORTERS = 3 -- distinct players behind a name or a spot (the catalog's rule of three, NEW_ITEM_REPORTERS)
-local STEP_RECORDS = 200 -- records walked per frame step
-
-local generation = 0 -- a newer build drops an older one still stepping
-local REBUILD_DELAY = 2 -- seconds without a change before a rebuild: a sync merges a record per frame step
+local STEP_RECORDS = 50 -- records walked per chunk of the job
+local REBUILD_DELAY = 2 -- seconds without a change before a rebuild: a sync merges record after record
 local changedAt -- GetTime() of the last change while a rebuild is owed, nil when none is
 
 local function Sorted(ids)
@@ -163,44 +161,33 @@ local function Finish(walk, seed)
     ns.Pools.SetShared(names, spots, blocked)
 end
 
--- Builds the shared knowledge anew: at once for up to STEP_RECORDS counted records, else in frame steps.
+-- Builds the shared knowledge anew as a job; the old tables stand until its end. A newer build replaces an older one.
 function CatchDB.RebuildPoolKnowledge()
     if not (ns.db and ns.Pools) then
         return
     end
-    generation = generation + 1
-    local mine = generation
     local seed = P.SeedField("pools")
-    local keys = {}
-    for key in pairs(P.CountedOthers().byRecord) do
-        table.insert(keys, key)
-    end
-    table.sort(keys)
-    local walk, index = NewWalk(), 0
-    local function Step()
-        if mine ~= generation then
-            return
-        end
+    local keys, walk, index = P.CountedKeys(), NewWalk(), 0
+    ns.Work.Run("pool knowledge", function()
         local last = math.min(#keys, index + STEP_RECORDS)
         for i = index + 1, last do
             AddRecord(walk, ns.db.shared.records[keys[i]])
         end
         index = last
         if index < #keys then
-            C_Timer.After(0, function() ns.Safe("CatchDB.RebuildPoolKnowledge", Step) end)
-        else
-            Finish(walk, seed)
+            return true
         end
-    end
-    Step()
+        Finish(walk, seed)
+        return false
+    end)
 end
 
 ns.RegisterEvent("PLAYER_LOGIN", function()
     CatchDB.RebuildPoolKnowledge()
 end)
 
--- The rebuild owed by changes, once they stopped for REBUILD_DELAY: not in the frame of each change, where it would
--- rebuild the counted records' index that CatchDB/Events.lua just dropped, at every merge of a sync.
+-- The rebuild owed by changes, once they stopped for REBUILD_DELAY: a sync merges record after record, and a rebuild at
+-- each change would start the job anew every time.
 local function RebuildWhenQuiet()
     local wait = changedAt and changedAt + REBUILD_DELAY - GetTime()
     if not wait then

@@ -9,7 +9,7 @@ load_addon()
 local L = ns.L
 ns.StatsFrame.Toggle()
 local window = _G.OneKeyFishingStatsFrame
-local tab = window.catalogPage
+local tab = stats_page("catalogPage")
 click(L["Catch catalog"], window)
 
 local function Link(itemID, name)

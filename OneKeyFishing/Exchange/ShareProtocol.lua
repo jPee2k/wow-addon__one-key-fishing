@@ -312,7 +312,7 @@ function Node:SendRecords(session)
             data = self:OwnData(record)
         elseif record and not Pending(self.store, unit, record) then
             if ns.CatchDB.CheckRecord(record) then
-                data = self.env.encode(Store.ForSending(record))
+                data = Store.Encode(record, self.env.encode)
             else
                 self.store.records[unit] = nil
                 Changed(self.store, { unit })
@@ -414,25 +414,33 @@ function Handlers.R(self, address, peer, _, text)
     self:ScheduleMerge()
 end
 
--- Received records are decoded, checked and stored one per frame step (SC-006).
+-- Received records are merged one after another by the job "merge" (ns.Work, given as env.work), a chunk of MergeOne at
+-- a time; one that arrives meanwhile joins the queue.
 function Node:ScheduleMerge()
     if self.merging or #self.merges == 0 then
         return
     end
     self.merging = true
-    self.env.after(0, function()
-        self.merging = false
+    self.env.work("merge", function()
+        self.merging = false -- also when this chunk ends in an error: the next record starts the job again
         local item = self.merges[1]
         -- Data no check foresaw must not stop the merges or reach the player as a Lua error.
         if not pcall(self.MergeOne, self) and item then
             self:Ignore(item.address, item.peer)
         end
-        self:ScheduleMerge()
+        self.merging = #self.merges > 0
+        return self.merging
     end)
 end
 
--- Decodes and checks a received record: false for broken or unwanted data, true when it is ready to store
--- (item.record), or "more" when a newer version's chain still has to be walked (item.verify keeps the state).
+-- True when the record is newer than the version held now: item.verify is then the state of its chain walk.
+function Node:NeedsWalk(item)
+    local held = Store.HeldFor(self.store, item.record, self.env.absorbed())
+    item.verify = held and item.record.seq > held.seq and { held = held } or nil
+    return item.verify ~= nil
+end
+
+-- Decodes and checks a received record: false for broken or unwanted data, else true with item.record set.
 function Node:MergeStart(item)
     local record = self.env.decode(item.data)
     local unit = UnitOf(record)
@@ -442,26 +450,41 @@ function Node:MergeStart(item)
         return false
     end
     session.received[unit] = true
-    local held = Store.HeldFor(self.store, record, self.env.absorbed())
-    if held and record.seq > held.seq then
-        item.verify = { held = held, record = record }
-        return "more"
-    end
     item.record = record
     return true
 end
 
--- Stores a checked record; false when the store refuses it.
-function Node:MergeStore(record)
-    local result, reason = Store.Accept(self.store, record, self.env.time(), self.env.absorbed(), true)
+-- Stores a checked record; false when the store refuses it. held: the version its chain was walked down to, if any.
+function Node:MergeStore(record, held)
+    local result, reason = Store.Accept(self.store, record, self.env.time(), self.env.absorbed(), held or true)
     if result == "new" or result == "newer" then
         Store.Evict(self.store)
     end
     return result ~= "refused" or reason == "blocked" -- a blocked ID is no fault of the sender (FR-020)
 end
 
--- One frame step of the merge queue: a record's decode and check, or chunks of PROOF_CHUNK links of its chain within
--- the proof budget (P.WithinBudget; a record whose chain is longer keeps the front of the queue), then its store.
+-- PROOF_CHUNK links of the chain of a newer version: true while more are left or the chain is right (item.verify.done),
+-- false when it is not; second value true when that is no fault of the sender.
+function Node:MergeWalk(item)
+    local verify, record = item.verify, item.record
+    local result, state = ns.CatchDB.CheckVersion(verify.held, record, PROOF_CHUNK, verify.state)
+    verify.state = state
+    if result == "more" or result == "ok" then
+        verify.done = result == "ok"
+        return true
+    end
+    -- Refused either way, but only the seed's proof shows the sender wrong: a stored version may be a made-up copy
+    -- taken first (research R9), and then the one relaying the owner's real version is no forger. That version is not
+    -- wanted again while the copy is held (it would fail the same way); another seq still is, since the forgery may be
+    -- this version and not the copy.
+    if not verify.held.seed then
+        self.chainRefused[UnitOf(record) .. "." .. record.seq] = verify.held
+    end
+    return false, not verify.held.seed
+end
+
+-- One chunk of the merge queue, of the record at its front: its decode and check, PROOF_CHUNK links of its chain, or
+-- its store with the change message and the eviction, after which it leaves the queue.
 function Node:MergeOne()
     local item = table.remove(self.merges, 1)
     if not item or item.peer.ignored then
@@ -469,41 +492,22 @@ function Node:MergeOne()
     end
     local clock = self.env.clock
     local started = clock and clock()
-    -- One decode, check and merge per frame step; assumed smooth with 20,000 stored places (V16, accepted)
-    local ok
-    if item.verify then
-        local verify = item.verify
-        local result
-        P.WithinBudget(clock, started, function()
-            local state
-            result, state = ns.CatchDB.CheckVersion(verify.held, verify.record, PROOF_CHUNK, verify.state)
-            verify.state = state
-            return result == "more"
-        end)
-        if result == "more" then
+    -- Assumed smooth with 20,000 stored places (V16, accepted)
+    local ok, blameless
+    if not item.record then
+        ok = self:MergeStart(item)
+        if ok then
+            table.insert(self.merges, 1, item) -- its next chunk
+        end
+    elseif not (item.verify and item.verify.done) and (item.verify or self:NeedsWalk(item)) then
+        ok, blameless = self:MergeWalk(item)
+        if ok then
             table.insert(self.merges, 1, item)
-            ok = true
-        elseif result == "ok" then
-            ok = self:MergeStore(verify.record)
-        else
-            -- Refused either way, but only the seed's proof shows the sender wrong: a stored version may be a made-up
-            -- copy taken first (research R9), and then the one relaying the owner's real version is no forger. That
-            -- version is not wanted again while the copy is held (it would fail the same way); another seq still is,
-            -- since the forgery may be this version and not the copy.
-            if not verify.held.seed then
-                self.chainRefused[UnitOf(verify.record) .. "." .. verify.record.seq] = verify.held
-            end
-            ok = not verify.held.seed
         end
     else
-        ok = self:MergeStart(item)
-        if ok == "more" then
-            table.insert(self.merges, 1, item)
-        elseif ok then
-            ok = self:MergeStore(item.record)
-        end
+        ok = self:MergeStore(item.record, item.verify and item.verify.held) -- asked about its walk in this very chunk
     end
-    if not ok then
+    if not ok and not blameless then
         self:Ignore(item.address, item.peer) -- broken, unwanted or invalid
     end
     local finished = clock and clock()

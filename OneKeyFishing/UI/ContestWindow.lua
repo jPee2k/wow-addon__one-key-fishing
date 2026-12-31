@@ -455,6 +455,7 @@ function ContestWindow.Open(tab)
     if not Ready() then
         return
     end
+    ns.Contest.OpenCalendar() -- with the helper off nothing asked for the calendar yet
     frame = frame or Create()
     frame:Show()
     Select(tab or selected)

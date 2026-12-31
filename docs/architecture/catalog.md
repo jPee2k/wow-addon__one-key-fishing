@@ -16,11 +16,17 @@ are settings': `SETTINGS_CHANGED("hiddenKinds")` from `Catalog.SetKindShown` (sp
   turns it into the filter of `"all"` before the key is made ("Camp bonus" below).
 - Every read first brings the index up to date (`Freshen`): nothing to do while no `CatchDB.MapStamp` moved
   (`GetStampVersion` short-cuts the comparison); up to `SYNC_MAPS` (4) changed maps are recomputed by the read that
-  finds them; more go to frame steps (`C_Timer.After(0)`), each step bounded by `STEP_MS` (3 ms by
-  `debugprofilestop`) or `MAPS_PER_STEP` (8) maps where there is no frame clock (the tests), while the stale index
-  keeps answering. The state is `"building"` until a complete index exists, then `"ready"`.
+  finds them; more go to the job `catalog` (the default index) or `catalog 2` (the other one kept), one map a chunk
+  ([core.md](core.md), "Background work"), while the stale index keeps answering. A tooltip waits for nothing: however few
+  maps changed, its read answers from the index as it is and leaves the renewal to the job; a window that finds such a
+  small renewal waiting finishes it. The state is `"building"` until a complete index exists, then `"ready"`.
+- An index keeps each map's places (`byMap`) and which maps moved (`touched`), so one changed map makes only the lists of
+  its own items again (`RenewItems`), not the whole index (spec 044).
+- A place is `{ mapID, item, view, chance, littleData, itemCatches, order }`, at most eight fields: a ninth would double
+  its memory, so its other numbers come from `ItemNumbers` and its camp bonus from `place.item`.
 - The session's first loading screen (login or `/reload`) builds the default index after `DEFAULT_INDEX_DELAY`
-  (10 s), so the tooltips are ready at the first hover.
+  (10 s), so the tooltips are ready at the first hover; only with `settings.tooltipChances` on, or when it is switched
+  on. With it off the index is built when a window asks.
 - Places are ordered by `PlaceBefore`: those with 50 catches or more first, by chance, highest first; then the
   little-data ones by the item's catches; ties by map ID or cell. The same order serves zones, spots and tooltips.
 - `Catalog.GetVersion()` grows whenever an index's items or an item's name change.
@@ -44,7 +50,7 @@ are settings': `SETTINGS_CHANGED("hiddenKinds")` from `Catalog.SetKindShown` (sp
   littleData, ranges, bonus }`.
 - `Catalog.Spots(itemID, mapID, filter)`: the spots of an item on one map from `CatchDB.QueryCells`, `{ cell, name,
   point, area, chance, catches, itemCatches, players, littleData, ranges, pin, bonus }`; summed when a zone is expanded
-  and kept for the session, until the map's stamp moves.
+  and kept until the map's stamp moves, the item lists are renewed or `SPOT_LISTS` (20) lists are held.
 - A spot's `pin` is `ns.MapPin.Target({ mapID }, x, y)` (`Core/MapPin.lua`, [core.md](core.md)): `{ mapID, x, y }`
   on the spot's own map, or for a Micro map (a cave, a building) on its zone's map through the world position; nil
   without a point (cell `"x"`), without the waypoint API, under the game rule, and in instances (V30, V33).
@@ -155,7 +161,8 @@ only" reads "all").
 - `BestPlaces.Zones(filter)`: per view filter and bonus value a ranking of every map of `CatchDB.Maps` but a continent
   (`IsContinent`: old records kept a cave's catch on the continent, spec 011), recomputed for
   the maps whose stamp or the generation (the kinds and the prices) moved, more
-  than four in frame steps of 3 ms; the top 10 with gold, at least 50 catches, passing Safe for me (a zone of the
+  than four by the job `best places`, one map a chunk (the rankings due wait in a queue; one whose map raised an error
+  leaves it, to be built again at its next request; a build's numbers are swapped in at its end); the top 10 with gold, at least 50 catches, passing Safe for me (a zone of the
   other faction hides, spec 026; the lowest level above the character's plus 3 hides; a contested zone only by its
   level) and the continent; best first, ties by catches, then map ID. The character's level and faction are read
   when the list is read, so Safe for me, the continent, a level-up and the faction only redraw, never recount.

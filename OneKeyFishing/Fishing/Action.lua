@@ -88,8 +88,14 @@ function Action.Resolve()
     return "cast"
 end
 
+local function SetAttribute(name, value)
+    if button:GetAttribute(name) ~= value then
+        button:SetAttribute(name, value)
+    end
+end
+
 -- Attributes can only change outside combat; in combat the bindings are dropped anyway.
-button:SetScript("PreClick", function(self)
+button:SetScript("PreClick", function()
     if InCombatLockdown() then
         return
     end
@@ -97,26 +103,26 @@ button:SetScript("PreClick", function(self)
     if kind == "hat" then
         -- The hat is used from its slot, never by "item:<ID>": the game's item command finds a bag copy first.
         -- Type "item" with a slot number uses the item worn there (V101, seen 2026-12-04 with a trinket)
-        self:SetAttribute("type", "item")
-        self:SetAttribute("item", tostring(arg1))
+        SetAttribute("type", "item")
+        SetAttribute("item", tostring(arg1))
         -- Assumed (V102, accepted): the hat's use (spell 1265220) takes the pole from target-slot, as a lure's does
-        self:SetAttribute("target-slot", ns.GameData.EquipSlots.mainHand)
+        SetAttribute("target-slot", ns.GameData.EquipSlots.mainHand)
         ns.Bags.NoteLureAttempt(arg2)
     elseif kind == "lure" then
-        self:SetAttribute("type", "item")
-        self:SetAttribute("item", "item:" .. arg1)
-        self:SetAttribute("target-slot", ns.GameData.EquipSlots.mainHand)
+        SetAttribute("type", "item")
+        SetAttribute("item", "item:" .. arg1)
+        SetAttribute("target-slot", ns.GameData.EquipSlots.mainHand)
         ns.Bags.NoteLureAttempt(arg1)
     elseif kind == "open" then
-        self:SetAttribute("type", "item")
-        self:SetAttribute("item", arg1 .. " " .. arg2) -- "bag slot"
-        self:SetAttribute("target-slot", nil)
+        SetAttribute("type", "item")
+        SetAttribute("item", arg1 .. " " .. arg2) -- "bag slot"
+        SetAttribute("target-slot", nil)
         ns.Bags.NoteOpenAttempt(arg1, arg2)
     else
-        self:SetAttribute("type", "spell")
-        self:SetAttribute("spell", fishingSpellID)
-        self:SetAttribute("item", nil)
-        self:SetAttribute("target-slot", nil)
+        SetAttribute("type", "spell")
+        SetAttribute("spell", fishingSpellID)
+        SetAttribute("item", nil)
+        SetAttribute("target-slot", nil)
     end
 end)
 
@@ -339,7 +345,7 @@ ns.RegisterEvent("PLAYER_REGEN_ENABLED", function()
     Action.RefreshWeapons() -- a record changed in the fight
 end)
 
-ns.RegisterEvent("UNIT_SPELLCAST_CHANNEL_START", function(_, unit, _, spellID)
+ns.RegisterUnitEvent("UNIT_SPELLCAST_CHANNEL_START", "player", function(_, unit, _, spellID)
     if unit ~= "player" or not enabled or not ns.IsFishingSpell(spellID) then
         return
     end
@@ -350,7 +356,7 @@ ns.RegisterEvent("UNIT_SPELLCAST_CHANNEL_START", function(_, unit, _, spellID)
     ns.Fire("FISHING_CAST_START", spellID)
 end)
 
-ns.RegisterEvent("UNIT_SPELLCAST_CHANNEL_STOP", function(_, unit, _, spellID)
+ns.RegisterUnitEvent("UNIT_SPELLCAST_CHANNEL_STOP", "player", function(_, unit, _, spellID)
     if unit ~= "player" or not channeling then
         return
     end

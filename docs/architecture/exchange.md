@@ -158,13 +158,21 @@ channel as it ships; the stub flag `channel_off` switches it off for the tests o
   and the store, so a protocol node's cached summary (versioned per store) and CatchDB (only the game's store) know
   whose data changed.
 - A record needs a proof (`CatchDB.CheckRecord`), and a newer version of a held unit must continue its chain
-  (`CatchDB.CheckVersion`, walked by the merge in chunks of `PROOF_CHUNK` (4) links until `PROOF_BUDGET_MS` (4 ms)
-  of the frame step are spent, at least one chunk and exactly one without a clock; or at once with `verified`
+  (`CatchDB.CheckVersion`, walked by the merge `PROOF_CHUNK` (4) links a chunk; or at once with `verified`
   unset). A record of
   an ID in the seed's `blocked` is refused without blame, deleted at login, not wanted and not offered; the own
   blocked record still counts locally. Eviction goes by class (half the places saturated in the seed, stale over 60
-  days, the rest, mostly rare places), then by `seen`. The seed's chain proofs of units it holds in part are checked
-  in the background after login, with the same chunks and budget (`Store.CheckSeedStep`).
+  days, the rest, mostly rare places), then by `seen`. The copies of units the seed holds in part must continue the
+  seed's proof: the job `seed check` ([core.md](core.md), "Background work") walks their chains after the login, 4
+  links a chunk (`Store.SeedChainWork`, `Store.CheckSeedChains`).
+- The checked mark (spec 044): `store.checked[unit]` names the stored version and the seed's version its chain was
+  walked down to, so the next login leaves it out; a change of either makes the mark another text and the chain is
+  walked again. Written only by the store: by the seed check, and by `Store.Accept` for a version whose chain was
+  walked down to the seed's or to a stored version that had its mark. A mark of any other shape counts as none. It is
+  saved, never sent, and goes with its record (`Changed`, `Store.CleanUp`), like `imported`. Without the field (the
+  first login after the update) every record is walked once.
+- `Store.Encode(record, encode)`: another player's record as it is sent, its text kept by record table for the session
+  (`ENCODE_CACHE_RECORDS`, 50, then emptied), so several peers cost one encode.
 - `CleanCell` rebuilds each kept cell from a fixed field list; since spec 020 it also copies the camp bonus parts
   `q` (per key a fresh `{ c, m, i }`, [catch-db.md](catch-db.md) "Camp bonus parts"). A 1.4.0 client reads only the
   fields it knows, so such a record passes its checks (the parts are inclusive: `seq <= casts` over `c + m` is
@@ -242,13 +250,19 @@ channel as it ships; the stub flag `channel_off` switches it off for the tests o
   peer) that still carries the old tag to the new one and drops the old tag from `byTag` (`DropOldTag`), so the partner counts once at once (before
   spec 015 it counted twice for an hour).
   Channel peers count per address, in "heard" under the channel.
-- Received records are decoded, checked and stored one per `C_Timer.After(0)` step.
+- Received records are decoded, checked and stored one after another by the job `merge`;
+  whether a chain must be walked is asked in the chunk that would store (`Node:NeedsWalk`), since another job may have
+  changed the store after the check. The node never names
+  `ns.Work`: its environment carries `work(name, step)` (the game's is `ns.Work.Run`, a test gives its own runner).
 - A sender of broken, unwanted or too much data is ignored until logout (not for an item this client does not
   know; the hourly limits are twice what an honest client can send to one peer, derived from `Comm.BUDGET` and the
   session limits).
 - A session that moved nothing is not repeated with that peer until one of the two hashes changes.
 - The records of the own ID (the live one and those a roll kept) are offered only when a peer would take them
   (`node:OwnData`: checked and encoded once per version; never while the proof is not ready or the ID is blocked).
+  The summary asks `Node:CanSend(unit, record)`, which encodes only when the size is in question: a unit whose last
+  encode was below three quarters of `MAX_RECORD_BYTES` is offered on the check alone, since a record grows by bytes a
+  minute (spec 044). Should its encode for a `WANT` fail after all, the summary is made again without it.
 - The public channel (research R5 of `specs/004-public-channel-sync/`):
   - the game node sends a channel `HELLO` 30-90 s after joining, then every 30-50 min, and 5-30 s after a move to
     a fallback; from the channel only whole `HELLO`s are handled, sessions go by whisper;
@@ -269,7 +283,8 @@ channel as it ships; the stub flag `channel_off` switches it off for the tests o
 `Share.SetEnabled` (the setting), `Share.GetStatus()` / `StatusLine()` / `PrintStatus()` / `Describe()` (states
 off, notice, unavailable, paused, alone, active; the status line has its own text for one player, spec 012); `Share.ChannelLine()` is the channel's line for `/okf share`
 and the settings page, and `GetStatus` carries the channel fields (`channel`, `channelIndex`, `channelPeers`,
-`population`, `blocked`, `ownBlocked`). The one-time notice names the channel: closing the popup sets
+`population`, `blocked`, `ownBlocked`). `Describe()` has the seed check's line (spec 044: the records and links walked at
+this login, the ms a link, the records left out by their mark). The one-time notice names the channel: closing the popup sets
 `shareNotice` and, while the release has the channel, `shareNoticeChannel`; a player who closed an earlier notice
 that did not name the channel sees it once more. The popup itself is the view's (`UI/ShareNotice.lua`): Share says
 whether one is owed (`Share.NoticeOwed()`), what closing it means (`Share.NoticeRead()`: the exchange starts) and
@@ -297,10 +312,10 @@ Spec `specs/027-import-export/` (format in `contracts/export-string.md`, researc
   and text around the markers are ignored.
 - `Share.Export(store)`: `CatchDB.FlushSeq()`, then the own units (proof ready, cells of a game version,
   `CheckRecord`, at most 32 KB; their problem report `r` only with sharing on, spec 041), then others' by `seen`, newest first, each checked again (with sharing off only the
-  imported ones), until `EXPORT_LIMIT` (256 KB; V78 accepted 2026-11-26, strings up to 149 KB seen in the edit box). In frame steps within `P.WithinBudget`.
-- `Share.Import(text, store)`: the parse (`empty`, `cut`, `format`), the checksum in slices of 16 KB per step
+  imported ones), until `EXPORT_LIMIT` (256 KB; V78 accepted 2026-11-26, strings up to 149 KB seen in the edit box). The job `export`, one record a chunk.
+- `Share.Import(text, store)`, the job `import`: the parse (`empty`, `cut`, `format`), the checksum in slices of 16 KB per step
   (`damaged`); then one record per step: `Decode`, the own ID (`own`), `IsBlocked` and `CheckRecord`, a newer version's
-  chain walk by `CheckVersion` in `PROOF_CHUNK`s within the budget, then `Store.Accept(..., true)` and `Store.Evict`.
+  chain walk by `CheckVersion` in `PROOF_CHUNK`s, then `Store.Accept(..., true)` and `Store.Evict`.
   The tally: `new`, `known` (`same`, `older`, held whole by the seed), `own`, `refused`. A second call while one runs
   answers `busy`. No message: the store's change fires `SHARED_DATA_CHANGED` as for a merge.
 - The marks `shared.imported[unit] = true` are set before `Store.Accept` (the index update inside it sees them) and
