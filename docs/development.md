@@ -54,7 +54,9 @@ Run it after every change. It checks:
   but `ukUA`), and non-ASCII inside the string literals of `GameData/` files, for official game names per client
   language, while their code and comments stay ASCII;
 - no `SetFont` call in the addon (the game's font objects pick a Korean, Chinese or Cyrillic font when needed);
-- Lua files only in `OneKeyFishing/` and `tests/` (test files get the syntax and line-length checks);
+- Lua files only in `OneKeyFishing/`, `Collect/` and `tests/` (test files get the syntax and line-length checks);
+- `Collect/` (collection mode, spec 045, [collect.md](architecture/collect.md)): the code rules of the addon, its texts in
+  all ten languages, the full set of files, and nothing that would bring it into a package;
 - every repository root entry is either packaged or listed in the `.pkgmeta` `ignore` list (the git-ignored
   `static/`, the author's temporary files, is skipped by every check);
 - every Lua file is listed in the TOC, and every TOC file is in one of the area folders;
@@ -122,6 +124,7 @@ stays at the root of `tests/`:
 | `exchange/comm/`, `exchange/channel/`, `exchange/share/` | [exchange.md](architecture/exchange.md), one folder per module | `comm/transport_test.lua`, `channel/joining_test.lua`, `channel/sim_test.lua`, `share/protocol_test.lua` |
 | `ui/` | [ui.md](architecture/ui.md): the statistics window and its tabs, settings, the exchange's notice, tooltips | `stats_window_test.lua`, `windows_test.lua`, `here_page_test.lua`, `catalog_list_test.lua`, `shared_page_test.lua`, `notice_test.lua` |
 | `tools/` | the Node tests of `tools/` and of the test runner's limits | `harvest_test.mjs`, `gamedata_check_test.mjs`, `test_names_test.mjs`, `test_limits_test.mjs` |
+| `collect/` | [collect.md](architecture/collect.md): the addon loaded with `Collect/` (`load_addon_with_collect`) | `mode_state_test.lua`, `away_call_test.lua`, `sound_settings_test.lua`, `rate_test.lua` |
 
 A new test goes into the folder of its area. The folder names the module, so the file names only what it tests
 (`exchange/channel/lock_test.lua`, not `channel_lock_test.lua`); the same short name in two folders is fine, the
@@ -178,7 +181,9 @@ open rows stay open in their `verification.md` and in [release-plan.md](release-
   Windows) for development without building; the unbuilt version shows as `dev`. Before the link, npm runs
   `prelink` (`tools/link.mjs --remove-copy`): an installed copy there (a real folder with `OneKeyFishing.toc`, as
   `install-addon` leaves it) is deleted; a folder without the TOC is refused, a link is left alone.
-- `npm run install-addon`: `dev`, then copy into the game's AddOns folder.
+- `npm run install-addon`: `dev`, then copy into the game's AddOns folder. With `OKF_COLLECT=1` in `.env` or the
+  environment the copy also gets collection mode ([collect.md](architecture/collect.md)), which `dist/` and every package
+  never hold; its last line says which.
 - `link`, `unlink`, `install-addon` and `harvest` read `WOW_ADDONS_DIR` from the environment or a git-ignored
   `.env` (see `.env.example`; `harvest` given only saved files may go without it) and refuse anything that is
   not `.../Interface/AddOns`; `link`, `unlink` and `install-addon` also refuse a target that is or contains the

@@ -95,6 +95,13 @@ R2-R4, R9). They say what exists and how Blizzard's own code uses it, not how it
   window and Chat Settings > Channels list every channel the player is in, with no filter.
 - Chat filters and event handlers must skip secret values (`issecretvalue`): under chat lockdown the message
   arguments can be secret, and reading them errors.
+- `UnitIsAFK` is marked `SecretInChatMessagingLockdown`: in a boss fight in an instance its answer is a secret value, and
+  testing it raises an error (check `issecretvalue` first; spec 045).
+- Addon messages have no hourly limit in the API documentation: a send that is too much answers `AddonMessageThrottle` (3)
+  or `ChannelThrottle` (8). By the Retail rules (Warcraft Wiki) a prefix has 10 messages and gets one back a second, and
+  whispers outside instances are exempt; for Forever that is assumed (V10, accepted). For the server's disconnect
+  ChatThrottleLib holds 800 bytes a second safe; the addon's pace, one whisper of at most 255 bytes per 0.5 s, gives 510
+  (spec 045, research R12).
 - `SetChannelPassword(name, password)` is what `/password` and the password popup call. There is no call that turns
   channel moderation off (only `ChannelModerator` / `ChannelUnmoderator` for one player).
 - The `bit` library (`band`, `bor`, `bxor`, `bnot`, `lshift`, `rshift`) is called over 300 times in
@@ -213,6 +220,12 @@ checked in game unless "Verified in game" says so:
 
 ## Verified in game
 
+- The logout for inactivity (2026-11-26): 5 minutes after the last input the character is marked as away
+  (`PLAYER_FLAGS_CHANGED`, `UnitIsAFK`), 25 minutes later comes `PLAYER_CAMPING` with a countdown of 20 s, then the logout.
+  Moving the character clears the mark; a key press alone may not. The Cancel button of the game's window stops a countdown.
+- A call with the game in the background (2026-11-26): `FlashClientIcon()` flashes the taskbar icon;
+  `PlaySound(8960, "Master")` is the ready check sound. The game mutes itself when its window loses the focus with "Sound in
+  Background" (`Sound_EnableSoundWhenGameIsInBG`) off, and turning the setting on after that does not unmute it.
 - The addon profiler (2026-12-30, build 1.60.1, spec 044): `C_AddOnProfiler.GetAddOnMetric(name, metric)` answers in ms,
   with `Enum.AddOnProfilerMetric` (`SessionAverageTime`, `RecentAverageTime` (the last 60 frames), `PeakTime`, `LastTime`
   and `CountTimeOver1Ms` / `5Ms` / `10Ms` / `50Ms` / `100Ms` / `500Ms`, the frames above that). The counters run since the

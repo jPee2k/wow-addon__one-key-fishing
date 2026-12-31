@@ -367,13 +367,16 @@ function Node:Finish(session)
         self:Confirmed(peer)
         -- Nothing wanted either way, yet the hashes differ (another bundled seed, an evicted record): the same
         -- session would move nothing again until one side changes.
+        -- ownOnly: the DIFF did not even list the others' records (SendDiff).
         local moved = next(session.ourWants) ~= nil or (session.theirWants and #session.theirWants > 0)
-        peer.idle = not moved and session.gotDiff and { theirs = peer.hash, ours = self:HashText() } or nil
+        peer.idle = not moved and session.gotDiff
+            and { theirs = peer.hash, ours = self:HashText(), ownOnly = session.ownOnly } or nil
         -- Nothing came, and the budget held back every record the peer wanted: the same session would only repeat
         -- (its SUM, DIFF and WANT) until the budget has room for the first one. Only for a peer whose HELLO says what
         -- it holds: one that only whispered may have changed unseen.
         if next(session.ourWants) == nil and session.heldBack and peer.hash then
-            peer.idle = { theirs = peer.hash, ours = self:HashText(), room = session.heldBack }
+            peer.idle = { theirs = peer.hash, ours = self:HashText(), ownOnly = session.ownOnly,
+                room = session.heldBack }
         end
     end
     session.finished = self.env.now()
@@ -447,12 +450,24 @@ function Node:WaitsForOther(address, peer, now)
         and not self:SameClient(self.lastStartWith, address)
 end
 
+-- Whether a record's message of `bytes` may go now. With offerOthers = false (spec 045) only the own record goes, and
+-- half of the budget must stay free after it: on another realm every peer lacks it, and a long one given to each would
+-- end the gathering.
+function Node:HasRoom(bytes)
+    if self.rules.offerOthers == false then
+        bytes = bytes + self.rules.budget / 2
+    end
+    return self.env.canSend(bytes)
+end
+
 -- True while a session with the peer would move nothing again: neither side changed since the last one, which moved
--- nothing, or whose records the budget held back and still would.
+-- nothing, or whose records the budget held back and still would. A session that offered only the own units says
+-- nothing about one that offers all of them (the rule is over).
 function Node:Idle(peer)
     local idle = peer.idle
     return idle ~= nil and idle.theirs == peer.hash and idle.ours == self:HashText()
-        and (not idle.room or not self.env.canSend(idle.room))
+        and (not idle.ownOnly or self.rules.offerOthers == false)
+        and (not idle.room or not self:HasRoom(idle.room))
 end
 
 function Node:CanStart(address, peer, now)

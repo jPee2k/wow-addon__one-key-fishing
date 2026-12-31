@@ -99,7 +99,9 @@ repository root.
   `docs/checklists/performance.md` and section 3.3 of `docs/research/performance-research.md`. **No addon code changes
   before this is done** (the numbers must be those of 1.12.0). The author's decision of 2026-12-30: the code is written
   now, since the game runs an installed copy of 1.12.0 (compared with the repository: the same files); the baseline is
-  taken with that copy before the build is installed (no `npm run install-addon`, no `npm run link` until then)
+  taken with that copy before the build is installed (no `npm run install-addon`, no `npm run link` until then). Changed
+  by the author on 2026-12-31: spec 045 is installed and used first; the baseline comes after it, with 1.12.0 installed
+  from CurseForge, then the build without collection mode
 
 ---
 

@@ -1115,4 +1115,27 @@ test("Share.SetSessionRules clamps, ResetSessionRules restores", function()
     eq(rules.offerOthers, true, "offers")
     rules.gap = 1
     eq(ns.Share.SessionRules().gap, 120, "SessionRules returns a copy")
+    -- The budget (spec 045): Comm holds its bounds, the rule keeps what Comm took.
+    local function Rule(budget)
+        ns.Share.SetSessionRules({ budget = budget })
+        eq(ns.Comm.GetBudget(), ns.Share.SessionRules().budget, "the transport follows the rule")
+        return ns.Share.SessionRules().budget
+    end
+    eq(rules.budget, 51200, "the ordinary budget")
+    eq(Rule(204800), 204800, "raised")
+    eq(Rule(10 ^ 9), 204800, "at most four times the ordinary one")
+    eq(Rule("60000"), 204800, "no number changes nothing")
+    ns.Share.SetSessionRules({ gap = 30 })
+    eq(ns.Share.SessionRules().budget, 204800, "another rule leaves it")
+    eq(ns.Share.SessionRules().offerOthers, true, "and it leaves the others")
+    assert(table.concat(ns.Share.Describe(), "\n"):find("session rules: gap 30 s, .*, budget 204800 bytes an hour"),
+        "the report names it")
+    eq(Rule(1), 51200, "at least the ordinary one")
+    Rule(100000)
+    rules = ns.Share.SessionRules()
+    rules.budget = 1
+    eq(ns.Share.SessionRules().budget, 100000, "a copy")
+    ns.Share.ResetSessionRules()
+    eq(ns.Share.SessionRules().budget, 51200, "reset")
+    eq(ns.Comm.GetBudget(), 51200, "reset in the transport")
 end)

@@ -147,7 +147,11 @@ function Handlers.S(self, address, peer, _, text)
         self:Bye(address, sid, "busy")
         return
     end
-    if not self.env.canSend() or (self:Idle(peer) and peer.idle.room) then
+    -- A mark of offerOthers = false waits for much more room than a session needs, so it refuses only a peer whose data
+    -- are still those it was made for: the SUM may be newer than the peer's last HELLO.
+    local idle = self:Idle(peer) and peer.idle
+    if not self.env.canSend() or (idle and idle.room
+        and (not idle.ownOnly or Share.WholeHash({ hashes }) == idle.theirs)) then
         self:Bye(address, sid, "limit")
         return
     end
@@ -174,12 +178,18 @@ function Handlers.S(self, address, peer, _, text)
     self:ArmTimeout(session)
 end
 
+-- With offerOthers = false only the units of the own ID are named: a peer asks for what it sees here, and the others'
+-- records are not given (spec 045, research R13). The letters still name every differing part.
 function Node:SendDiff(session)
     local summary, chars, entries = self:Summary(true), {}, {}
+    local only = self.rules.offerOthers == false and self.store.myID .. "." or nil
+    session.ownOnly = only ~= nil
     for _, index in ipairs(session.buckets) do
         table.insert(chars, ns.BASE32:sub(index, index))
         for _, line in ipairs(summary.buckets[index]) do
-            table.insert(entries, line)
+            if not only or line:sub(1, #only) == only then
+                table.insert(entries, line)
+            end
         end
     end
     local text = "D" .. session.sid .. " " .. table.concat(chars)
@@ -326,7 +336,7 @@ function Node:SendRecords(session)
             if sent > 0 and sent + #data > SESSION_BYTES then
                 break
             end
-            if not self.env.canSend(#text) then
+            if not self:HasRoom(#text) then
                 session.heldBack = count == 0 and #text or nil -- the room the first record waits for
                 break
             end

@@ -24,8 +24,12 @@ takes both).
 
 ### Setup
 
-- [ ] The game runs the released 1.12.0 (`/okf debug`, its first lines): no `npm run install-addon` and no
-  `npm run link` of this branch before these steps are done.
+- [ ] The game runs the released 1.12.0. The build of this branch may have been installed before (the author's order of
+  2026-12-31: [collection-mode.md](collection-mode.md) first), so install 1.12.0 from CurseForge over it, never into a
+  folder of `npm run link` (CurseForge would delete the repository's files), and restart the game. `/okf debug`, its first
+  lines, says 1.12.0, and `/okf` lists no `collect`. The saved data stay: 1.12.0 reads them.
+- [ ] After these steps the build is installed without the mode: no `OKF_COLLECT` in `.env`, `npm run install-addon`, a
+  restart.
 - [ ] Fishing mode off, no window of the addon open, at least two minutes after the login or the last `/reload`.
 
 ### Steps

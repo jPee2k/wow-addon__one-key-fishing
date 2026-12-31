@@ -180,10 +180,11 @@ export function privateProblems(text, folder, folderOf) {
 // its subject, never a module of that folder (`fishing/lure_skill_test.lua`, not `fishing/bags_test.lua`).
 export const TEST_FOLDERS = {
   core: "Core", fishing: "Fishing", catch: "Catch", catchdb: "CatchDB", catalog: "Catalog", exchange: "Exchange",
-  ui: "UI", gamedata: "GameData", contest: "Contest", pools: "Pools",
+  ui: "UI", gamedata: "GameData", contest: "Contest", pools: "Pools", collect: "Collect",
 };
 const TEST_NAME_MESSAGE = "test named after a module of its area; name its subject (docs/development.md)";
-// testPath: relative to tests/ with forward slashes; moduleFiles(folder): the .lua base names of an addon folder.
+// testPath: relative to tests/ with forward slashes; moduleFiles(folder): the .lua base names of an addon folder (or of
+// Collect/).
 // Returns the problem text or null.
 export function testNameProblem(testPath, moduleFiles) {
   const match = testPath.match(/^([^/]+)\/(?:.*\/)?([^/]+)_test\.lua$/);
@@ -226,7 +227,7 @@ export const TEXTURES_DIR = "Media/Textures";
 const TEXTURE_PATTERN = new RegExp(`^${TEXTURES_DIR}/[a-z0-9_]+\\.tga$`);
 export const VOLUME_STEPS = [10, 20, 30, 40, 50, 60, 70, 80, 90];
 
-// Every file under a folder of the addon folder, as forward-slash paths relative to the addon folder, sorted.
+// Every file under a folder of the given one (the addon folder), as forward-slash paths relative to it, sorted.
 function filesUnder(addonDir, folder) {
   const out = [];
   const walk = (dir, prefix) => {
@@ -366,19 +367,171 @@ export function fail(message) {
   process.exit(1);
 }
 
-// The game's Interface/AddOns folder: the WOW_ADDONS_DIR environment variable, or the same line in a
-// git-ignored `.env` file in the repository root (see `.env.example`). With `optional`, null when it is not set.
-export function addonsDir({ optional = false } = {}) {
-  let dir = process.env.WOW_ADDONS_DIR;
-  const envFile = path.join(ROOT, ".env");
-  if (!dir && fs.existsSync(envFile)) {
-    for (const line of fs.readFileSync(envFile, "utf8").split(/\r?\n/)) {
-      const match = line.match(/^\s*WOW_ADDONS_DIR\s*=\s*(.*?)\s*$/);
-      if (match) {
-        dir = match[1].replace(/^(["'])(.*)\1$/, "$2");
+// Collection mode (spec 045, docs/architecture/collect.md): a folder of the repository root that no package holds. Only
+// tools/install.mjs adds it to the installed copy, and only with OKF_COLLECT=1.
+export const COLLECT_DIR = "Collect";
+const COLLECT_BASE = "Locales/enUS.lua"; // its keys; first, because it makes ns.Collect
+const COLLECT_MODULES = ["Mode.lua", "Reminder.lua", "Page.lua"]; // in load order, after its Locales/
+
+// The codes of the addon's languages (its Locales/ files), sorted.
+export function addonLanguages(addonDir = ADDON_DIR) {
+  return fs.readdirSync(path.join(addonDir, LOCALES_DIR)).filter((file) => file.endsWith(".lua"))
+    .map((file) => file.slice(0, -4)).sort();
+}
+
+// The full set of Collect/ in load order, relative to it.
+function collectSet() {
+  const locales = addonLanguages().map((code) => `Locales/${code}.lua`).filter((file) => file !== COLLECT_BASE);
+  return [COLLECT_BASE, ...locales, ...COLLECT_MODULES];
+}
+
+// The Lua files of <root>/Collect/ that exist, in load order, relative to it. A Lua file outside the set is an error:
+// it would never load.
+export function collectFiles(root = ROOT) {
+  const set = collectSet();
+  const files = filesUnder(root, COLLECT_DIR).map((file) => file.slice(COLLECT_DIR.length + 1))
+    .filter((file) => file.toLowerCase().endsWith(".lua"));
+  const unknown = files.filter((file) => !set.includes(file));
+  if (unknown.length > 0) {
+    throw new Error(`${COLLECT_DIR}/${unknown[0]} is not a file of collection mode (tools/addon.mjs COLLECT_MODULES)`);
+  }
+  return set.filter((file) => files.includes(file));
+}
+
+// The files of the full set that <root>/Collect/ lacks.
+export function collectMissing(root = ROOT) {
+  const files = collectFiles(root);
+  return collectSet().filter((file) => !files.includes(file));
+}
+
+// The installed copy's TOC: the addon's with the mode's files at its end, its line ends kept.
+export function collectToc(tocText, files) {
+  const eol = tocText.includes("\r\n") ? "\r\n" : "\n";
+  const lines = ["# Collection mode (only in a copy installed with OKF_COLLECT=1)",
+    ...files.map((file) => `${COLLECT_DIR}\\${file.replace(/\//g, "\\")}`)];
+  const start = tocText === "" || tocText.endsWith("\n") ? tocText : tocText + eol;
+  return start + lines.map((line) => line + eol).join("");
+}
+
+// Whether the installed copy gets collection mode: only the value 1.
+export function collectWanted(envFile) {
+  return envValue("OKF_COLLECT", envFile) === "1";
+}
+
+// Copies the built addon into `target`, emptied first. collectRoot: the root whose Collect/ is added, with its TOC lines;
+// null: the plain addon. An incomplete Collect/ is an error, found before the target is touched.
+export function installFiles(source, target, collectRoot = null) {
+  if (collectRoot) {
+    const missing = collectMissing(collectRoot);
+    if (missing.length > 0) {
+      throw new Error(`${COLLECT_DIR}/ is not complete, nothing was installed: ${missing.join(", ")}`);
+    }
+  }
+  fs.rmSync(target, { recursive: true, force: true });
+  fs.cpSync(source, target, { recursive: true });
+  if (collectRoot) {
+    const files = collectFiles(collectRoot);
+    for (const file of files) {
+      fs.cpSync(path.join(collectRoot, COLLECT_DIR, file), path.join(target, COLLECT_DIR, file));
+    }
+    const toc = path.join(target, TOC);
+    fs.writeFileSync(toc, collectToc(fs.readFileSync(toc, "utf8"), files));
+  }
+}
+
+// What could let the mode into a package (npm run check). tocFiles: the TOC's files; addonFiles: every file of the addon
+// folder, relative to it; ignored: the .pkgmeta ignore list (a Set); sources: { file: text } of the addon's Lua files.
+// Returns [{ file, message }].
+export function collectProblems({ tocFiles, addonFiles, ignored, sources }) {
+  const inFolder = (file) => file.toLowerCase().split("/").includes(COLLECT_DIR.toLowerCase());
+  const problems = [];
+  for (const file of tocFiles.filter(inFolder)) {
+    problems.push({ file: `${ADDON}/${TOC}`, message: `lists "${file}": collection mode is never released` });
+  }
+  for (const file of addonFiles.filter(inFolder)) {
+    problems.push({ file: `${ADDON}/${file}`, message: "collection mode lives in the repository root, or it would ship" });
+  }
+  if (!ignored.has(COLLECT_DIR)) {
+    problems.push({ file: ".pkgmeta", message: `"${COLLECT_DIR}" must be in the ignore list, or it would ship` });
+  }
+  for (const [file, text] of Object.entries(sources)) {
+    if (/\bns\s*(?:\.\s*Collect\b|\[\s*["']Collect["']\s*\])/.test(text)) {
+      problems.push({ file: `${ADDON}/${file}`, message: "names ns.Collect, which no released copy has" });
+    }
+  }
+  return problems;
+}
+
+// The keys of every L["..."] in a Lua text.
+export function localeKeys(text) {
+  return new Set([...text.matchAll(/\bL\["((?:[^"\\]|\\.)*)"\]/g)].map((match) => match[1]));
+}
+
+// The texts of collection mode (npm run check). files: { file: text } of Collect/, relative to it; addonKeys: the keys of
+// the addon's enUS.lua. A key the code uses is in one of the two lists; a key of the mode's list is used and not the
+// addon's too; every translation has every key of the mode's list and no other. Returns [{ file, message }].
+export function collectTextProblems(files, addonKeys) {
+  const problems = [];
+  const report = (file, message) => problems.push({ file: `${COLLECT_DIR}/${file}`, message });
+  const own = localeKeys(files[COLLECT_BASE] ?? "");
+  const used = new Set();
+  for (const [file, text] of Object.entries(files)) {
+    if (file.startsWith(`${LOCALES_DIR}/`)) {
+      continue;
+    }
+    for (const key of localeKeys(text)) {
+      used.add(key);
+      if (!own.has(key) && !addonKeys.has(key)) {
+        report(file, `L["${key}"] is not listed in ${COLLECT_DIR}/${COLLECT_BASE}`);
       }
     }
   }
+  for (const key of own) {
+    if (!used.has(key)) {
+      report(COLLECT_BASE, `L["${key}"] is not used by any file of ${COLLECT_DIR}/`);
+    }
+    if (addonKeys.has(key)) {
+      report(COLLECT_BASE, `L["${key}"] is the addon's text already`);
+    }
+  }
+  for (const [file, text] of Object.entries(files)) {
+    if (!file.startsWith(`${LOCALES_DIR}/`) || file === COLLECT_BASE) {
+      continue;
+    }
+    const keys = localeKeys(text);
+    for (const key of own) {
+      if (!keys.has(key)) {
+        report(file, `no translation of L["${key}"]`);
+      }
+    }
+    for (const key of keys) {
+      if (!own.has(key)) {
+        report(file, `L["${key}"] does not exist in ${COLLECT_DIR}/${COLLECT_BASE}`);
+      }
+    }
+  }
+  return problems;
+}
+
+// A value of the local settings: the environment's, else the last matching line of the git-ignored `.env` file in the
+// repository root (see `.env.example`), without quotes; null when neither has it.
+export function envValue(name, envFile = path.join(ROOT, ".env")) {
+  let value = process.env[name];
+  if (!value && fs.existsSync(envFile)) {
+    const pattern = new RegExp(`^\\s*${name}\\s*=\\s*(.*?)\\s*$`);
+    for (const line of fs.readFileSync(envFile, "utf8").split(/\r?\n/)) {
+      const match = line.match(pattern);
+      if (match) {
+        value = match[1].replace(/^(["'])(.*)\1$/, "$2");
+      }
+    }
+  }
+  return value || null;
+}
+
+// The game's Interface/AddOns folder: WOW_ADDONS_DIR (envValue). With `optional`, null when it is not set.
+export function addonsDir({ optional = false } = {}) {
+  let dir = envValue("WOW_ADDONS_DIR");
   if (!dir) {
     if (optional) {
       return null;

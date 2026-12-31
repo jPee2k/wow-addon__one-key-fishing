@@ -23,7 +23,10 @@ local BROADCAST_PACE = 2 -- seconds between guild and group messages
 local WHISPER_PACE = 0.5 -- seconds between whispers and Battle.net messages
 local BUDGET = 50 * 1024 -- bytes sent per BUDGET_MINUTES, counted per minute; above it only BYE goes out
 local BUDGET_MINUTES = 60
-Comm.BUDGET = BUDGET -- Share.lua derives its per-sender limits from it
+Comm.BUDGET = BUDGET -- the ordinary one: Share.lua and CommReceive.lua derive their per-sender limits from it
+-- The most a session rule may raise it to (Comm.SetBudget, spec 045): below what one released client takes from a
+-- sender in an hour (Share.MESSAGE_LIMIT units of 240 bytes, about 278 KB).
+local MAX_BUDGET = 4 * BUDGET
 -- Seconds of hold after a throttle result, doubling while it repeats. The cap stays under the protocol's 15 s
 -- session and part timeouts (Share.lua): a longer hold mid-session makes the peer give up and drop what it got.
 local THROTTLE_BACKOFF, MAX_THROTTLE_BACKOFF = 2, 8
@@ -55,6 +58,7 @@ local lockdownUntil, lockdownBackoff = 0, nil
 local combat, loading, unavailable = false, false, false
 local lastPause, recheckPending = nil, false
 local pumpAt -- GetTime() of the scheduled queue run
+local budget = BUDGET -- the one in force
 local traffic = {} -- minute -> bytes sent
 local results = {} -- send result -> count, for /okf debug
 local anySuccess = false -- a message went out since the login: the game takes this account's addon messages
@@ -172,12 +176,28 @@ local function AddTraffic(bytes)
     ns.CountRecent(traffic, GetTime(), bytes, BUDGET_MINUTES)
 end
 
+-- Sets the budget in force, brought to BUDGET..MAX_BUDGET in whole bytes (nil: the ordinary one; a value that is no
+-- number changes nothing), and returns it. The bytes already counted stay. Called by the session rules only
+-- (Share.SetSessionRules, ResetSessionRules).
+function Comm.SetBudget(bytes)
+    if bytes == nil then
+        budget = BUDGET
+    elseif type(bytes) == "number" then
+        budget = math.floor(math.min(MAX_BUDGET, math.max(BUDGET, bytes)))
+    end
+    return budget
+end
+
+function Comm.GetBudget()
+    return budget
+end
+
 -- False while paused, or when one more full message would go over the budget, the messages still queued included
 -- (a session queues DIFF, WANT and records one after another, each checked before the earlier ones went out).
 -- bytes: a message about to be sent (its part headers come on top), so it goes out whole.
 function Comm.CanSend(bytes)
     return Enabled() and not Comm.GetPause()
-        and Comm.GetTraffic() + queuedBytes + math.ceil((bytes or 0) * 1.1) + MAX_MESSAGE <= BUDGET
+        and Comm.GetTraffic() + queuedBytes + math.ceil((bytes or 0) * 1.1) + MAX_MESSAGE <= budget
 end
 
 ---------------------------------------------------------------------------
@@ -277,7 +297,7 @@ local function Deliver(message)
     -- made once per message, at its first part, so a message never goes out in part.
     local whole = message.whole
     if whole.allowed == nil then
-        whole.allowed = message.essential or Comm.GetTraffic() + MAX_MESSAGE <= BUDGET
+        whole.allowed = message.essential or Comm.GetTraffic() + MAX_MESSAGE <= budget
     end
     if not whole.allowed then
         return
@@ -577,7 +597,7 @@ function Comm.Describe()
     table.sort(out)
     return {
         ("transport: pause %s, traffic %d of %d bytes in the last hour, queue %d (%d bytes)"):format(
-            tostring(Comm.GetPause() or "none"), Comm.GetTraffic(), BUDGET, #queue, queuedBytes),
+            tostring(Comm.GetPause() or "none"), Comm.GetTraffic(), budget, #queue, queuedBytes),
         "send results: " .. (#codes > 0 and table.concat(codes, " ") or "none"),
         ("back-off: throttle %s s, lockdown %s s"):format(tostring(throttleBackoff or 0),
             tostring(lockdownBackoff or 0)),

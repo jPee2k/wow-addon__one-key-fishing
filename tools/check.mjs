@@ -4,13 +4,14 @@
 //   private tables stay in their folder, test files name their subject, the addon folder holds only packaged
 //   files, the third-party libraries under Libs/ (only their packager keyword rule of the code rules), the repository root is packaged or ignored in .pkgmeta, TOC file list, locale keys, the version in
 //   package.json vs CHANGELOG.md, every slash command in the player manual, and no Cyrillic in the docs.
+//   Collect/ (collection mode, spec 045) is held to the addon's code rules and kept out of every package.
 import fs from "node:fs";
 import path from "node:path";
 import luaparse from "luaparse";
 import { ADDON, ROOT, ADDON_DIR, TOC, ADDON_EXTRAS, ROOT_EXTRAS, ADDON_FOLDERS, LOCALES_DIR, BASE_LOCALE, SEED_FILE,
   COMMANDS_FILE, LAYERS, ENTRY_LAYERS, FRAMES_OUTSIDE_UI, MAX_LINE_LENGTH, findMarkers, gameDataProblems, markerVerdict,
   MEDIA_DIR, mediaFiles, mediaProblems, isLibsFile, libsExtras, libsFiles, libsProblems, parseToc, privateProblems,
-  testNameProblem }
+  testNameProblem, COLLECT_DIR, collectMissing, collectProblems, collectTextProblems, localeKeys }
   from "./addon.mjs";
 import { MAX_SEED_BYTES, seedProblems } from "./harvest.mjs";
 
@@ -35,7 +36,9 @@ const rel = (file) => path.relative(ROOT, file).split(path.sep).join("/");
 // Path inside the addon folder, as the TOC writes it.
 const relAddon = (file) => path.relative(ADDON_DIR, file).split(path.sep).join("/");
 const inAddon = (file) => rel(file).startsWith(`${ADDON}/`);
-// The Lua tests and their stubs (npm test) are the only Lua files allowed outside the addon folder.
+// Collection mode (spec 045): addon code that no package holds, above every layer. It may make frames.
+const inCollect = (file) => rel(file).startsWith(`${COLLECT_DIR}/`);
+// The Lua tests and their stubs (npm test) are the only other Lua files allowed outside the addon folder.
 const inTests = (file) => rel(file).startsWith("tests/");
 // The third-party libraries (constitution 1.8.0, tools/addon.mjs LIBS_DIR): unchanged copies, so of the code rules only
 // the packager keyword rule applies to them.
@@ -74,7 +77,15 @@ const files = walk(ROOT);
 const luaFiles = files.filter((file) => file.endsWith(".lua") && inAddon(file));
 // The addon's own Lua files: every rule below; the libraries' only the packager keyword rule (and the TOC).
 const ownLuaFiles = luaFiles.filter((file) => !inLibs(file));
-for (const file of files.filter((f) => f.endsWith(".lua") && !inAddon(f) && !inTests(f))) {
+const collectLuaFiles = files.filter((file) => file.endsWith(".lua") && inCollect(file));
+try {
+  for (const file of collectMissing()) {
+    problem(`${COLLECT_DIR}/${file}`, "missing (the set of collection mode: tools/addon.mjs)");
+  }
+} catch (error) {
+  problem(COLLECT_DIR, error.message);
+}
+for (const file of files.filter((f) => f.endsWith(".lua") && !inAddon(f) && !inCollect(f) && !inTests(f))) {
   problem(rel(file), `Lua file outside ${ADDON}/`);
 }
 const declared = declaredGlobals();
@@ -116,7 +127,7 @@ function parseLua(file) {
       problem(`${rel(file)}:${i + 1}`, `line is ${line.length} characters long (max ${MAX_LINE_LENGTH})`);
     }
   });
-  if (inAddon(file)) {
+  if (inAddon(file) || inCollect(file)) {
     checkPackagerKeywords(file, lines);
     checkFontPaths(file, lines);
   }
@@ -133,7 +144,7 @@ let seedAst = null;
 for (const file of luaFiles.filter(inLibs)) {
   checkPackagerKeywords(file, fs.readFileSync(file, "utf8").split(/\r?\n/));
 }
-for (const file of ownLuaFiles) {
+for (const file of [...ownLuaFiles, ...collectLuaFiles]) {
   const ast = parseLua(file);
   if (file === seedPath) {
     seedAst = ast;
@@ -166,8 +177,8 @@ for (const file of files.filter((f) => f.endsWith(".xml") && inAddon(f))) {
 // which the game shows in the addon list in the client's language; and the data files in GameData/ may hold
 // official game names per client language (NPC names) in their string literals, while their code, keys and
 // comments stay ASCII.
-const isTranslation = (file) =>
-  inAddon(file) && relAddon(file).startsWith(`${LOCALES_DIR}/`) && relAddon(file) !== BASE_LOCALE;
+const isTranslation = (file) => [ADDON, COLLECT_DIR].some((folder) =>
+  rel(file).startsWith(`${folder}/${LOCALES_DIR}/`) && rel(file) !== `${folder}/${BASE_LOCALE}`);
 const isGameData = (file) => inAddon(file) && relAddon(file).startsWith("GameData/");
 const TRANSLATED_TOC_FIELDS = ["Notes", "Category"];
 const TRANSLATED_TOC_LINE = new RegExp(`^##\\s*(?:${TRANSLATED_TOC_FIELDS.join("|")})-[a-z]{2}[A-Z]{2}\\s*:`);
@@ -336,16 +347,26 @@ for (const [file, source] of sources) {
 }
 
 // A module's private table is read only by the files of its own folder (and by the tests).
-const folderOfModule = (name) => definedIn.has(name) ? relAddon(definedIn.get(name).file).split("/")[0] : undefined;
+const folderOfModule = (name) => {
+  if (name === COLLECT_DIR) {
+    return COLLECT_DIR; // ns.Collect
+  }
+  return definedIn.has(name) ? relAddon(definedIn.get(name).file).split("/")[0] : undefined;
+};
 for (const [file, source] of sources) {
   for (const found of privateProblems(source, relAddon(file).split("/")[0], folderOfModule)) {
+    problem(`${rel(file)}:${found.line}`, found.message);
+  }
+}
+for (const file of collectLuaFiles) {
+  for (const found of privateProblems(fs.readFileSync(file, "utf8"), COLLECT_DIR, folderOfModule)) {
     problem(`${rel(file)}:${found.line}`, found.message);
   }
 }
 
 // Test files name their subject, not a module of their area (tools/addon.mjs testNameProblem).
 const moduleFiles = (folder) => {
-  const dir = path.join(ADDON_DIR, folder);
+  const dir = path.join(folder === COLLECT_DIR ? ROOT : ADDON_DIR, folder);
   return fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith(".lua")).map((f) => f.slice(0, -4)) : [];
 };
 for (const file of files.filter((f) => f.endsWith("_test.lua") && inTests(f))) {
@@ -357,8 +378,7 @@ for (const file of files.filter((f) => f.endsWith("_test.lua") && inTests(f))) {
 
 // Locales: every L["..."] used in the code is listed in enUS.lua, and every listed key is used.
 // Other locales may only translate keys that exist in enUS.lua.
-const L_KEY = /\bL\["((?:[^"\\]|\\.)*)"\]/g;
-const keysIn = (file) => new Set([...fs.readFileSync(file, "utf8").matchAll(L_KEY)].map((m) => m[1]));
+const keysIn = (file) => localeKeys(fs.readFileSync(file, "utf8"));
 const baseLocale = path.join(ADDON_DIR, BASE_LOCALE);
 const baseName = rel(baseLocale);
 const isLocale = (file) => relAddon(file).startsWith(`${LOCALES_DIR}/`);
@@ -387,6 +407,21 @@ if (!fs.existsSync(baseLocale)) {
       }
     }
   }
+  const relCollect = (file) => rel(file).slice(COLLECT_DIR.length + 1);
+  const texts = Object.fromEntries(collectLuaFiles.map((file) => [relCollect(file), fs.readFileSync(file, "utf8")]));
+  for (const found of collectTextProblems(texts, baseKeys)) {
+    problem(found.file, found.message);
+  }
+}
+
+// Collection mode stays out of every package (spec 045, FR-003).
+for (const found of collectProblems({
+  tocFiles: fs.existsSync(tocPath) ? parseToc(fs.readFileSync(tocPath, "utf8")).files : [],
+  addonFiles: files.filter(inAddon).map(relAddon),
+  ignored,
+  sources: Object.fromEntries([...sources].map(([file, text]) => [relAddon(file), text])),
+})) {
+  problem(found.file, found.message);
 }
 
 // The bundled seed (written by npm run harvest; the format is defined in tools/harvest.mjs). It is always

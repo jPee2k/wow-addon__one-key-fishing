@@ -31,7 +31,9 @@ within the buffer limits, parts nobody asked for dropped, a flooding sender repo
 - Messages over 255 bytes go in parts `<type><sid>#<msg>.<part>.<total> <chunk>` (joined in any order, 64 KB per
   sender, dropped 15 s after the last part).
 - One queue: broadcasts 2 s apart, whispers 0.5 s, 50 KB per hour (`Comm.BUDGET`; `CanSend` counts the queued
-  bytes too; above it only `BYE`).
+  bytes too; above it only `BYE`). `Comm.SetBudget(bytes)` sets the budget in force, from `Comm.BUDGET` to four times it
+  (`Comm.GetBudget()`; nil: the ordinary one); only the session rules call it (below). The receiving limits
+  (`Share.MESSAGE_LIMIT`, `PART_FLOOD_LIMIT`) come from `Comm.BUDGET` and never move.
 - Every send result is read:
   - throttle: back-off 2-8 s, under the protocol's 15 s timeouts;
   - `AddOnMessageLockdown`: pause 60 s-15 min;
@@ -293,15 +295,21 @@ hides it by `Share.NOTICE_POPUP` when a setting on the page counts as reading it
 ### Session rules and status lines (spec 027, extension points)
 
 - Each node has `rules` (`P.DefaultRules()`: `gap` 120 s = `SESSION_GAP`, `strangerChance` nil = the formula
-  `min(1, CHANNEL_TARGET / H)`, `offerOthers` true). `ShareNode.lua` reads `self.rules.gap` where it read `SESSION_GAP`;
-  `ShareProtocol.lua` reads the chance for a stranger's channel `HELLO`, and with `offerOthers == false` answers a
-  `WANT` with the own units only (the summary still lists every unit, so peers send nothing back that is held).
+  `min(1, CHANNEL_TARGET / H)`, `offerOthers` true, `budget` = `Comm.BUDGET`). `ShareNode.lua` reads `self.rules.gap` where it read `SESSION_GAP`;
+  `ShareProtocol.lua` reads the chance for a stranger's channel `HELLO`.
+- With `offerOthers == false` (spec 045) a `DIFF` names the units of the own ID only and a `WANT` is answered with them
+  only; the hashes stay over all units. A peer asks for what it sees in the list, so nobody asks for a record that is not
+  given. An own record goes only while half of the budget stays free after it: `Node:HasRoom(bytes)`, asked by
+  `SendRecords` and, for a record held back, by `Idle`, so a peer that lacks only that record gets no session until there
+  is room or either side's data changed.
 - `Share.SetSessionRules(changes)` sets the game node's rules (`gap` at least `P.MIN_SESSION_GAP`, 15 s;
-  `strangerChance` 0..1, `false` for the formula; `offerOthers`), `ResetSessionRules()` and `SessionRules()` (a copy).
-  The pause per peer, the session size, the budget and the flood limits are not rules. `Share.Describe()` lists the
+  `strangerChance` 0..1, `false` for the formula; `offerOthers`; `budget`, handed to `Comm.SetBudget`, which holds its
+  bounds), `ResetSessionRules()` and `SessionRules()` (a copy). The pause per peer, the session size, the pace and the
+  flood limits are not rules. `Share.Describe()` lists the
   rules in force.
 - `Share.AddStatusLine(fn)`: each `fn()` (through `ns.Safe`) adds a line after the addon's own in `/okf share`.
-- Nothing in the addon calls these; they are for code loaded after it (contracts/extension-points.md of spec 027).
+- Nothing in the addon calls these; they are for code loaded after it (contracts/extension-points.md of spec 027), which is
+  collection mode ([collect.md](collect.md), spec 045), in no released package.
 
 ## Exchange/ShareTransfer.lua: import and export
 

@@ -18,6 +18,7 @@ OneKeyFishing/          the addon: exactly what goes into Interface/AddOns
   Media/                the addon's own sound files (.ogg) and textures (Textures/*.tga), no code
   Libs/                 third-party libraries, unchanged copies with their licenses (Libs/README.md)
 tools/                  check, build, install and link scripts (Node.js)
+Collect/                collection mode, an optional part no release holds (docs/architecture/collect.md)
 tests/                  tests of the addon code, run in fengari with WoW API stubs, and Node tests; one folder per area
 seed/                   the contributions behind the bundled catch database (written by npm run harvest)
 docs/                   developer documentation (below)
@@ -43,7 +44,7 @@ The tools need [Node.js](https://nodejs.org/) 18 or newer and work on Windows, m
 | `npm run unlink` | remove that link |
 | `npm run dev` | package the working folder into `dist/` (folder + zip) |
 | `npm run build` | refuse uncommitted changes and open `VERIFY` markers, run the checks and tests, then package the last commit |
-| `npm run install-addon` | `npm run dev`, then copy the package into the game |
+| `npm run install-addon` | `npm run dev`, then copy the package into the game (with `OKF_COLLECT=1` also [collection mode](docs/architecture/collect.md)) |
 
 `link`, `unlink`, `install-addon` and `harvest` need the path of the game's `Interface/AddOns` folder: copy
 `.env.example` to `.env` (not committed) and fill in `WOW_ADDONS_DIR`, or set the same environment variable.

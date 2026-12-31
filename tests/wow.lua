@@ -1,5 +1,5 @@
 -- WoW API stubs and test helpers. tests/run.mjs loads this file before every *_test.lua, in a fresh Lua state,
--- and sets ADDON_DIR and TOC_FILES (the addon's Lua files in TOC order).
+-- and sets ADDON_DIR, TOC_FILES (the addon's Lua files in TOC order) and COLLECT_FILES (collection mode's, spec 045).
 --
 -- The tests run in fengari, which is Lua 5.3; the game runs Lua 5.1. The library parts that only 5.2/5.3 have
 -- are removed below, so code that needs them fails here as in the game. The addon also avoids behaviour that
@@ -88,7 +88,7 @@
 -- The fishing sounds (specs/013-fishing-sounds):
 --   sound_calls                         PlaySoundFile calls, { path, channel } (read; emptied by enter_fishing_mode)
 --   sound_stops                         StopSound calls, { handle, fadeout } (read; emptied by enter_fishing_mode)
---   sound_play_result = false           PlaySoundFile plays nothing and returns false (default: true, a new handle)
+--   sound_play_result = false           PlaySoundFile and PlaySound return false (default: true, a new handle)
 --   loot.items[i][3] = quality          the 5th value of GetLootSlotInfo (the slot's item quality; nil by default)
 --   menu_entries                        the addon's last menu (ns.OpenMenu): { kind, text, isSelected, onClick };
 --                                       menu_entry(text) is the entry with that text; CreateCheckbox and CreateRadio
@@ -1992,7 +1992,7 @@ end
 sound_kits = {}
 function PlaySound(kit)
     table.insert(sound_kits, kit)
-    return true
+    return sound_play_result
 end
 
 function StopSound(handle, fadeout)
@@ -2817,9 +2817,13 @@ function GetBuildInfo()
     return build_version, "70450", "Oct 15 2026", 16001
 end
 
+-- The character's away mark, and the game's logout and exit (collection mode hooks them, spec 045).
+player_away = false
 function UnitIsAFK()
-    return false
+    return player_away
 end
+function Logout() end
+function Quit() end
 
 -- The game's tab helpers (SharedUIPanelTemplates): SetNumTabs, SetTab and TabResize only recorded; SelectTab and
 -- DeselectTab mark a tab (tab.selected).
@@ -3426,13 +3430,17 @@ end
 -- Loads the whole addon in TOC order and logs in: ADDON_LOADED, PLAYER_LOGIN, PLAYER_ENTERING_WORLD.
 -- The tests run on an empty bundled seed, whatever the harvest wrote into SeedData.lua (kept as bundled_seed for the
 -- tests that check it); beforeLogin runs between the files and the login, e.g. to set a test's own seed (ns.SeedData).
-local function LoadAndEnter(beforeLogin, isInitialLogin, isReloadingUi)
+-- collect: with collection mode (Collect/, spec 045), as a copy installed with OKF_COLLECT=1.
+local function LoadAndEnter(beforeLogin, isInitialLogin, isReloadingUi, collect)
     -- Every load starts as a /reload does in the game (spec 038): no library loaded yet, so the TOC's Libs/ load anew
     -- with no tab of any addon (LibStub's NewLibrary of the same minor would keep the old state), and a new auction
     -- house window with its own three tabs.
     LibStub = nil
     new_auction_house()
     load_files(TOC_FILES)
+    if collect then
+        load_files(COLLECT_FILES)
+    end
     bundled_seed = ns.SeedData
     ns.SeedData = { epoch = 0, built = "", build = "", absorbed = {}, resets = {}, cells = {} }
     if beforeLogin then
@@ -3456,13 +3464,17 @@ function load_addon(beforeLogin)
     LoadAndEnter(beforeLogin, true, false)
 end
 
+function load_addon_with_collect(beforeLogin)
+    LoadAndEnter(beforeLogin, true, false, true)
+end
+
 -- A login or a /reload with the given saved data (spec 015): db and charDB become OneKeyFishingDB and
 -- OneKeyFishingCharDB (nil: a character or an account never seen), then the load as load_addon, entering the world
 -- as a real login (isInitialLogin) or a /reload (isReloadingUi), and the one second that Fishing/Mode.lua waits
--- before it resumes the mode (RESUME_DELAY).
-function login_with(db, charDB, isInitialLogin, isReloadingUi)
+-- before it resumes the mode (RESUME_DELAY). collect: with collection mode, as load_addon_with_collect.
+function login_with(db, charDB, isInitialLogin, isReloadingUi, collect)
     OneKeyFishingDB, OneKeyFishingCharDB = db, charDB
-    LoadAndEnter(nil, isInitialLogin, isReloadingUi)
+    LoadAndEnter(nil, isInitialLogin, isReloadingUi, collect)
     advance(1)
 end
 
@@ -3510,7 +3522,9 @@ local NIL_GAME_DATA = { player_map_id = true, player_map_position = true, fishin
     -- Another addon's global: nil while that addon is not loaded, as in the game (spec 031: Prices.AuctionatorStatus).
     Auctionator = true,
     -- The library stub's global: nil until the first LibStub.lua loads (spec 038, the addon's Libs/).
-    LibStub = true }
+    LibStub = true,
+    -- A game without it: the call of collection mode's reminder is guarded (spec 045).
+    FlashClientIcon = true }
 setmetatable(_G, {
     __index = function(_, key)
         if key == "utf8" or NIL_GAME_DATA[key] or (type(key) == "string" and key:find("^OneKeyFishing")) then

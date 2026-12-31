@@ -73,6 +73,8 @@ read_globals = {
     "JoinTemporaryChannel", "LeaveChannelByName", "GetChannelName", "GetChannelList",
     "SetChannelPassword", "DisplayChannelOwner",
     "CaseAccentInsensitiveParse", "strcmputf8i",
+    -- Collection mode (Collect/, spec 045)
+    "FlashClientIcon",
 
     -- Constants
     "WOW_PROJECT_ID", "DECIMAL_SEPERATOR",

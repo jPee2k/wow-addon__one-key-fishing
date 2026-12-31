@@ -815,8 +815,9 @@ P.HashSlice, P.HASH_START = HashSlice, HASH_START
 P.CleanCell = CleanCell -- for the tests: the copy of a cell a stored record keeps
 P.encoded, P.ENCODE_CACHE_RECORDS = encoded, ENCODE_CACHE_RECORDS -- for the tests
 -- A node's session rules (specs/027-import-export research R7, contracts/extension-points.md): the defaults are the
--- constants above; Share.SetSessionRules (ShareGame.lua) changes the game node's, within these clamps.
+-- constants above; Share.SetSessionRules (ShareGame.lua) changes the game node's, within these clamps (the budget's
+-- are Comm.SetBudget's).
 P.MIN_SESSION_GAP = 15 -- the floor of a session rule's gap; one session at a time and the pause per peer still hold
 function P.DefaultRules()
-    return { gap = SESSION_GAP, strangerChance = nil, offerOthers = true }
+    return { gap = SESSION_GAP, strangerChance = nil, offerOthers = true, budget = ns.Comm.BUDGET }
 end

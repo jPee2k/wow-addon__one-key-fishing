@@ -8,7 +8,8 @@ rules that always apply and maps to the details; read the linked document before
 OneKeyFishing is a World of Warcraft addon for **WoW Forever** (Interface `16001`, build 1.60.1,
 `WOW_PROJECT_ID = 18`), published under the MIT license. The Forever client runs the modern (Mainline) API, not
 the Classic one. The addon lives in `OneKeyFishing/` (exactly what goes into `Interface/AddOns`, the player manual
-`README.md` included); `tools/`, `tests/`, `docs/`, `specs/` and project files stay in the repository root. Paths
+`README.md` included); `tools/`, `tests/`, `docs/`, `specs/` and project files stay in the repository root, and so does
+`Collect/` (collection mode, spec 045), addon code that no release holds. Paths
 such as `Core/Core.lua` or `Locales/enUS.lua` are inside `OneKeyFishing/`, which holds one folder per area
 (layout in [docs/development.md](docs/development.md)).
 
@@ -73,7 +74,8 @@ such as `Core/Core.lua` or `Locales/enUS.lua` are inside `OneKeyFishing/`, which
   Tests run in fengari (Lua 5.3), the game is 5.1: keep the addon free of 5.1/5.3 differences.
 - `npm run dev` (package the working folder), `npm run build` (package the last commit; refuses uncommitted
   changes and `VERIFY` markers; `npm run build -- --force`, or a release tag whose message says `--force`, ships
-  open markers with a warning, the author's choice only), `npm run link` / `unlink`, `npm run install-addon`, `npm run harvest` (the
+  open markers with a warning, the author's choice only), `npm run link` / `unlink`, `npm run install-addon` (with `OKF_COLLECT=1` in `.env` it adds
+  collection mode to the installed copy, never to `dist/`), `npm run harvest` (the
   bundled seed and its contest map), `npm run textures` (the textures of `Media/Textures/`, spec 025), `npm run sounds` (the volume steps of the sound files, needs ffmpeg). Details:
   [docs/development.md](docs/development.md).
 - A new file or a TOC change needs a game restart, not just `/reload`.
@@ -102,6 +104,8 @@ area, the same areas as `docs/architecture/` and `tests/`. The layers, the rule 
 | 3 View | `UI/` | everything |
 
 `Core/Commands.lua` is the entry that may open a window; `Core/Debug.lua` reads every module but the UI.
+`Collect/` (constitution 1.11.0, spec 045) is above every layer: it may use everything, make frames and add its command to
+`ns.COMMANDS`, and no file of the addon names it (`npm run check`). A feature for players is never built that way.
 `npm run check` enforces the rule and allows `CreateFrame` outside `UI/` only where `tools/addon.mjs` lists it.
 **Every new feature is built inside this architecture**: its data and rules in a module of layer 1 or 2 (a new
 folder only for a new area, with its document in `docs/architecture/` and its folder in `tests/`), its frames in
@@ -139,6 +143,7 @@ folder only for a new area, with its document in `docs/architecture/` and its fo
 | `Core/Debug.lua` | the `/okf debug` report | [core.md](docs/architecture/core.md) |
 | `UI/Settings.lua`, `UI/TransferPage.lua`, `UI/ContestSettings.lua`, `UI/ItemHooks.lua`, `UI/Minimap.lua` | settings pages (`SettingsUI.AddPage` for pages of other files; "Notifications", spec 034), the "Import and export" page (spec 027), the "Extravaganza" page (spec 025, the last one), item hooks and tooltips (Alt+Click with the left button, its switch `settings.gearAltClick` on the "Fishing gear" page, spec 039), the minimap button | [ui.md](docs/architecture/ui.md) |
 | `Core/Commands.lua` (last) | `ns.COMMANDS`: every slash command, sorted, English descriptions | [core.md](docs/architecture/core.md) |
+| `Collect/Locales/*.lua`, `Collect/Mode.lua`, `Collect/Reminder.lua`, `Collect/Page.lua` (repository root, in no release; after `Core/Commands.lua` in a copy installed with `OKF_COLLECT=1`) | collection mode (`ns.Collect`, spec 045): the exchange gathers faster for a set time; the call before the game's logout for inactivity (it only calls, never acts) and the sound settings it holds; its page and menu entry | [collect.md](docs/architecture/collect.md) |
 
 Cross-module rules:
 
@@ -148,12 +153,15 @@ Cross-module rules:
 - Everything fishing mode changes (CVars, gear, camera) is stored in the character DB *before* it is changed; the
   "Sound effects" rows the player changed by hand survive a `/reload` in its `resumeOwned`; what is restored when is
   in constitution Principle III and [fishing-mode.md](docs/architecture/fishing-mode.md).
-- Slash commands are declared only in `Core/Commands.lua`; modules register none.
+- Slash commands are declared only in `Core/Commands.lua`; modules register none (the one exception: `Collect/Mode.lua`
+  adds `/okf collect` to `ns.COMMANDS`).
 - The layers (table above): a lower layer never names a UI module; the UI listens to messages and calls module
   functions. `npm run check` reports a break.
 - Sharing is switched by `Share.SetEnabled`, never by a direct write of `settings.shareDB` (it fires
   `SHARED_DATA_CHANGED`, which drops cached views). The public channel likewise by `Channel.SetEnabled`, never by a
-  write of `settings.shareChannel` (it joins or leaves at once). The fishing sounds by `Sound.SetEnabled`, never by a
+  write of `settings.shareChannel` (it joins or leaves at once). The hourly send budget is raised only by the session rule
+  `budget` (`Share.SetSessionRules`, spec 045), never by a call of `Comm.SetBudget` outside `Exchange/`; `Comm.BUDGET`
+  stays the ordinary one, because the receiving limits come from it. The fishing sounds by `Sound.SetEnabled`, never by a
   write of `settings.fishingSounds` (it stops the sounds and fires `SETTINGS_CHANGED`). The warning sound by
   `Sound.SetWarningEnabled`, never by a write of `settings.warningSound` (it fires `SETTINGS_CHANGED`, spec 034).
   The kind choice of the catch lists by `Catalog.SetKindShown`, never by a write of `settings.hiddenKinds` (it fires `SETTINGS_CHANGED`). The order
@@ -234,7 +242,7 @@ Cross-module rules:
   (`UI/StatsFrame.lua`): both are built at their first show (spec 044), so no other code may count on their widgets.
 - Extension points for code loaded after the addon (spec 027, `contracts/extension-points.md`): `Share.SetSessionRules`
   / `ResetSessionRules` / `SessionRules`, `Share.AddStatusLine`, `Debug.AddSection`, `ns.MinimapMenu.AddEntries`,
-  `SettingsUI.AddPage`. The addon itself sets no session rule; with none used, nothing changes.
+  `SettingsUI.AddPage`. The addon itself sets no session rule; with none used, nothing changes. `Collect/` uses them all.
 - The auction scan's items beyond the own catches come from `CatchDB.ScanItems` through `Auction.SetItemSource`
   (set by `CatchDB/Views.lua`); `Catch/Auction.lua` names no module of layer 2.
 - The catalog follows the data through `CatchDB.MapStamp` (and `GetStampVersion`), not through a message; it sends

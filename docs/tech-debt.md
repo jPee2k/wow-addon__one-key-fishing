@@ -17,6 +17,10 @@ spec 011, and batches 5, 7, 8, 9 and 10 by spec 012, on `002-shared-db` (release
 
 ## Open items
 
+- **The away mark as a secret value** (low, found by spec 045). `ShouldTimerRun` in `Catch/Stats.lua` tests
+  `UnitIsAFK("player")` without `ns.IsSecret`. In the chat lockdown (a boss fight in an instance) the answer is a secret
+  value, and testing it raises an error; it takes fishing mode on and "pause while away" on there. Direction: count a
+  secret answer as not away, as `Collect/Reminder.lua` does, with a test.
 - **Escape closes the addon's menu and the window behind it at once** (low, spec 029 review). The addon's own menu
   (`ns.OpenMenu`, `UI/Widgets.lua`) is in `UISpecialFrames`, and the game hides every shown frame of that list on one
   Escape, the statistics window or the Settings panel included; the game's menus took the first Escape for

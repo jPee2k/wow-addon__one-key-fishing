@@ -164,9 +164,10 @@ end
 -- Extension points (specs/027-import-export, contracts/extension-points.md)
 ---------------------------------------------------------------------------
 -- Sets any of the game node's session rules: gap (seconds between session starts, at least P.MIN_SESSION_GAP),
--- strangerChance (0..1 for a stranger's channel HELLO; false for the default formula) and offerOthers (false: a
--- WANT is answered with the own units only). The pause per peer, the session size, the budget and the flood limits
--- stay as they are.
+-- strangerChance (0..1 for a stranger's channel HELLO; false for the default formula), offerOthers (false: only the own
+-- units are listed in a DIFF and given, and given only while half of the budget stays free, Node:HasRoom) and budget
+-- (bytes sent an hour, within the bounds of Comm.SetBudget). The pause per peer, the session size, the pace and the
+-- flood limits stay as they are.
 function Share.SetSessionRules(changes)
     if type(changes) ~= "table" then
         return
@@ -182,16 +183,21 @@ function Share.SetSessionRules(changes)
     if type(changes.offerOthers) == "boolean" then
         rules.offerOthers = changes.offerOthers
     end
+    if type(changes.budget) == "number" then
+        rules.budget = ns.Comm.SetBudget(changes.budget)
+    end
 end
 
 function Share.ResetSessionRules()
     local defaults = P.DefaultRules()
     rules.gap, rules.strangerChance, rules.offerOthers = defaults.gap, defaults.strangerChance, defaults.offerOthers
+    rules.budget = ns.Comm.SetBudget(defaults.budget)
 end
 
 -- A copy of the game node's session rules.
 function Share.SessionRules()
-    return { gap = rules.gap, strangerChance = rules.strangerChance, offerOthers = rules.offerOthers }
+    return { gap = rules.gap, strangerChance = rules.strangerChance, offerOthers = rules.offerOthers,
+        budget = rules.budget }
 end
 
 -- fn() returns a line for /okf share (after the addon's own lines) or nil.
@@ -447,8 +453,9 @@ end
 -- The session rules in force, for /okf debug.
 local function RulesLine()
     local rules = Share.SessionRules()
-    return ("session rules: gap %d s, stranger chance %s, offer others %s"):format(rules.gap,
-        rules.strangerChance and ("%.2f"):format(rules.strangerChance) or "default", tostring(rules.offerOthers))
+    return ("session rules: gap %d s, stranger chance %s, offer others %s, budget %d bytes an hour"):format(rules.gap,
+        rules.strangerChance and ("%.2f"):format(rules.strangerChance) or "default", tostring(rules.offerOthers),
+        rules.budget)
 end
 
 -- English lines for /okf debug (FR-023): no anonymous ID, no names.

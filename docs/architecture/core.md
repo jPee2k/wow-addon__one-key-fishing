@@ -20,6 +20,7 @@ frame.
 | 1 Game | `Fishing/`, `Catch/`, `Pools/` (spec 040, [pools.md](pools.md)): the game's state and actions | layers 0-1 |
 | 2 Data | `CatchDB/`, `Exchange/`, `Catalog/`: the catch data, its exchange and index | layers 0-2 |
 | 3 View | `UI/`: every frame | everything |
+| above, never released | `Collect/` in the repository root (constitution 1.11.0, spec 045, [collect.md](collect.md)): only in a copy installed with `OKF_COLLECT=1` | everything; no file of the addon names it |
 
 - Entries: `Core/Commands.lua` is the one place a command opens a window (it sees everything); `Core/Debug.lua`
   reads every module but the UI and returns text that `Commands.lua` shows.
@@ -185,6 +186,7 @@ new field only needs a default.
 | `scanGuard` | `{ version, items }`: the items the auction house did not answer for, itemID -> `"own"`, `"bundled"` or `"shared"`; emptied when the addon runs as another version (spec 018) | Auction.lua |
 | `fishedItems` | itemID -> true for everything ever looted from fishing | Fishing/Bags.lua |
 | `minimapAngle`, `indicatorPos` | the positions of the minimap button and the indicator | UI/Minimap.lua, UI/Indicator.lua |
+| `collect` | collection mode (spec 045, [collect.md](collect.md)); only a copy installed with it writes the field, the addon neither reads nor changes it | Collect/Mode.lua, Collect/Reminder.lua |
 | `toastPos` | the toasts' place (spec 034): `{ point, relativePoint, x, y }` on `UIParent`, nil (or a value of another shape) for the default `TOP` at `TOP 0 -220`; written by a drop in the placement mode, cleared by "Reset" | UI/Toast.lua |
 | `contest` | spec 025: `{ [realm] = { id, shown = { [notice] = true } } }`, the Extravaganza's notices given or dropped for the contest `id` (its scheduled start in the realm's wall time), per realm (realms in other time zones hold the same Sunday's contest at other hours, and may be on another week's); replaced when the contest changes ([contest.md](contest.md)) | Contest/Notices.lua through `Contest.private.State` |
 | `pools` | spec 040 ([pools.md](pools.md)): `names[locale][folded name]` (the names this client learned or is learning: `{ name, ids, v, last, learned, other, spots }`), `points[uiMapID]` (the own pool points: `{ x, y, mask, n, known }`) | Pools/Knowledge.lua, Pools/Hover.lua |

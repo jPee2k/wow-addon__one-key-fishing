@@ -12,7 +12,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { ADDON_DIR, TOC, parseToc } from "../tools/addon.mjs";
+import { ADDON_DIR, COLLECT_DIR, TOC, collectFiles, parseToc } from "../tools/addon.mjs";
 import {
   getGlobalNumber, newState, run, setGlobalList, setGlobalNumber, setGlobalString, setGlobalStringFunction, setLimits,
 } from "./lua.mjs";
@@ -34,6 +34,8 @@ const LIMITS = {
 };
 
 const tocFiles = parseToc(fs.readFileSync(path.join(ADDON_DIR, TOC), "utf8")).files;
+// Collection mode (spec 045): its files in load order, as load_files reads them (relative to the addon folder).
+const collectLuaFiles = collectFiles().map((file) => `../${COLLECT_DIR}/${file}`);
 const stubs = fs.readFileSync(path.join(TESTS_DIR, "wow.lua"), "utf8");
 // Every file under tests/ (any depth), as a path relative to tests/ with forward slashes.
 function walk(dir, prefix = "", out = []) {
@@ -70,6 +72,7 @@ for (const name of testFiles) {
   const limitPassed = setLimits(L, LIMITS);
   setGlobalString(L, "ADDON_DIR", ADDON_DIR.replace(/\\/g, "/"));
   setGlobalList(L, "TOC_FILES", tocFiles);
+  setGlobalList(L, "COLLECT_FILES", collectLuaFiles);
   // read_addon_file("Fishing/Camp.lua"): the text of an addon file, or nil (a test that checks a file's source).
   setGlobalStringFunction(L, "read_addon_file", (file) => {
     const full = path.join(ADDON_DIR, file);
