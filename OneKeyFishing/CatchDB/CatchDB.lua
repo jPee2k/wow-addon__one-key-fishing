@@ -282,7 +282,7 @@ end
 local EMPTY_SEED = { epoch = 0, absorbed = {}, proofs = {}, blocked = {}, resets = {}, cells = {}, pools = {} }
 
 -- Equal { catches, pieces } entries of the seed's items are one table: no code writes into a table of the seed.
--- VERIFY(V132): the game's Lua 5.1 loads SeedData.lua with its shared entries (specs/044-performance/verification.md)
+-- The game's Lua 5.1 loads SeedData.lua in this layout (V132, confirmed 2027-01-02).
 local function Seed()
     local seed = ns.SeedData
     if type(seed) == "table" and type(seed.cells) == "table" then

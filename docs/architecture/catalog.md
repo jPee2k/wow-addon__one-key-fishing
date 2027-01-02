@@ -16,8 +16,9 @@ are settings': `SETTINGS_CHANGED("hiddenKinds")` from `Catalog.SetKindShown` (sp
   turns it into the filter of `"all"` before the key is made ("Camp bonus" below).
 - Every read first brings the index up to date (`Freshen`): nothing to do while no `CatchDB.MapStamp` moved
   (`GetStampVersion` short-cuts the comparison); up to `SYNC_MAPS` (4) changed maps are recomputed by the read that
-  finds them; more go to the job `catalog` (the default index) or `catalog 2` (the other one kept), one map a chunk
-  ([core.md](core.md), "Background work"), while the stale index keeps answering. A tooltip waits for nothing: however few
+  finds them; more go to the job `catalog` (the default index) or `catalog 2` (the other one kept), one map a chunk,
+  a large map in several ([core.md](core.md), "Background work"; `CatchDB.WalkMap`,
+  [catch-db.md](catch-db.md)), while the stale index keeps answering. A tooltip waits for nothing: however few
   maps changed, its read answers from the index as it is and leaves the renewal to the job; a window that finds such a
   small renewal waiting finishes it. The state is `"building"` until a complete index exists, then `"ready"`.
 - An index keeps each map's places (`byMap`) and which maps moved (`touched`), so one changed map makes only the lists of

@@ -136,7 +136,7 @@ end
 
 -- The calendar (research R3): corrects the contest's start and end when the game's calendar lists holiday 301 on its
 -- Sunday; a calendar that does not list it changes nothing. Never in chat lockdown (GetDayEvent's values are secret
--- then), never with SetAbsMonth (the month offset is counted from the month the calendar shows).
+-- then). The month offset is counted from the month the calendar shows.
 -- GetDayEvent lists holiday 301 as HOLIDAY with its realm start and end when weekly holidays are shown (V107).
 local function ReadCalendar()
     local calendar = C_Calendar
@@ -153,13 +153,13 @@ local function ReadCalendar()
         return
     end
     local id = contest.id
-    readFor = id
     local wall = WallTime(contest.sunday * DAY)
     local shown = calendar.GetMonthInfo(0)
     if type(shown) ~= "table" or ns.IsSecret(shown.month) or not (shown.month and shown.year) then
         lastCalendar = "no month"
-        return
+        return -- not read: the next check tries again
     end
+    readFor = id
     local monthOffset = (wall.year * 12 + wall.month) - (shown.year * 12 + shown.month)
     if math.abs(monthOffset) > 1 then
         -- The player pages the calendar far from the contest's month: its events are not loaded there, so the last
@@ -191,11 +191,35 @@ end
 private.ReadCalendar = ReadCalendar
 
 local opened = false -- the calendar was asked for this session
+local placed = false -- its month was looked at once this session (PlaceMonth)
+
+-- Until the player first opens it, the game's calendar stands on November 2004 (seen 2027-01-02), where the contest's
+-- month is not loaded and OpenCalendar does not move it: the addon then puts it on the current month, as the game does
+-- each time its calendar window opens. Once a session, and never under an open calendar window, whose month is the
+-- player's. Without the realm's clock or a readable month yet, the next read tries again.
+local function PlaceMonth()
+    local calendar = C_Calendar
+    if placed or not (calendar and calendar.GetMonthInfo and calendar.SetAbsMonth) or not Clock() then
+        return
+    end
+    local now, shown = C_DateAndTime.GetCurrentCalendarTime(), calendar.GetMonthInfo(0)
+    if type(shown) ~= "table" or ns.IsSecret(shown.month) or not (shown.month and shown.year) then
+        return
+    end
+    placed = true -- before the call, which may bring its event at once
+    if CalendarFrame and CalendarFrame:IsShown() then
+        return
+    end
+    if math.abs((now.year * 12 + now.month) - (shown.year * 12 + shown.month)) > 1 then
+        calendar.SetAbsMonth(now.month, now.year) -- VERIFY(V134): the contest is listed without opening the calendar
+    end
+end
 
 -- The calendar read again when the contest changed since its last read (a session across a Sunday: Notices.lua's
 -- check asks); the game's calendar keeps its month loaded, so no OpenCalendar. Never opened, it has nothing to read.
 function private.ReadCalendarFor(id)
     if opened and readFor ~= id then
+        PlaceMonth()
         ReadCalendar()
         return true
     end
@@ -210,6 +234,7 @@ function Contest.OpenCalendar()
         return
     end
     opened = true
+    PlaceMonth()
     if C_Calendar and C_Calendar.OpenCalendar then
         C_Calendar.OpenCalendar()
     end
@@ -229,6 +254,9 @@ ns.On("SETTINGS_CHANGED", function(key)
     end
 end)
 ns.RegisterEvent("CALENDAR_UPDATE_EVENT_LIST", function()
+    if opened then
+        PlaceMonth()
+    end
     ReadCalendar()
 end)
 

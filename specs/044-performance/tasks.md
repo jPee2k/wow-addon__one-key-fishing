@@ -95,13 +95,14 @@ repository root.
   without pool spots, a city, `/okf debug` for the catalog's build time and longest step), each step with `Noted: ____`,
   and its row in `docs/checklists/README.md`; take the commands from `docs/research/performance-research.md` section 7,
   count every `/run` and `/dump` with a tool (at most 255 characters, a longer one split); run `npm run check`
-- [ ] T005 Hand the baseline steps of T004 to the author, one step per message; write the results into
+- [X] T005 Hand the baseline steps of T004 to the author, one step per message; write the results into
   `docs/checklists/performance.md` and section 3.3 of `docs/research/performance-research.md`. **No addon code changes
   before this is done** (the numbers must be those of 1.12.0). The author's decision of 2026-12-30: the code is written
   now, since the game runs an installed copy of 1.12.0 (compared with the repository: the same files); the baseline is
   taken with that copy before the build is installed (no `npm run install-addon`, no `npm run link` until then). Changed
   by the author on 2026-12-31: spec 045 is installed and used first; the baseline comes after it, with 1.12.0 installed
-  from CurseForge, then the build without collection mode
+  from CurseForge, then the build without collection mode. Changed again on 2027-01-02 (the author left the order to the
+  plan): the baseline with 1.12.0, then the build without the mode (T083, T105), then spec 045's checklist
 
 ---
 
@@ -816,10 +817,10 @@ same numbers.
   `filter_rows_fit_test.lua` (`:148` shows `herePage` by hand: it selects the tab first) and
   `stats_compact_fold_test.lua` (`:61` walks the four pages with `ipairs`, which ends at the first unbuilt one: each
   page is asked by its name, unbuilt or hidden)
-- [ ] T083 [US4] Hand the memory measurement to the author (`docs/checklists/performance.md`, the two memory commands
+- [X] T083 [US4] Hand the memory measurement to the author (`docs/checklists/performance.md`, the two memory commands
   of the research's section 7), one step per message: after a `/reload`, then after a forced collection (the
   measuring command's own, never the addon's). Record the numbers in the checklist
-- [ ] T084 [US4] Only if T083 reads above 20.0 MB: take from the reserve of research R16 in its order, each step with
+- [X] T084 [US4] Not taken: the author accepted the measured memory on 2027-01-02. Only if T083 reads above 20.0 MB: take from the reserve of research R16 in its order, each step with
   its test and a new measurement: the index entries as arrays (0.27 MB); `absorbed` and `proofs` in one flat table (0.3
   MB; the tests that build `absorbed` by hand change). If the number is still above the target after the two, the author
   decides whether the target or the scope moves; record the decision in `research.md` R16 and the spec's SC-005
@@ -891,7 +892,7 @@ the records and links checked at this login.
 - [X] T096 [P] Update `docs/development.md` (`npm run harvest`: the seed's layout with `P`, the reader, the check's
   rules; the tests count calls and do not time) and the header comment of `tools/harvest.mjs`; add the layout note to
   `specs/002-local-catch-db/contracts/seed-data.md` as a pointer to `specs/044-performance/contracts/seed-layout.md`
-- [ ] T097 [P] Update `docs/forever-api.md` with the facts of the research confirmed in game: `C_AddOnProfiler` and
+- [X] T097 [P] Update `docs/forever-api.md` with the facts of the research confirmed in game: `C_AddOnProfiler` and
   its metrics, the counters running since the login and not reset by a `/reload` (2026-12-30),
   `C_Container.GetContainerItemID`, and after the checklist the results of V132 and V133
 - [X] T098 [P] Complete `specs/044-performance/verification.md` (created by T074, V133 added by T080): both rows with
@@ -918,15 +919,17 @@ the records and links checked at this login.
 - [X] T104 `npm run check`, then `npm test`, once, alone, after the final review round; compare with T002 (the new test
   files added; V132 and V133 the only new `VERIFY` markers). One commit after this run passes, only when the author asks
   (constitution V: the full run MUST pass before every commit)
-- [ ] T105 Hand `docs/checklists/performance.md` "After the build" to the author, one step per message (a `/reload`
+- [X] T105 Hand `docs/checklists/performance.md` "After the build" to the author, one step per message (a `/reload`
   loads the changed seed file: no file was added); record each result in the checklist, `verification.md` and
   `docs/forever-api.md`; remove a marker only after the author's confirmation or acceptance (an edit of the addon: the
   rule for code changed after T104 holds)
-- [ ] T106 From the author's `/okf debug` of T105: for a job whose longest chunk is above 3 ms, lower its chunk size
+- [X] T106 From the author's `/okf debug` of T105: for a job whose longest chunk is above 3 ms, lower its chunk size
   (the records, IDs or links per chunk) or cut its chunk (one map's view), with the count test adjusted and run (then
   the rule for code changed after T104: `npm run check` and, before the commit, a new full `npm test`, alone); note a
-  chunk that cannot be cut in `docs/architecture/core.md`
-- [ ] T107 Compare the measured numbers with SC-001 to SC-006 and write them into `spec.md`'s "What is known" as the
+  chunk that cannot be cut in `docs/architecture/core.md`. Built and measured 2027-01-02 (`catalog` 6.18 ms, `pool knowledge` 1.42 ms after it): the report had `catalog`
+  at 36.72 ms and `pool knowledge` at 14.18 ms; one map's sum is cut (`CatchDB.WalkMap` / `StepWalk`), 10 records a chunk
+  for the pools; the list from a sum (`BuildView`, about a sixth of the map's work on the author's data) stays one chunk
+- [X] T107 Compare the measured numbers with SC-001 to SC-006 and write them into `spec.md`'s "What is known" as the
   result (before and after); a target that is missed goes to the author as a decision, with the report's lines that
   explain it
 - [ ] T108 After the checks: the author decides the release ([docs/publishing.md](../../docs/publishing.md))

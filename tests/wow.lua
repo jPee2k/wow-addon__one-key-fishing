@@ -223,7 +223,8 @@
 --   calendar_events["Y-M-D"] = { event, ... }   C_Calendar.GetDayEvent's events of a day (startTime / endTime as
 --                                       { year, month, monthDay, hour, minute }); calendar_view = { month, year }: the
 --                                       calendar's shown month (default the realm's); calendar_opened counts
---                                       C_Calendar.OpenCalendar, calendar_abs_month records SetAbsMonth (read)
+--                                       C_Calendar.OpenCalendar, calendar_abs_month records SetAbsMonth (read),
+--                                       which moves calendar_view
 --   titles_known[titleID] = true        IsTitleKnown
 --   map_world_sizes[mapID] = { w, h }   C_Map.GetMapWorldSize (yards)
 --   minimap_radius = n                  C_Minimap.GetViewRadius (default 233)
@@ -3241,6 +3242,7 @@ C_Calendar = {
     end,
     SetAbsMonth = function(month, year)
         table.insert(calendar_abs_month, { month, year })
+        calendar_view = { month = month, year = year }
     end,
     GetNumDayEvents = function(offset, day)
         local year, month = CalendarMonth(offset)

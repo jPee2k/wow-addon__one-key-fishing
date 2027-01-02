@@ -10,7 +10,7 @@ local CatchDB = ns.CatchDB
 local P = CatchDB.private
 
 local REPORTERS = 3 -- distinct players behind a name or a spot (the catalog's rule of three, NEW_ITEM_REPORTERS)
-local STEP_RECORDS = 50 -- records walked per chunk of the job
+local STEP_RECORDS = 10 -- records walked per chunk of the job
 local REBUILD_DELAY = 2 -- seconds without a change before a rebuild: a sync merges record after record
 local changedAt -- GetTime() of the last change while a rebuild is owed, nil when none is
 

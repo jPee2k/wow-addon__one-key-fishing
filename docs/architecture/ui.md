@@ -18,7 +18,7 @@ and writes its text once a second (spec 044).
 ## Settings
 
 - Canvas pages built from plain widgets, not the Settings setting-type API.
-- A page is built at its first show (spec 044, `VERIFY(V133)`): `SettingsUI.CreatePage(build)` gives an empty hidden frame
+- A page is built at its first show (spec 044, V133): `SettingsUI.CreatePage(build)` gives an empty hidden frame
   for the game's registration; its first `OnShow` runs `build(page)`, which makes the widgets, registers what they follow
   and returns the function every `OnShow` runs, the first one included. So a message reaches only a built page, and a
   widget made there gets no `OnShow` of its own that time: `CreateCheckbox` sets its value where it makes the box. The

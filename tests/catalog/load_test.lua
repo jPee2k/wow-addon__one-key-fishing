@@ -57,11 +57,12 @@ ns.Fire("SHARED_DATA_CHANGED")
 local Catalog, CatchDB = ns.Catalog, ns.CatchDB
 local ALL = { range = "all", source = "all", water = "all" }
 
-test("the default index builds in steps of one map", function()
+test("the default index builds in chunks of one map's walk", function()
     advance(10)
     local report = table.concat(Catalog.Describe(), "\n")
     assert(report:find("index all|all|all|all|-: ready, stale false, 150 maps, 60 items", 1, true), report)
-    eq(tonumber(report:match("this build (%d+) steps of at most 1 map")), MAPS + 1, "the maps, then the lists")
+    eq(tonumber(report:match("this build (%d+) steps of at most 1 map")), MAPS * 7 + 1,
+        "about 167 cells and 133 reports a map in seven chunks, then the lists")
     eq(#Catalog.Items(ALL), 60, "items")
 end)
 

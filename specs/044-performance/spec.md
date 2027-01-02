@@ -15,6 +15,22 @@ named there A1 to A8, L1 to L7, F1 to F8, X1 to X5; this spec refers to them by 
 
 ## What is known
 
+**The result** (2027-01-02, the author's client, 542 to 551 stored records; 1.12.0 measured again the same day;
+`docs/checklists/performance.md`):
+
+| | 1.12.0 | This version | Target |
+|---|---|---|---|
+| SC-001, records checked again at a login | 180 (2026-12-30) | 0 | 0: met |
+| SC-002, a `/reload` and two quiet minutes, moments over 1 / 10 ms | 663 / 8 (2026-12-30) | 25 / 4 | 150 / 4: met |
+| SC-003, fishing, moments over 5 / 10 ms | 16 / 9 (2026-12-30) | 12 / 2 in 21 casts; 4 / 0 in 9 casts after T106, in a city | 8 / 3: met after T106, in half the time |
+| SC-004, the worst moment | 45.65 ms (2026-12-30) | 31.33 ms, outside fishing | 25: missed, accepted |
+| SC-005, the memory once collected | 25,775 KB | 22,945 KB, 2.8 MB less with the larger store | 20.0 MB, set for 446 records: accepted |
+| SC-006, standing in Stranglethorn, both map layers on | 0.075 ms a frame | 0.010 ms, no moment over 1 ms | within 0.01 ms: met |
+
+The author accepted the two open numbers on 2027-01-02: the long moments come at the login and from rare commands such
+as `/okf debug`, not from fishing.
+
+
 Measured in the author's client on 2026-12-30 (version 1.12.0; 446 stored records of other players, sharing on):
 
 - **Memory**: 35.6 MB right after a `/reload`, 22.6 MB once the game has collected what the loading left behind. So

@@ -31,7 +31,8 @@ functions. A file an update adds loads only after a game restart, so every UI re
   saving change on the contest's Sunday (about 2:00) the countdown and the day-before notice can be an hour off; the
   start notice and the phases are right once the clock has changed.
 - The calendar's correction (research R3, `VERIFY(V107)`): `Contest.OpenCalendar()` asks the game for the month
-  (`C_Calendar.OpenCalendar`) once a session, at the login or its switch when the helper is on, else when the player opens
+  (`C_Calendar.OpenCalendar`) once a session, after `PlaceMonth` put the game's calendar on the current month when it stands
+  elsewhere (November 2004 until the player first opens it, `VERIFY(V134)`; never under an open calendar window), at the login or its switch when the helper is on, else when the player opens
   the contest window; until then the schedule is the clock's (spec 044). On `CALENDAR_UPDATE_EVENT_LIST` and at `Contest.Check()` for a contest new to the session
   (`private.ReadCalendarFor`), the contest Sunday's day events are read; holiday 301 of type `HOLIDAY` replaces the
   start and the end of that contest (`corrections[id]`, kept in the realm's wall time and turned into epochs with the

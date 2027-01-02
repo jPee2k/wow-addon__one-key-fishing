@@ -149,7 +149,8 @@ The one place where the addon spends frame time on work nobody waits for
 - A chunk runs through `ns.Safe(name, step)`: an error ends its job only.
 - A job aims at about 1 ms a chunk, holds no budget and no `C_Timer.After(0)` of its own, touches no frame and nothing
   protected. "In progress" is `Work.IsActive(name)`, never a flag only the last chunk clears, so an error leaves no
-  module waiting. A chunk that cannot be cut (one map's view) shows as its job's longest.
+  module waiting. A chunk that cannot be cut (the making of one map's list from its
+  sum) shows as its job's longest.
 - Not jobs: a defer to the next frame, and the two pacers of requests to the game (the catalog's item names, the
   receipt's item data), which count requests, not time.
 
@@ -159,10 +160,10 @@ The one place where the addon spends frame time on work nobody waits for
 | `merge` | `Exchange/ShareProtocol.lua` (through `env.work`) | a record's decode and check, 4 links, or its store |
 | `import`, `export` | `Exchange/ShareTransfer.lua` (through `env.work`) | one record, 4 links, or 16 KB of the checksum |
 | `others index` | `CatchDB/Index.lua` | 25 stored records |
-| `pool knowledge` | `CatchDB/Pools.lua` | 50 stored records |
+| `pool knowledge` | `CatchDB/Pools.lua` | 10 stored records |
 | `marks`, `proof gap` | `CatchDB/CatchDB.lua` | 4 links of the own chain |
 | `areas` | `CatchDB/CatchDB.lua` | 2,000 area IDs |
-| `catalog`, `catalog 2` | `Catalog/Catalog.lua` | one map's view |
+| `catalog`, `catalog 2` | `Catalog/Catalog.lua` | one map's view; of a large map about 30 of its cells, then its view |
 | `best places` | `Catalog/BestPlaces.lua` | one map of a ranking |
 
 The dispatcher also keeps the longest dispatch of one game event to all its handlers (two clock reads an event), the

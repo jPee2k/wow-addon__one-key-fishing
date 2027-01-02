@@ -101,7 +101,7 @@ local function Shared(fn)
     return got
 end
 
-test("the pool knowledge is built by its job, 50 records a chunk, with the tables of 1.12.0", function()
+test("the pool knowledge is built by its job, 10 records a chunk, with the tables of 1.12.0", function()
     Report(120)
     local chunks = ns.Work.Numbers("pool knowledge").chunks
     local got = Shared(function()
@@ -110,7 +110,7 @@ test("the pool knowledge is built by its job, 50 records a chunk, with the table
         eq(defers, 0, "no timer of its own")
         advance(0)
     end)
-    eq(ns.Work.Numbers("pool knowledge").chunks - chunks, 3)
+    eq(ns.Work.Numbers("pool knowledge").chunks - chunks, 12)
     eq(#got, 1)
     same(got[1].names, { enUS = { ["seed pool"] = { 180656 }, ["odd school"] = { 180656, 180663 } } })
     same(got[1].spots, { [1421] = { 100, 100, 2 ^ 5, 500, 500, ns.Pools.MaskOf({ 180656 }) } })

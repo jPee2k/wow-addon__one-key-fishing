@@ -95,8 +95,14 @@ R2-R4, R9). They say what exists and how Blizzard's own code uses it, not how it
   window and Chat Settings > Channels list every channel the player is in, with no filter.
 - Chat filters and event handlers must skip secret values (`issecretvalue`): under chat lockdown the message
   arguments can be secret, and reading them errors.
-- `UnitIsAFK` is marked `SecretInChatMessagingLockdown`: in a boss fight in an instance its answer is a secret value, and
-  testing it raises an error (check `issecretvalue` first; spec 045).
+- `UnitIsAFK` is marked `SecretInChatMessagingLockdown`: in a boss fight in an instance and on a battleground (seen
+  2027-01-02, out of any fight) its answer is a secret value, and testing it raises an error (check `issecretvalue`
+  first; spec 045).
+- The game's Lua 5.1 loads a file with one local table of 1,793 entries and about 16,000 references to them (the seed,
+  V132), and a settings page whose widgets are made in its first `OnShow` appears complete at once (V133; 2027-01-02).
+- The game's calendar stands on November 2004 (`C_Calendar.GetMonthInfo(0)`) until the player first opens it in a login;
+  `C_Calendar.OpenCalendar` alone does not move it. The calendar window calls `SetAbsMonth` with the current month each
+  time it opens, and the day events of the months around it can be read from then on (seen 2027-01-02).
 - Addon messages have no hourly limit in the API documentation: a send that is too much answers `AddonMessageThrottle` (3)
   or `ChannelThrottle` (8). By the Retail rules (Warcraft Wiki) a prefix has 10 messages and gets one back a second, and
   whispers outside instances are exempt; for Forever that is assumed (V10, accepted). For the server's disconnect

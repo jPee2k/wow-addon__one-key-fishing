@@ -29,7 +29,7 @@ in `Core/Core.lua`; it names no module.
 ## Rules of a job
 
 - A chunk is small: its aim is about 1 ms (four chain links take about 1.3 ms in the author's client). Work that cannot
-  be cut (one map's view) is one chunk; the report shows it as the job's longest chunk.
+  be cut (the making of one map's list from its sum) is one chunk; the report shows it as the job's longest chunk.
 - A job keeps its own state and decides what a restart means (a newer request replaces or extends the walk).
 - A name has one walk at a time: a `Run` of an active name replaces its step. A module that may have several walks due
   together keeps them in a queue of its own and serves them one after another under one name (the merges of a node; the
@@ -57,11 +57,11 @@ in `Core/Core.lua`; it names no module.
 | `merge` | `Exchange/ShareProtocol.lua` (through `env.work`) | decode and check of one record; or `PROOF_CHUNK` links; or store, message and eviction |
 | `import`, `export` | `Exchange/ShareTransfer.lua` (through `env.work`) | one record; or `PROOF_CHUNK` links of its chain (import); or `HASH_SLICE` characters of the checksum (import) |
 | `others index` | `CatchDB/Index.lua` | 25 stored records |
-| `pool knowledge` | `CatchDB/Pools.lua` | 50 stored records |
+| `pool knowledge` | `CatchDB/Pools.lua` | 10 stored records |
 | `marks` | `CatchDB/CatchDB.lua` | `CHAIN_CHUNK` links of the own chain (the module's own constant, 4 like `PROOF_CHUNK`); after the last mark, of the walk to the own record's proof when it has none |
 | `proof gap` | `CatchDB/CatchDB.lua` | `CHAIN_CHUNK` links below the mark of the next version's gap |
 | `areas` | `CatchDB/CatchDB.lua` | `P.AREA_CHUNK` (2,000) area IDs; the first chunk runs inside `CatchDB.LookupArea`, as today, outside the job |
-| `catalog`, `catalog 2` | `Catalog/Catalog.lua` | one map's view of an index; `catalog` also runs the refresh a tooltip asks for after a catch |
+| `catalog`, `catalog 2` | `Catalog/Catalog.lua` | one map's view of an index, a large map's in chunks of `CatchDB.StepWalk` (T106); `catalog` also runs the refresh a tooltip asks for after a catch |
 | `best places` | `Catalog/BestPlaces.lua` | one map of a ranking (the rankings to build wait in the module's queue) |
 
 The steps of the exchange's node and of the transfer never name `ns.Work`: their environment carries `work(name, step)`.

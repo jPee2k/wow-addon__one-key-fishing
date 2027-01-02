@@ -224,19 +224,34 @@ local function RenewItems(index)
     Bump()
 end
 
-local function Recompute(index, mapID)
-    index.maps[mapID] = { stamp = ns.CatchDB.MapStamp(mapID), view = ns.CatchDB.QueryMap(mapID, index.filter) }
+-- walk: the map's finished walk (CatchDB.WalkMap), when the job took it in chunks.
+local function Recompute(index, mapID, walk)
+    index.maps[mapID] = { stamp = ns.CatchDB.MapStamp(mapID), view = ns.CatchDB.QueryMap(mapID, index.filter, walk) }
     index.touched[mapID] = true
 end
 
--- One chunk of a build: one map's view; the lists with the last map, or in a chunk of their own after many maps.
+-- The next map of a build, or a chunk of its walk when it is large. Returns whether the build goes on.
+local function NextMap(index)
+    local mapID = index.pending[#index.pending]
+    if not mapID then
+        return false
+    end
+    local walk = index.walk or ns.CatchDB.WalkMap(mapID, index.filter)
+    index.walk = walk
+    if ns.CatchDB.StepWalk(walk) then
+        return true
+    end
+    index.walk = nil
+    table.remove(index.pending)
+    Recompute(index, mapID, walk)
+    return index.pending[1] ~= nil or index.size > SYNC_MAPS
+end
+
+-- One chunk of a build: one map's view, a large map's in several; the lists with the last map, or in a chunk of their
+-- own after many maps.
 local function Step(index)
     local started = Clock()
-    local mapID = table.remove(index.pending)
-    if mapID then
-        Recompute(index, mapID)
-    end
-    local more = index.pending[1] ~= nil or (mapID ~= nil and index.size > SYNC_MAPS)
+    local more = NextMap(index)
     if not more then
         RenewItems(index)
         index.stale, index.state = false, "ready"
@@ -254,7 +269,7 @@ local function Step(index)
 end
 
 local function StartBuild(index, maps)
-    index.pending, index.size = maps, #maps
+    index.pending, index.size, index.walk = maps, #maps, nil
     index.steps, index.workMs, index.longestStepMs = 0, nil, nil
     if index.state == "ready" then
         index.stale = true -- the last complete index answers meanwhile

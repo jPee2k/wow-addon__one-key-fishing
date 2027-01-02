@@ -278,14 +278,15 @@ simulated hour, with no message dropped for the budget and room for one more ses
 - [X] T056 Put the numbers measured in T049 into `specs/045-collection-mode/research.md` R13; then a review round over the
   change of phases 8 and 9 until no real finding is left, dead code, duplicates, and T036's search again (now with the
   five files of `Exchange/`). When this changes code after T039 has begun, name the checklist steps to repeat
-- [ ] T038 Remove the temporary sync report at the top of `.specify/memory/constitution.md`; `npm run check`, then the full
+- [X] T038 Remove the temporary sync report at the top of `.specify/memory/constitution.md`; `npm run check`, then the full
   `npm test` once, alone. When the author asks for the commit: one separate commit on `044-performance`, no push
 
 ## Phase 10: In the game (the author)
 
 - [ ] T039 After phase 8 (T055 included) and with the author's word: `OKF_COLLECT=1` in `.env`, `npm run install-addon`, a restart, then
   the steps of `docs/checklists/collection-mode.md`, one per message. The measurements of spec 044 come later: the
-  baseline with 1.12.0 from CurseForge, then a build without the mode (the author, 2026-12-31)
+  baseline with 1.12.0 from CurseForge, then a build without the mode (the author, 2026-12-31). Changed on 2027-01-02
+  (the author left the order to the plan): spec 044's two measurements first, then this checklist
 - [ ] T040 Write the results into `docs/checklists/collection-mode.md` and new facts into `docs/forever-api.md`; fix
   what failed, with a test
 

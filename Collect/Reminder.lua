@@ -176,7 +176,7 @@ end
 ---------------------------------------------------------------------------
 -- The absence (saved, so a /reload keeps it): away, nextCall (nil once it came), known (the mark's beginning was seen)
 ---------------------------------------------------------------------------
--- nil while the game keeps the mark secret (a boss fight in an instance: SecretInChatMessagingLockdown).
+-- nil while the game keeps the mark secret (the chat lockdown: a boss fight in an instance, a battleground).
 local function IsMarked()
     local marked = UnitIsAFK("player")
     if ns.IsSecret(marked) then

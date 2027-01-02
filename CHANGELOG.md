@@ -12,6 +12,12 @@ All notable changes to OneKeyFishing are listed here. The format follows
   fishing with the shared database on, next to no work while you are not fishing, and less memory. `/okf debug` shows
   what the background work cost.
 
+### Fixed
+
+- Fishing mode turned on on a battleground raised an error, and its fishing time was not counted.
+- The Extravaganza helper read the game's calendar only after you had opened it once; it now does so at the login, so a
+  contest the game moves to another hour is shown at its real time.
+
 ## [1.12.0] - 2026-12-23
 
 After this update, restart the game: a `/reload` does not load the addon's new files.

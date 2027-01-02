@@ -122,6 +122,12 @@ For the catch catalog ([catalog.md](catalog.md), `specs/005-catch-catalog`):
   moved. QueryMap and QueryCells keep their views until their map's stamp moves, for the `KEEP_FILTERS` (5) filters used
   last; `Maps` its list per source and `Reporters` its counts per map as long; Query keeps its version cache. What
   they return is read only.
+- A map with many players is some 20 ms of sums, so a job prepares its view in chunks (spec 044): `CatchDB.WalkMap(mapID,
+  filter)` makes a walk its caller holds, `CatchDB.StepWalk(walk)` does one chunk (`WALK_UNITS`: about 30 cells, or 120
+  entries of the reporters) and returns true while more is left, and `QueryMap(mapID, filter, walk)` uses the finished sum
+  while the map's stamp is still the walk's. Data that moved between two chunks starts the walk again, three times at
+  most; then, and for every caller without a walk, `QueryMap` sums all at once, through the same `MapEntries` and
+  `AddCell`. The making of the list from the sum (`BuildView`) is one chunk.
 - Casting time (spec 024 research R1): every view of `Query`, `QueryMap` and `QueryCells` carries `seconds` (its raw
   cells' summed `t`) and `catchesPerHour` (`3600` x their catches over `seconds`; a seed cell the harvest weighted
   has its `t` scaled with its `c`, so its `c` goes with it, not its raw `r`; nil without time), summed before the water and camp bonus filters (those parts keep no

@@ -395,11 +395,17 @@ local function AddOthers(sum, entries, reset)
     end
 end
 
--- One cell of a map over the given skill ranges.
-local function SumSpot(sources, mapID, ranges, cell)
+-- An empty sum of a scope of these sources.
+local function ScopeSum(sources)
     local sum = NewSum()
     sum.water, sum.bonus, sum.talent = sources.water, sources.bonus, sources.talent
     StartTagSums(sum, sources.mine)
+    return sum
+end
+
+-- One cell of a map over the given skill ranges.
+local function SumSpot(sources, mapID, ranges, cell)
+    local sum = ScopeSum(sources)
     for _, range in ipairs(ranges) do
         local key = CatchDB.PlaceKey(mapID, range, cell)
         if sources.seed then
@@ -430,25 +436,41 @@ local function Players(sum)
     return math.max(sum.seedK, known) + fresh
 end
 
-local function SumMap(sources, mapID, ranges)
-    local sum, own = NewSum(), OwnIndex()
-    sum.water, sum.bonus, sum.talent = sources.water, sources.bonus, sources.talent
-    StartTagSums(sum, sources.mine)
+-- A whole map's sum in two steps, so that a walk (WalkMap) can take it in chunks: the raw cells behind it as a flat
+-- list of cell, source and range, and the sum that takes them through AddCell.
+local function MapEntries(sources, mapID, ranges)
+    local list, own = {}, OwnIndex()
+    local function Put(cell, source, range)
+        if type(cell) == "table" then
+            local n = #list
+            list[n + 1], list[n + 2], list[n + 3] = cell, source, range
+        end
+    end
     for _, range in ipairs(ranges) do
         local prefix = MapRange(mapID, range)
         if sources.seed then
             for _, key in ipairs(SeedIndex(sources.seed.cells)[prefix] or {}) do
-                AddCell(sum, sources.seed.cells[key], sources.seed, range)
+                Put(sources.seed.cells[key], sources.seed, range)
             end
         end
-        if sources.others then
-            AddOthers(sum, sources.others.byPrefix[prefix], sources.reset)
+        for entry in pairs(sources.others and sources.others.byPrefix[prefix] or {}) do
+            if not (sources.reset and OlderBuild(entry.src.build, sources.reset)) then
+                Put(entry.cell, entry.src, entry.at.range)
+            end
         end
         for key in pairs(own[prefix] or {}) do
             for _, source in ipairs(sources.tables) do
-                AddCell(sum, source.cells[key], source, range)
+                Put(source.cells[key], source, range)
             end
         end
+    end
+    return list
+end
+
+local function SumMap(sources, mapID, ranges)
+    local sum, list = ScopeSum(sources), MapEntries(sources, mapID, ranges)
+    for i = 1, #list, 3 do
+        AddCell(sum, list[i], list[i + 1], list[i + 2])
     end
     return sum
 end
@@ -569,25 +591,44 @@ end
 local reportersCache = {} -- mapID -> { stamp, reporters }
 local NO_REPORTERS = {}
 
+-- The entries Reporters counts: every other player's on the map.
+local function ReportEntries(sources, mapID)
+    local list = {}
+    for range = 0, MAX_RANGE do
+        for entry in pairs(sources.others.byPrefix[MapRange(mapID, range)] or {}) do
+            list[#list + 1] = entry
+        end
+    end
+    return list
+end
+
+local function KeepReporters(mapID, ids)
+    local reporters = {}
+    for itemID, set in pairs(ids) do
+        reporters[itemID] = CountKeys(set)
+    end
+    reportersCache[mapID] = { stamp = CatchDB.MapStamp(mapID), reporters = reporters }
+    return reporters
+end
+
+local function KeptReporters(mapID)
+    local cached = reportersCache[mapID]
+    return cached and cached.stamp == CatchDB.MapStamp(mapID) and cached.reporters or nil
+end
+
 local function Reporters(sources, mapID)
     if not sources.others then
         return NO_REPORTERS
     end
-    local stamp, cached = CatchDB.MapStamp(mapID), reportersCache[mapID]
-    if cached and cached.stamp == stamp then
-        return cached.reporters
+    local kept = KeptReporters(mapID)
+    if kept then
+        return kept
     end
-    local ids, reporters = {}, {}
-    for range = 0, MAX_RANGE do
-        for entry in pairs(sources.others.byPrefix[MapRange(mapID, range)] or {}) do
-            AddReports(ids, entry, sources.reset)
-        end
+    local ids = {}
+    for _, entry in ipairs(ReportEntries(sources, mapID)) do
+        AddReports(ids, entry, sources.reset)
     end
-    for itemID, set in pairs(ids) do
-        reporters[itemID] = CountKeys(set)
-    end
-    reportersCache[mapID] = { stamp = stamp, reporters = reporters }
-    return reporters
+    return KeepReporters(mapID, ids)
 end
 
 local BuildView -- defined below; Tag builds the bonuses' views of the same scope with it
@@ -993,12 +1034,68 @@ local function ByStamp(kind, mapID, filter, build)
     return entry.value
 end
 
+-- A map's view prepared in chunks (spec 044): one map with many players is some 20 ms of sums, too long for one frame.
+-- The caller holds the walk, steps it until StepWalk returns false and hands it to QueryMap. A walk follows the map's
+-- stamp: when the data moved between two chunks it starts again, WALK_STARTS times at most.
+local WALK_UNITS = 120 -- a chunk's work: an entry of the reporters is one unit,
+local CELL_UNITS = 4 -- a cell of the sum about four
+local WALK_STARTS = 3
+
+local function StartWalk(walk)
+    walk.starts, walk.stamp = walk.starts + 1, CatchDB.MapStamp(walk.mapID)
+    walk.sources = Sources(walk.filter, walk.mapID)
+    walk.cells, walk.cellAt = MapEntries(walk.sources, walk.mapID, Ranges(walk.filter)), 0
+    walk.sum = ScopeSum(walk.sources)
+    walk.reports, walk.reportAt, walk.ids = {}, 0, {}
+    if walk.sources.others and not KeptReporters(walk.mapID) then
+        walk.reports = ReportEntries(walk.sources, walk.mapID)
+    end
+end
+
+function CatchDB.WalkMap(mapID, filter)
+    return { mapID = mapID, filter = filter, key = FilterKey(filter), starts = 0 }
+end
+
+-- One chunk; true while more is left. False without a sum when the map's view is kept already or its data never stood
+-- still: QueryMap then answers by itself.
+function CatchDB.StepWalk(walk)
+    local stamp = CatchDB.MapStamp(walk.mapID)
+    if walk.stamp ~= stamp then
+        local kept = mapCache[walk.key] and mapCache[walk.key]["map|" .. walk.mapID]
+        if walk.starts == WALK_STARTS or (kept and kept.stamp == stamp) then
+            return false
+        end
+        StartWalk(walk)
+    end
+    local units, cells, reports = WALK_UNITS, walk.cells, walk.reports
+    while units > 0 and walk.cellAt < #cells do
+        local i = walk.cellAt
+        AddCell(walk.sum, cells[i + 1], cells[i + 2], cells[i + 3])
+        walk.cellAt, units = i + 3, units - CELL_UNITS
+    end
+    while units > 0 and walk.reportAt < #reports do
+        walk.reportAt, units = walk.reportAt + 1, units - 1
+        AddReports(walk.ids, reports[walk.reportAt], walk.sources.reset)
+    end
+    if walk.cellAt < #cells or walk.reportAt < #reports then
+        return true
+    end
+    if reports[1] then
+        KeepReporters(walk.mapID, walk.ids)
+    end
+    walk.done = true
+    return false
+end
+
 -- The whole map's view (Query's shape, scope "map" or "none" when nothing was caught), without the spot: the
--- catalog's zone rows and the tooltips (specs/005-catch-catalog/contracts/api.md).
-function CatchDB.QueryMap(mapID, filter)
+-- catalog's zone rows and the tooltips (specs/005-catch-catalog/contracts/api.md). walk: a finished walk of the same
+-- map and filter (WalkMap), whose sum is used while the map's stamp is still the walk's; else all is summed here.
+function CatchDB.QueryMap(mapID, filter, walk)
     return ByStamp("map", mapID, filter, function()
-        local sources = Sources(filter, mapID)
-        local map = SumMap(sources, mapID, Ranges(filter))
+        local walked = walk and walk.done and walk.mapID == mapID and walk.key == FilterKey(filter)
+            and walk.stamp == CatchDB.MapStamp(mapID)
+        local sources = walked and walk.sources or Sources(filter, mapID)
+        local map = walked and walk.sum or SumMap(sources, mapID, Ranges(filter))
         return BuildView(RawCatches(map) > 0 and "map" or "none", map, MapRules(sources, mapID, filter))
     end)
 end

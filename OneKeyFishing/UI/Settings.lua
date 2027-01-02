@@ -46,7 +46,7 @@ local mainCategory, shareCategory, notificationsCategory, soundCategory
 -- one too. A widget made in there gets no OnShow of its own that time, so it is filled where it is made or by that
 -- function. The panel shows a page with SetParent + Show (Blizzard_SettingsPanel.lua DisplayLayout): a frame is
 -- created shown, that Show would change nothing and send no OnShow, hence the Hide.
--- VERIFY(V133): a settings page built at its first show appears complete, also when a command opens it
+-- So a page appears complete at its first show, also when a command opens it (V133, confirmed 2027-01-02).
 function SettingsUI.CreatePage(build)
     local page = CreateFrame("Frame")
     page:Hide()
