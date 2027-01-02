@@ -74,6 +74,13 @@ Steps, one at a time, each handed to the author as an in-game check:
 5. **The code.** Read the function the stack names in the client export; when the file is missing there, the
    export is older than the client (compare `.build.info`) and the author re-exports.
 
+## Reading Lua errors
+
+The client writes every Lua error with its stack to `<WoW folder>/_forever_/Logs/General.log` (lines with `[E][Lua]
+Lua Error:`), also when no error window is shown (seen 2026-12-29). Claude can read it directly: do that first when the
+author reports errors, and after every in-game check. The same file shows the `/reload`s (`isReloadingUI="true"`) and,
+by its first line, when the game was started, so it tells which version of the code an error came from.
+
 ## From the client export
 
 Facts read from the export of build 1.60.1.70685 for the public channel (`specs/004-public-channel-sync`, research
@@ -88,6 +95,19 @@ R2-R4, R9). They say what exists and how Blizzard's own code uses it, not how it
   window and Chat Settings > Channels list every channel the player is in, with no filter.
 - Chat filters and event handlers must skip secret values (`issecretvalue`): under chat lockdown the message
   arguments can be secret, and reading them errors.
+- `UnitIsAFK` is marked `SecretInChatMessagingLockdown`: in a boss fight in an instance and on a battleground (seen
+  2027-01-02, out of any fight) its answer is a secret value, and testing it raises an error (check `issecretvalue`
+  first; spec 045).
+- The game's Lua 5.1 loads a file with one local table of 1,793 entries and about 16,000 references to them (the seed,
+  V132), and a settings page whose widgets are made in its first `OnShow` appears complete at once (V133; 2027-01-02).
+- The game's calendar stands on November 2004 (`C_Calendar.GetMonthInfo(0)`) until the player first opens it in a login;
+  `C_Calendar.OpenCalendar` alone does not move it. The calendar window calls `SetAbsMonth` with the current month each
+  time it opens, and the day events of the months around it can be read from then on (seen 2027-01-02).
+- Addon messages have no hourly limit in the API documentation: a send that is too much answers `AddonMessageThrottle` (3)
+  or `ChannelThrottle` (8). By the Retail rules (Warcraft Wiki) a prefix has 10 messages and gets one back a second, and
+  whispers outside instances are exempt; for Forever that is assumed (V10, accepted). For the server's disconnect
+  ChatThrottleLib holds 800 bytes a second safe; the addon's pace, one whisper of at most 255 bytes per 0.5 s, gives 510
+  (spec 045, research R12).
 - `SetChannelPassword(name, password)` is what `/password` and the password popup call. There is no call that turns
   channel moderation off (only `ChannelModerator` / `ChannelUnmoderator` for one player).
 - The `bit` library (`band`, `bor`, `bxor`, `bnot`, `lshift`, `rshift`) is called over 300 times in
@@ -184,8 +204,39 @@ Facts read from the client export (build 1.60.1) and LibAHTab's source for the a
     `ADDON_LOADED` of an addon with bindings. The client keeps a key by its binding's name, not its group. The
     addon's group "OneKeyFishing" (`category="BINDING_HEADER_ONEKEYFISHING"`) is V125.
 
+Facts read from the client export (build 1.60.1) on 2026-12-29 about units, battlegrounds and the quest list; not
+checked in game unless "Verified in game" says so:
+
+- `C_Map.GetPlayerMapPosition` "only works for the player and party members" (its documentation): a focus outside the
+  group has no position.
+- `UnitPvpClassification(unit)` returns a `PvPUnitClassification` or nil, the flag carriers among its values.
+  Blizzard's deprecated arena frames treat the arena units as the flag carriers on a battleground.
+- `C_PvP.GetBattlefieldFlagPosition(flagIndex, uiMapID)` returns x, y (both nilable) and a texture's file ID.
+- `GetFileIDFromPath(path)` is declared as never nil, so an unknown file probably gives 0, which is true in Lua: compare
+  with 0 before an `or` fallback.
+- The quest list on the right is `ObjectiveTrackerFrame` (`Blizzard_ObjectiveTracker`), with its sections in `modules`
+  and its fold button in `Header.MinimizeButton`:
+  - its fold (`isCollapsed`) starts false at every load and is not saved, so the list is open after every login and
+    `/reload`; the game opens it by itself through `ForceExpand` (an auto quest popup, a scenario's timer);
+  - `SetCollapsed` from addon code writes `isCollapsed` and runs the whole layout, the quest item buttons included, so
+    their click (`UseQuestLogSpecialItem`) could be blocked by the taint. That function is not in the generated
+    documentation, so whether it is protected is not known;
+  - `Hide()` on a section that slides (`section:IsSliding()`, a scenario's new stage) runs `EndSlide` and `MarkDirty`,
+    which write into the game's tables: make it invisible until its `OnEndSlide`, then hide it.
+
 ## Verified in game
 
+- The logout for inactivity (2026-11-26): 5 minutes after the last input the character is marked as away
+  (`PLAYER_FLAGS_CHANGED`, `UnitIsAFK`), 25 minutes later comes `PLAYER_CAMPING` with a countdown of 20 s, then the logout.
+  Moving the character clears the mark; a key press alone may not. The Cancel button of the game's window stops a countdown.
+- A call with the game in the background (2026-11-26): `FlashClientIcon()` flashes the taskbar icon;
+  `PlaySound(8960, "Master")` is the ready check sound. The game mutes itself when its window loses the focus with "Sound in
+  Background" (`Sound_EnableSoundWhenGameIsInBG`) off, and turning the setting on after that does not unmute it.
+- The addon profiler (2026-12-30, build 1.60.1, spec 044): `C_AddOnProfiler.GetAddOnMetric(name, metric)` answers in ms,
+  with `Enum.AddOnProfilerMetric` (`SessionAverageTime`, `RecentAverageTime` (the last 60 frames), `PeakTime`, `LastTime`
+  and `CountTimeOver1Ms` / `5Ms` / `10Ms` / `50Ms` / `100Ms` / `500Ms`, the frames above that). The counters run since the
+  login and a `/reload` does not reset them, so a measurement is the difference of two readings. The commands are in
+  [research/performance-research.md](research/performance-research.md), section 7.
 - The auction house's Fish tab (spec 038, 2026-12-09, build 1.60.1.71346, Auctionator installed): LibAHTab-1-0 minor 5
   works in Forever. Made one frame after `PLAYER_INTERACTION_MANAGER_FRAME_SHOW` (Auctioneer) by an addon loaded after
   Auctionator (`OptionalDeps`), the tab lands last: Buy, Sell, Auctions, Shopping, Selling, Cancelling, Auctionator,
@@ -782,6 +833,28 @@ Facts read from the client export (build 1.60.1) and LibAHTab's source for the a
     world map's own coordinates (67.5, 21.1).
   - The client's object cache (`Cache/WDB/<locale>/gameobjectcache.wdb`) holds the pools the client has seen, with
     their names and data, but an addon cannot read it; it is written when the game exits.
+
+- Units, maps and the interface on battlegrounds and beyond (2026-12-29, build 1.60.1.71619):
+  - `C_NamePlate.GetNamePlateForUnit` raises an error for the unit tokens of a group and of the arena: `arena1` ("Arena<n>
+    unit tokens are not allowed for this call.") and `raid1`, `party1` ("Raid<n>/Party<n> unit tokens ..."). `focus` and
+    `nameplate1` pass. To find the nameplate of a group member, compare the `nameplate<n>` units with it by
+    `UnitIsUnit`.
+  - Units `arena<n>` exist on a battleground, and `UnitGUID` takes them without an error.
+  - With a friendly player in focus on a battleground the nameplate is not forbidden, `raid1` and `focus` can be
+    compared (`C_Secrets.CanCompareUnitTokens`), and neither the comparison nor the focus's identity is secret.
+  - On a battleground (map 1460) `C_Map.GetPlayerMapPosition` gives nil even for the player, so nothing can be placed on
+    the minimap there. An addon's own `UnitPositionFrame` on the world map still draws a unit there, by the token
+    `focus` as well as by `raid10`: the client places it, no coordinates are needed.
+  - A raid marker cannot be set on a battleground (the author tried).
+  - `Minimap.SetBlipTexture` is nil: the minimap's own dots cannot be restyled. The CVar `nameplateOtherAtBase` exists
+    (value "0"; what 2 does is not tested).
+  - The quest list's sections can be hidden with `Hide()` from an addon, again in a hooked `OnShow` each time the game
+    shows one, and shown again with `Show()` by an own button over the game's fold button: the list folds and opens.
+    Not checked yet: a quest item's button after that, a new quest while folded, a fight.
+  - A `/reload` loaded new Lua files, in new folders, and the changed TOC without a game restart: the game ran from 08:50
+    to 14:40, the files were written at 10:22, and the `/reload` of 10:30 ran them (their paths are in `General.log`).
+    Seen with one addon, linked into `Interface/AddOns` as a folder link. The rule "a new file needs a game restart"
+    ([development.md](development.md)) stays until this is checked with a plain folder and an addon update.
 
 ## Open questions
 

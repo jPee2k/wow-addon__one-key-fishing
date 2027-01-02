@@ -354,6 +354,15 @@ local function AddCell(sum, cell, source, range)
     end
 end
 
+-- The own records: the live one and those a roll kept.
+local function OwnRecords()
+    local records = { OwnRecord() }
+    for _, record in ipairs(records[1] and Frozen() or {}) do
+        table.insert(records, record)
+    end
+    return records
+end
+
 -- What a source sums for a map. "all": the seed, the own record and, with sharing on, the other players'
 -- records, each without its cells of game versions older than a reset of the map (after a patch that changed its
 -- catch); "mine": the lifetime counts. A record's cells count for its ID in the player count. The filter's water
@@ -366,17 +375,12 @@ local function Sources(filter, mapID)
             talent = filter.talent }
     end
     local reset = SeedField("resets")[mapID]
-    local own = OwnRecord()
     local sources = { seed = { cells = Seed().cells, seed = true }, tables = {}, reset = reset,
         others = CountedOthers(), water = water, bonus = bonus, talent = filter.talent }
-    local records = { own }
-    for _, record in ipairs(Frozen()) do
-        table.insert(records, record)
-    end
-    for _, record in ipairs(records) do
+    for _, record in ipairs(OwnRecords()) do
         for build, cells in pairs(record.builds) do
             if type(cells) == "table" and not (reset and OlderBuild(build, reset)) then
-                table.insert(sources.tables, { cells = cells, id = own.id })
+                table.insert(sources.tables, { cells = cells, id = record.id })
             end
         end
     end
@@ -385,17 +389,23 @@ end
 
 local function AddOthers(sum, entries, reset)
     for entry in pairs(entries or {}) do
-        if not (reset and OlderBuild(entry.build, reset)) then
-            AddCell(sum, entry.cell, entry, entry.range)
+        if not (reset and OlderBuild(entry.src.build, reset)) then
+            AddCell(sum, entry.cell, entry.src, entry.at.range)
         end
     end
 end
 
--- One cell of a map over the given skill ranges.
-local function SumSpot(sources, mapID, ranges, cell)
+-- An empty sum of a scope of these sources.
+local function ScopeSum(sources)
     local sum = NewSum()
     sum.water, sum.bonus, sum.talent = sources.water, sources.bonus, sources.talent
     StartTagSums(sum, sources.mine)
+    return sum
+end
+
+-- One cell of a map over the given skill ranges.
+local function SumSpot(sources, mapID, ranges, cell)
+    local sum = ScopeSum(sources)
     for _, range in ipairs(ranges) do
         local key = CatchDB.PlaceKey(mapID, range, cell)
         if sources.seed then
@@ -426,25 +436,41 @@ local function Players(sum)
     return math.max(sum.seedK, known) + fresh
 end
 
-local function SumMap(sources, mapID, ranges)
-    local sum, own = NewSum(), OwnIndex()
-    sum.water, sum.bonus, sum.talent = sources.water, sources.bonus, sources.talent
-    StartTagSums(sum, sources.mine)
+-- A whole map's sum in two steps, so that a walk (WalkMap) can take it in chunks: the raw cells behind it as a flat
+-- list of cell, source and range, and the sum that takes them through AddCell.
+local function MapEntries(sources, mapID, ranges)
+    local list, own = {}, OwnIndex()
+    local function Put(cell, source, range)
+        if type(cell) == "table" then
+            local n = #list
+            list[n + 1], list[n + 2], list[n + 3] = cell, source, range
+        end
+    end
     for _, range in ipairs(ranges) do
         local prefix = MapRange(mapID, range)
         if sources.seed then
             for _, key in ipairs(SeedIndex(sources.seed.cells)[prefix] or {}) do
-                AddCell(sum, sources.seed.cells[key], sources.seed, range)
+                Put(sources.seed.cells[key], sources.seed, range)
             end
         end
-        if sources.others then
-            AddOthers(sum, sources.others.byPrefix[prefix], sources.reset)
+        for entry in pairs(sources.others and sources.others.byPrefix[prefix] or {}) do
+            if not (sources.reset and OlderBuild(entry.src.build, sources.reset)) then
+                Put(entry.cell, entry.src, entry.at.range)
+            end
         end
         for key in pairs(own[prefix] or {}) do
             for _, source in ipairs(sources.tables) do
-                AddCell(sum, source.cells[key], source, range)
+                Put(source.cells[key], source, range)
             end
         end
+    end
+    return list
+end
+
+local function SumMap(sources, mapID, ranges)
+    local sum, list = ScopeSum(sources), MapEntries(sources, mapID, ranges)
+    for i = 1, #list, 3 do
+        AddCell(sum, list[i], list[i + 1], list[i + 2])
     end
     return sum
 end
@@ -538,12 +564,12 @@ end
 -- What counts as a report of an item: a catch of it in an entry of another player's record, of a game version not
 -- older than the map's reset. Adds the entry's contribution ID to ids[itemID] (itemID -> { ID -> true }).
 local function AddReports(ids, entry, reset)
-    local cell = entry.cell
-    if type(cell) == "table" and type(cell.i) == "table" and not (reset and OlderBuild(entry.build, reset)) then
+    local cell, src = entry.cell, entry.src
+    if type(cell) == "table" and type(cell.i) == "table" and not (reset and OlderBuild(src.build, reset)) then
         for itemID, counts in pairs(cell.i) do
             if type(counts) == "table" and (tonumber(counts[1]) or 0) > 0 then
                 ids[itemID] = ids[itemID] or {}
-                ids[itemID][entry.id] = true
+                ids[itemID][src.id] = true
             end
         end
         -- An item caught only as a Luremaster extra is reported too (spec 028): the talent's view lists it, and the
@@ -552,7 +578,7 @@ local function AddReports(ids, entry, reset)
             for itemID, counts in pairs(type(part) == "table" and type(part.i) == "table" and part.i or {}) do
                 if type(counts) == "table" and (tonumber(counts[2]) or 0) > 0 then
                     ids[itemID] = ids[itemID] or {}
-                    ids[itemID][entry.id] = true
+                    ids[itemID][src.id] = true
                 end
             end
         end
@@ -560,21 +586,49 @@ local function AddReports(ids, entry, reset)
 end
 
 -- Item ID -> the number of other players' contributions that report it anywhere on the map, in any range
--- (FR-014: an item neither the seed nor the own catch has is shown from NEW_ITEM_REPORTERS of them on).
-local function Reporters(sources, mapID)
-    local ids, reporters = {}, {}
-    if not sources.others then
-        return reporters
-    end
+-- (FR-014: an item neither the seed nor the own catch has is shown from NEW_ITEM_REPORTERS of them on). Kept until the
+-- map's stamp moves; read only.
+local reportersCache = {} -- mapID -> { stamp, reporters }
+local NO_REPORTERS = {}
+
+-- The entries Reporters counts: every other player's on the map.
+local function ReportEntries(sources, mapID)
+    local list = {}
     for range = 0, MAX_RANGE do
         for entry in pairs(sources.others.byPrefix[MapRange(mapID, range)] or {}) do
-            AddReports(ids, entry, sources.reset)
+            list[#list + 1] = entry
         end
     end
+    return list
+end
+
+local function KeepReporters(mapID, ids)
+    local reporters = {}
     for itemID, set in pairs(ids) do
         reporters[itemID] = CountKeys(set)
     end
+    reportersCache[mapID] = { stamp = CatchDB.MapStamp(mapID), reporters = reporters }
     return reporters
+end
+
+local function KeptReporters(mapID)
+    local cached = reportersCache[mapID]
+    return cached and cached.stamp == CatchDB.MapStamp(mapID) and cached.reporters or nil
+end
+
+local function Reporters(sources, mapID)
+    if not sources.others then
+        return NO_REPORTERS
+    end
+    local kept = KeptReporters(mapID)
+    if kept then
+        return kept
+    end
+    local ids = {}
+    for _, entry in ipairs(ReportEntries(sources, mapID)) do
+        AddReports(ids, entry, sources.reset)
+    end
+    return KeepReporters(mapID, ids)
 end
 
 local BuildView -- defined below; Tag builds the bonuses' views of the same scope with it
@@ -694,29 +748,53 @@ local function MissNumbers(sum)
     return misses, casts, RawCatches(sum) + rawMisses
 end
 
+-- The items of a sum and its parts as BuildView adds them up: item ID -> raw catches, weighted catches and weighted
+-- pieces. Cleared and filled for each view, which copies what it keeps.
+local rawCatches, weightedCatches, weightedPieces = {}, {}, {}
+
+local function AddItems(items, factor)
+    for itemID, entry in pairs(items) do
+        rawCatches[itemID] = (rawCatches[itemID] or 0) + entry[1]
+        weightedCatches[itemID] = (weightedCatches[itemID] or 0) + entry[1] * factor
+        weightedPieces[itemID] = (weightedPieces[itemID] or 0) + entry[2] * factor
+    end
+end
+
+-- A contribution's catches before the water and camp bonus filters.
+local function UnfilteredCatches(part)
+    return part.tc
+end
+
 -- rules: { mine = source "mine" (every item shown), reporters = Reporters(...) }. missSum: the sum the miss rate comes
 -- from (the chosen skill range alone, spec 021 research R3); without it the view has no miss rate (the catalog's).
 function BuildView(scope, sum, rules, missSum)
     local players = Players(sum)
     local factors, castFactors = WeightFactors(sum, players, Catches), WeightFactors(sum, players, Casts)
-    local weighted, raw = { c = 0, m = 0, u = 0, i = {} }, { c = 0, m = 0, u = 0, i = {} }
-    AddCounts(weighted, sum)
-    AddCounts(raw, sum)
+    wipe(rawCatches)
+    wipe(weightedCatches)
+    wipe(weightedPieces)
+    AddItems(sum.i, 1)
+    local shownCatches, misses = sum.c, sum.m - sum.u
     for id, part in pairs(sum.parts) do
-        AddCounts(weighted, part, factors[id])
-        AddCounts(raw, part)
+        local factor = factors[id] or 1
+        AddItems(part.i, factor)
+        shownCatches, misses = shownCatches + part.c * factor, misses + part.m - part.u
     end
     local seed, own, reporters = SeedItems(), OwnItems(), rules.reporters
     local items = {}
-    for itemID, entry in pairs(weighted.i) do
-        local catches = raw.i[itemID][1]
+    for itemID, weighted in pairs(weightedCatches) do
+        local catches = rawCatches[itemID]
         local shown = rules.mine or seed[itemID] or own[itemID] or (reporters[itemID] or 0) >= NEW_ITEM_REPORTERS
-        if catches > 0 and entry[1] > 0 and shown then
+        if catches > 0 and weighted > 0 and shown then
             table.insert(items, { itemID = itemID, catches = catches,
-                chance = weighted.c > 0 and entry[1] / weighted.c or 0, pieces = entry[2] / entry[1],
-                reporters = reporters[itemID] or 0, inSeed = seed[itemID] == true, ranges = sum.ranges[itemID] })
+                chance = shownCatches > 0 and weighted / shownCatches or 0,
+                pieces = weightedPieces[itemID] / weighted, reporters = reporters[itemID] or 0,
+                inSeed = seed[itemID] == true, ranges = sum.ranges[itemID] })
         end
     end
+    -- The weights of the numbers taken before the water and bonus filters: a record with no catch under a filter is
+    -- capped all the same.
+    local unfilteredFactors = WeightFactors(sum, players, UnfilteredCatches)
     -- The Luremaster part (spec 028, research P13): each listed item's extras per catch of every rank with data, from
     -- the scope's l (another player's weighted as its catches). A proc is a second roll of the water's loot, so an
     -- item's extras follow its base chance: they are measured against the item's base in the cells that hold the
@@ -727,15 +805,14 @@ function BuildView(scope, sum, rules, missSum)
     -- chance and pieces (the base kept in baseChance / basePieces), and an item only in l joins the list with its raw
     -- extra catches as its catches (as a listed item's are raw). Another player's l is cell-wide, so its weight comes
     -- from its catches before the water and camp filters (tc), as the time's does.
-    local talentFactors = WeightFactors(sum, players, function(part) return part.tc end)
     local talentSum, talentRaw, scopeBase = {}, {}, { c = 0, i = {} }
     AddTalent(talentSum, sum.l)
     AddTalent(talentRaw, sum.l)
     AddBase(scopeBase, sum.lb.c, sum.lb.i)
     for id, part in pairs(sum.parts) do
-        AddTalent(talentSum, part.l, talentFactors[id])
+        AddTalent(talentSum, part.l, unfilteredFactors[id])
         AddTalent(talentRaw, part.l)
-        AddBase(scopeBase, part.lb.c, part.lb.i, talentFactors[id])
+        AddBase(scopeBase, part.lb.c, part.lb.i, unfilteredFactors[id])
     end
     local talents, rawTalents = {}, {}
     for key, part in pairs(talentSum) do
@@ -815,24 +892,21 @@ function BuildView(scope, sum, rules, missSum)
         others = others or sum.parts[id] ~= nil
     end
     local catches = RawCatches(sum)
-    -- The pace's weights come from the catches before the water and bonus filters, as its time does: a record with
-    -- no catch under a filter is capped all the same.
-    local timeFactors = WeightFactors(sum, players, function(part) return part.tc end)
     local seconds, counted = sum.t, sum.tc
     for id, part in pairs(sum.parts) do
-        local factor = timeFactors[id] or 1
+        local factor = unfilteredFactors[id] or 1
         seconds, counted = seconds + part.t * factor, counted + part.tc * factor
     end
     local view = { scope = scope, area = area, littleData = catches < LITTLE_DATA, catches = catches,
-        misses = raw.m - raw.u, items = items, players = players, others = others,
+        misses = misses, items = items, players = players, others = others,
         point = sum.n > 0 and { x = sum.px / sum.n / 1000, y = sum.py / sum.n / 1000 } or nil,
         seconds = seconds, catchesPerHour = seconds > 0 and 3600 * counted / seconds or nil }
     -- A water filter's miss rate (spec 040, research R17) only when every pool part of the scope knows its misses. A
     -- camp bonus part has its misses, so the miss rate stays under a bonus filter (spec 020): missSum passed the same
     -- filter.
     if missSum and ((sum.water or "all") == "all" or not missSum.oldPool) then
-        local misses, casts, rawCasts = MissNumbers(missSum)
-        view.missRate = casts > 0 and misses / casts or 0
+        local missed, casts, rawCasts = MissNumbers(missSum)
+        view.missRate = casts > 0 and missed / casts or 0
         view.missLittleData = rawCasts < LITTLE_DATA
     end
     if sum.tagged then
@@ -879,7 +953,10 @@ end
 local FilterKey = CatchDB.FilterKey
 
 local cache, cacheVersion = {}, nil
-local reportersCache = {} -- "<mapID>|<source>" -> Reporters(...): the map's, whatever the spot or range
+
+local function MapRules(sources, mapID, filter)
+    return { mine = filter.source == "mine", reporters = Reporters(sources, mapID) }
+end
 
 -- What a place gives (contracts/catchdb-api.md): the spot, or the whole map when the spot has fewer than
 -- LITTLE_DATA catches. filter = { range = 0..3 or "all", source = "all" or "mine" }; a range sums the ranges 0 to it
@@ -897,7 +974,6 @@ local reportersCache = {} -- "<mapID>|<source>" -> Reporters(...): the map's, wh
 function CatchDB.Query(mapID, cell, filter)
     if cacheVersion ~= P.version then
         wipe(cache)
-        wipe(reportersCache)
         cacheVersion = P.version
     end
     local cacheKey = mapID .. "|" .. cell .. "|" .. FilterKey(filter)
@@ -906,9 +982,7 @@ function CatchDB.Query(mapID, cell, filter)
     end
     local ranges = Ranges(filter)
     local sources = Sources(filter, mapID)
-    local reportersKey = mapID .. "|" .. filter.source
-    reportersCache[reportersKey] = reportersCache[reportersKey] or Reporters(sources, mapID)
-    local rules = { mine = filter.source == "mine", reporters = reportersCache[reportersKey] }
+    local rules = MapRules(sources, mapID, filter)
     -- The miss rate's sum: the chosen range alone at the scope of the list (spec 021 research R3); range 0 is the
     -- list's own sum.
     local missRange = MissRange(filter)
@@ -927,28 +1001,101 @@ function CatchDB.Query(mapID, cell, filter)
     return view
 end
 
+local KEEP_FILTERS = 5 -- the filters whose map views are kept: the latest used
+local usedFilters = {} -- their keys, the latest used last
+
+-- The kept views of a filter ("<kind>|<mapID>" -> { stamp, value }); a filter too many drops the one used longest ago.
+local function ViewsOf(filter)
+    local key = FilterKey(filter)
+    if usedFilters[#usedFilters] ~= key then
+        for i, used in ipairs(usedFilters) do
+            if used == key then
+                table.remove(usedFilters, i)
+                break
+            end
+        end
+        table.insert(usedFilters, key)
+        if #usedFilters > KEEP_FILTERS then
+            mapCache[table.remove(usedFilters, 1)] = nil
+        end
+    end
+    mapCache[key] = mapCache[key] or {}
+    return mapCache[key]
+end
+
 -- value of build(), cached until the map's stamp moves.
 local function ByStamp(kind, mapID, filter, build)
-    local key = kind .. "|" .. mapID .. "|" .. FilterKey(filter)
-    local stamp = CatchDB.MapStamp(mapID)
-    local entry = mapCache[key]
+    local key, stamp = kind .. "|" .. mapID, CatchDB.MapStamp(mapID)
+    local entry = ViewsOf(filter)[key]
     if not (entry and entry.stamp == stamp) then
         entry = { stamp = stamp, value = build() }
-        mapCache[key] = entry
+        ViewsOf(filter)[key] = entry
     end
     return entry.value
 end
 
-local function MapRules(sources, mapID, filter)
-    return { mine = filter.source == "mine", reporters = Reporters(sources, mapID) }
+-- A map's view prepared in chunks (spec 044): one map with many players is some 20 ms of sums, too long for one frame.
+-- The caller holds the walk, steps it until StepWalk returns false and hands it to QueryMap. A walk follows the map's
+-- stamp: when the data moved between two chunks it starts again, WALK_STARTS times at most.
+local WALK_UNITS = 120 -- a chunk's work: an entry of the reporters is one unit,
+local CELL_UNITS = 4 -- a cell of the sum about four
+local WALK_STARTS = 3
+
+local function StartWalk(walk)
+    walk.starts, walk.stamp = walk.starts + 1, CatchDB.MapStamp(walk.mapID)
+    walk.sources = Sources(walk.filter, walk.mapID)
+    walk.cells, walk.cellAt = MapEntries(walk.sources, walk.mapID, Ranges(walk.filter)), 0
+    walk.sum = ScopeSum(walk.sources)
+    walk.reports, walk.reportAt, walk.ids = {}, 0, {}
+    if walk.sources.others and not KeptReporters(walk.mapID) then
+        walk.reports = ReportEntries(walk.sources, walk.mapID)
+    end
+end
+
+function CatchDB.WalkMap(mapID, filter)
+    return { mapID = mapID, filter = filter, key = FilterKey(filter), starts = 0 }
+end
+
+-- One chunk; true while more is left. False without a sum when the map's view is kept already or its data never stood
+-- still: QueryMap then answers by itself.
+function CatchDB.StepWalk(walk)
+    local stamp = CatchDB.MapStamp(walk.mapID)
+    if walk.stamp ~= stamp then
+        local kept = mapCache[walk.key] and mapCache[walk.key]["map|" .. walk.mapID]
+        if walk.starts == WALK_STARTS or (kept and kept.stamp == stamp) then
+            return false
+        end
+        StartWalk(walk)
+    end
+    local units, cells, reports = WALK_UNITS, walk.cells, walk.reports
+    while units > 0 and walk.cellAt < #cells do
+        local i = walk.cellAt
+        AddCell(walk.sum, cells[i + 1], cells[i + 2], cells[i + 3])
+        walk.cellAt, units = i + 3, units - CELL_UNITS
+    end
+    while units > 0 and walk.reportAt < #reports do
+        walk.reportAt, units = walk.reportAt + 1, units - 1
+        AddReports(walk.ids, reports[walk.reportAt], walk.sources.reset)
+    end
+    if walk.cellAt < #cells or walk.reportAt < #reports then
+        return true
+    end
+    if reports[1] then
+        KeepReporters(walk.mapID, walk.ids)
+    end
+    walk.done = true
+    return false
 end
 
 -- The whole map's view (Query's shape, scope "map" or "none" when nothing was caught), without the spot: the
--- catalog's zone rows and the tooltips (specs/005-catch-catalog/contracts/api.md).
-function CatchDB.QueryMap(mapID, filter)
+-- catalog's zone rows and the tooltips (specs/005-catch-catalog/contracts/api.md). walk: a finished walk of the same
+-- map and filter (WalkMap), whose sum is used while the map's stamp is still the walk's; else all is summed here.
+function CatchDB.QueryMap(mapID, filter, walk)
     return ByStamp("map", mapID, filter, function()
-        local sources = Sources(filter, mapID)
-        local map = SumMap(sources, mapID, Ranges(filter))
+        local walked = walk and walk.done and walk.mapID == mapID and walk.key == FilterKey(filter)
+            and walk.stamp == CatchDB.MapStamp(mapID)
+        local sources = walked and walk.sources or Sources(filter, mapID)
+        local map = walked and walk.sum or SumMap(sources, mapID, Ranges(filter))
         return BuildView(RawCatches(map) > 0 and "map" or "none", map, MapRules(sources, mapID, filter))
     end)
 end
@@ -972,9 +1119,15 @@ function CatchDB.QueryCells(mapID, filter)
     end)
 end
 
+local mapLists = {} -- source -> { version, list }: CatchDB.Maps
+
 -- The map IDs with any cell under the filter's source, sorted: the seed's, the own tables' and, with sharing on,
--- the other players'; for "mine" those of shared.mine.
+-- the other players'; for "mine" those of shared.mine. Kept until a stamp moves; read only.
 function CatchDB.Maps(filter)
+    local kept = mapLists[filter.source]
+    if kept and kept.version == CatchDB.GetStampVersion() then
+        return kept.list
+    end
     local set, list = {}, {}
     local function Add(key)
         local mapID = KeyMapID(key)
@@ -1001,6 +1154,7 @@ function CatchDB.Maps(filter)
         table.insert(list, mapID)
     end
     table.sort(list)
+    mapLists[filter.source] = { version = CatchDB.GetStampVersion(), list = list }
     return list
 end
 
@@ -1192,8 +1346,9 @@ function CatchDB.ScanItems()
         local resets = SeedField("resets")
         for _, entries in pairs(CountedOthers().byRecord) do
             for _, entry in ipairs(entries) do
-                byMap[entry.mapID] = byMap[entry.mapID] or {}
-                AddReports(byMap[entry.mapID], entry, resets[entry.mapID])
+                local mapID = entry.at.mapID
+                byMap[mapID] = byMap[mapID] or {}
+                AddReports(byMap[mapID], entry, resets[mapID])
             end
         end
         for _, items in pairs(byMap) do
@@ -1210,8 +1365,32 @@ end
 ns.Auction.SetItemSource(CatchDB.ScanItems)
 
 ---------------------------------------------------------------------------
--- For the Extravaganza's contest map (spec 025, research R17)
+-- For the best places' pools tag and the Extravaganza's contest map (spec 025, research R17)
 ---------------------------------------------------------------------------
+-- Calls fn(cell, place, id) for every counted cell of a map in the own records and the other players', of game
+-- versions not older than the map's reset.
+local function EachRecordCell(mapID, fn)
+    local reset = SeedField("resets")[mapID]
+    local ownIndex, others, records = OwnIndex(), CountedOthers().byPrefix, OwnRecords()
+    for range = 0, MAX_RANGE do
+        local prefix = MapRange(mapID, range)
+        for place in pairs(ownIndex[prefix] or {}) do
+            for _, record in ipairs(records) do
+                for build, cells in pairs(record.builds) do
+                    local cell = type(cells) == "table" and cells[place]
+                    if type(cell) == "table" and not (reset and OlderBuild(build, reset)) then
+                        fn(cell, place, record.id)
+                    end
+                end
+            end
+        end
+        for entry in pairs(others[prefix] or {}) do
+            if type(entry.cell) == "table" and not (reset and OlderBuild(entry.src.build, reset)) then
+                fn(entry.cell, entry.place, entry.src.id)
+            end
+        end
+    end
+end
 
 -- The cells of a map ({ [cell] = true }, the digits of a place key or "x") where the counted data (the seed, the own
 -- records, CountedOthers) holds pool catches (p.c > 0) in any skill range: the best places' pools tag (spec 040,
@@ -1224,40 +1403,21 @@ function CatchDB.PoolPlaces(mapID)
     if cached and cached.stamp == stamp then
         return cached.cells
     end
-    local found = {}
-    local reset = SeedField("resets")[mapID]
-    local function Add(place, cell, build)
-        if KeyMapID(place) == mapID and type(cell) == "table" and type(cell.p) == "table"
-            and (tonumber(cell.p.c) or 0) > 0 and not (build and reset and OlderBuild(build, reset)) then
-            local digits = tostring(place):match("^%d+:%d+:(.+)$")
+    local found, seedCells = {}, Seed().cells
+    local function Add(cell, place)
+        if type(cell) == "table" and type(cell.p) == "table" and (tonumber(cell.p.c) or 0) > 0 then
+            local digits = place:match("^%d+:%d+:(.+)$")
             if digits then
                 found[digits] = true
             end
         end
     end
-    for place, cell in pairs(SeedField("cells")) do
-        Add(place, cell)
-    end
-    local own = OwnRecord()
-    if own then
-        local records = { own }
-        for _, record in ipairs(Frozen()) do
-            table.insert(records, record)
-        end
-        for _, record in ipairs(records) do
-            for build, cells in pairs(record.builds) do
-                for place, cell in pairs(type(cells) == "table" and cells or {}) do
-                    Add(place, cell, build)
-                end
-            end
-        end
-    end
-    local byPrefix = CountedOthers().byPrefix
     for range = 0, MAX_RANGE do
-        for entry in pairs(byPrefix[mapID .. ":" .. range] or {}) do
-            Add(entry.place, entry.cell, entry.build)
+        for _, place in ipairs(SeedIndex(seedCells)[MapRange(mapID, range)] or {}) do
+            Add(seedCells[place], place)
         end
     end
+    EachRecordCell(mapID, Add)
     poolPlaces[mapID] = { stamp = stamp, cells = found }
     return found
 end
@@ -1272,35 +1432,12 @@ function CatchDB.EachCountedRecord(mapID, fn)
     if not ns.db then
         return
     end
-    local reset = SeedField("resets")[mapID]
     local byID = {}
-    local function Add(id, build, place, cell)
-        if KeyMapID(place) == mapID and type(cell) == "table" and not (reset and OlderBuild(build, reset)) then
-            byID[id] = byID[id] or {}
-            table.insert(byID[id], cell)
-        end
-    end
-    local own = OwnRecord()
-    if own then
-        local records = { own }
-        for _, record in ipairs(Frozen()) do
-            table.insert(records, record)
-        end
-        for _, record in ipairs(records) do
-            for build, cells in pairs(record.builds) do
-                for place, cell in pairs(type(cells) == "table" and cells or {}) do
-                    Add(own.id, build, place, cell)
-                end
-            end
-        end
-    end
-    local byPrefix = CountedOthers().byPrefix
-    for range = 0, MAX_RANGE do
-        for entry in pairs(byPrefix[mapID .. ":" .. range] or {}) do
-            Add(entry.id, entry.build, entry.place, entry.cell)
-        end
-    end
-    local absorbed, ownID = SeedField("absorbed"), own and own.id
+    EachRecordCell(mapID, function(cell, _, id)
+        byID[id] = byID[id] or {}
+        table.insert(byID[id], cell)
+    end)
+    local absorbed, ownID = SeedField("absorbed"), ns.db.shared.myID
     for id, cells in pairs(byID) do
         fn(cells, id, absorbed[id] ~= nil, id == ownID)
     end

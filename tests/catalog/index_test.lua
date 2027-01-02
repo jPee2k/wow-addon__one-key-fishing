@@ -37,20 +37,6 @@ end)
 local Catalog, CatchDB = ns.Catalog, ns.CatchDB
 local ALL = { range = "all", source = "all", water = "all" }
 
--- Runs the timers due now that exist already, not the ones they create: one frame step of every chain.
-local function one_step()
-    local due = {}
-    for i = #timers, 1, -1 do
-        if timers[i].at <= now then
-            table.insert(due, 1, table.remove(timers, i))
-        end
-    end
-    for _, timer in ipairs(due) do
-        timer.fn()
-    end
-    return #due
-end
-
 -- Adds seed cells: the seed is read as a new table, as a new version of the addon brings it.
 local function add_seed(cells)
     local seed = {}
@@ -125,7 +111,7 @@ test("a later loading screen does not start it again", function()
     eq(reads, 0, "the index was not read again")
 end)
 
-test("a first build runs in steps: building until the last one, then ready", function()
+test("a first build runs a map a step: building until the last one, then ready", function()
     local cells = {}
     for i = 1, 20 do
         cells[(2000 + i) .. ":2:11"] = cell(5, { [FISH] = { 5, 5 } })
@@ -135,28 +121,29 @@ test("a first build runs in steps: building until the last one, then ready", fun
     local items, state = Catalog.Items(filter)
     eq(state, "building", "the first read starts it")
     eq(#items, 0, "nothing yet")
-    one_step()
-    assert(describe():find("this build 1 steps of at most 8 maps", 1, true), "8 maps without a clock: " .. describe())
+    run_frame()
+    assert(describe():find("this build 1 steps of at most 1 map", 1, true), describe())
     eq(select(2, Catalog.Items(filter)), "building", "still building")
-    advance(0) -- the other steps: 25 maps, 8 a step
-    assert(describe():find("this build 4 steps of at most 8 maps", 1, true), describe())
+    advance(0) -- the other steps: 25 maps, then the lists
+    assert(describe():find("this build 26 steps of at most 1 map", 1, true), describe())
     items, state = Catalog.Items(filter)
     eq(state, "ready", "after the last step")
     eq(ids(items), tostring(FISH), "the item of range 2")
     eq(items[1].zones, 20, "on 20 maps")
 end)
 
-test("with a clock, every step ends at STEP_MS", function()
+test("with a clock, the steps share the frame's limit and the report has their times", function()
     profile_ms, profile_step = 0, 1
     ns.Fire("SHARED_DATA_CHANGED")
     local filter = { range = "all", source = "mine", water = "all" }
     Catalog.Items(filter) -- another filter: the range 2 index is dropped for it
     Catalog.Items({ range = 2, source = "all", water = "all" })
     eq(select(2, Catalog.Items({ range = 2, source = "all", water = "all" })), "building", "built anew")
-    one_step()
-    assert(describe():find("this build 1 steps of at most 3 maps", 1, true), "3 ms at 1 ms a map: " .. describe())
+    run_frame()
+    -- A chunk reads the clock four times, the driver's two around the module's two: 3 ms at 1 ms a read.
+    assert(describe():find("this build 1 steps of at most 1 map", 1, true), describe())
     advance(0)
-    assert(describe():find("longest step 4.0 ms", 1, true), describe())
+    assert(describe():find("last build 26.0 ms of work, longest step 1.0 ms", 1, true), describe())
     profile_ms, profile_step = nil, nil
 end)
 
@@ -233,16 +220,16 @@ test("an unknown item is hidden, asked for 20 per step, and listed once the game
     local before = #item_load_requests
     Catalog.Items(ALL) -- the names of the new items are looked up here
     eq(#item_load_requests, before, "asked in a step, not in the read")
-    one_step()
+    run_frame()
     eq(#item_load_requests - before, 20, "20 in the first step")
-    one_step()
+    run_frame()
     eq(#item_load_requests - before, 24, "the rest in the next")
     eq(zonesOf(UNKNOWN), nil, "hidden")
     local version = Catalog.GetVersion()
     item_loaded(UNKNOWN, true)
     assert(Catalog.GetVersion() > version, "the version grew")
     eq(zonesOf(UNKNOWN), 1, "listed")
-    one_step()
+    run_frame()
     eq(#item_load_requests - before, 24, "never asked twice")
 end)
 
@@ -396,8 +383,10 @@ test("a new catch of the item is in the next TooltipLines without the catalog be
         fish_cast({ { TROUT, 1 } })
     end
     player_map_id = 1415
+    eq(#Catalog.TooltipLines(TROUT), 1, "this one waits for nothing: the lines from before")
+    run_frame()
     local lines = Catalog.TooltipLines(TROUT)
-    eq(#lines, 2, "the new map at once")
+    eq(#lines, 2, "the new map a frame later")
     eq(lines[1].right, "100%", "50 of 50, first")
 end)
 

@@ -33,7 +33,7 @@ end)
 local L, Catalog = ns.L, ns.Catalog
 ns.StatsFrame.Toggle()
 local window = _G.OneKeyFishingStatsFrame
-local tab = window.catalogPage
+local tab = stats_page("catalogPage")
 click(L["Catch catalog"], window)
 advance(0)
 tick(window)

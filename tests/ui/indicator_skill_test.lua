@@ -3,11 +3,15 @@
 
 load_addon()
 
+enter_fishing_mode()
+run_frame()
+
 test("SKILL_LINES_CHANGED redraws the indicator", function()
     local calls = 0
     local update = ns.Indicator.Update
     ns.Indicator.Update = function() calls = calls + 1 end
     fire("SKILL_LINES_CHANGED")
+    run_frame()
     ns.Indicator.Update = update
     eq(calls, 1, "one redraw")
 end)

@@ -301,3 +301,36 @@ test("an error repeated many times stays one entry", function()
     eq(#ns.GetErrors(), 1)
     eq(ns.GetErrors()[1].count, 1000)
 end)
+
+test("a repeated error takes no stack: its entry keeps the first one", function()
+    ClearLog()
+    local stacks, stack = 0, debugstack
+    with({ { _G, "debugstack", function(...)
+        stacks = stacks + 1
+        return stack(...)
+    end } }, function()
+        FailAs("ctx", "again")
+        eq(stacks, 1, "a new error")
+        local first = ns.GetErrors()[1].stack
+        FailAs("other", "again")
+        eq(stacks, 2, "another context")
+        clock = clock + 5
+        FailAs("ctx", "again")
+        eq(stacks, 2)
+        local log = ns.GetErrors()
+        eq(#log, 2)
+        eq(log[2].context, "ctx", "the newest")
+        eq(log[2].count, 2)
+        eq(log[2].last, clock)
+        eq(log[2].stack, first)
+        for i = 1, 40 do
+            FailAs("ctx", "number " .. i)
+        end
+        eq(#log, 30, "a full log")
+        stacks = 0
+        FailAs("ctx", "number 40")
+        eq(stacks, 0)
+        FailAs("ctx", "again")
+        eq(stacks, 1, "dropped from the log, so new")
+    end)
+end)

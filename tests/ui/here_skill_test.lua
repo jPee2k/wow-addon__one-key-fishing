@@ -16,7 +16,7 @@ end)
 local L = ns.L
 ns.StatsFrame.Toggle()
 local window = _G.OneKeyFishingStatsFrame
-local here = window.herePage
+local here = stats_page("herePage")
 click(L["What can be caught here"], window)
 
 local function menuTexts()

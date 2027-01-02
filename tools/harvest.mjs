@@ -10,7 +10,8 @@
 //                                                 lines "objectID,uiMapID,x,y" (x, y in percent); writes nothing
 // Saved files are parsed, never executed. Accepted contributions are kept in seed/contributions.json, keyed by
 // "<id>@<epoch>": a newer seq replaces the stored record, so the same input never counts twice, and a run that
-// changes no sums leaves SeedData.lua and its epoch as they are. After the outlier report a run prints the problem
+// changes no sums leaves SeedData.lua and its epoch as they are. Equal { catches, pieces } entries are written once, in
+// the table P of the file (specs/044-performance/contracts/seed-layout.md). After the outlier report a run prints the problem
 // reports r of its input (spec 041: read from the input only, never kept) and the patch report (the maps the newest
 // game version changed, with the --reset to run; thresholds in the PATCH_* constants).
 import crypto from "node:crypto";
@@ -42,7 +43,8 @@ const MAX_AREA_ID = 2147483647;
 
 // --- Reading Lua tables (luaparse AST -> plain JS values) ------------------------------------------------------
 
-function luaValue(node) {
+// shared: the list P of a seed file (sharedEntries), for its references P[n]; nil in every other file.
+function luaValue(node, shared) {
   switch (node.type) {
     case "StringLiteral":
       // Without an encodingMode (npm run check parses so) luaparse gives no value; the seed's strings are plain.
@@ -59,7 +61,16 @@ function luaValue(node) {
       }
       break;
     case "TableConstructorExpression":
-      return luaTable(node);
+      return luaTable(node, shared);
+    case "IndexExpression":
+      if (shared && node.base.type === "Identifier" && node.base.name === "P" && node.index.type === "NumericLiteral") {
+        const entry = shared[node.index.value - 1];
+        if (!entry) {
+          throw new Error(`P[${node.index.value}] is out of range (P has ${shared.length} entries)`);
+        }
+        return { ...entry };
+      }
+      break;
     default:
       break;
   }
@@ -72,17 +83,17 @@ function setField(target, key, value) {
 }
 
 // Lua tables become objects; positional entries get the keys 1, 2, ... (so { 64, 71 } is { 1: 64, 2: 71 }).
-export function luaTable(node) {
+export function luaTable(node, shared) {
   const result = {};
   let position = 0;
   for (const field of node.fields) {
     if (field.type === "TableKeyString") {
-      setField(result, field.key.name, luaValue(field.value));
+      setField(result, field.key.name, luaValue(field.value, shared));
     } else if (field.type === "TableKey") {
-      setField(result, String(luaValue(field.key)), luaValue(field.value));
+      setField(result, String(luaValue(field.key)), luaValue(field.value, shared));
     } else {
       position += 1;
-      result[String(position)] = luaValue(field.value);
+      result[String(position)] = luaValue(field.value, shared);
     }
   }
   return result;
@@ -92,12 +103,12 @@ export function parseLua(text) {
   return luaparse.parse(text, { luaVersion: "5.1", encodingMode: "pseudo-latin1", comments: false });
 }
 
-// The table assigned to a global (OneKeyFishingDB = {...}) or a field (ns.SeedData = {...}), or null.
+// The table constructor assigned to a global (OneKeyFishingDB = {...}) or a field (ns.SeedData = {...}), or null.
 function assignedTable(ast, matches) {
   for (const node of ast.body) {
     if (node.type === "AssignmentStatement" && matches(node.variables[0])
       && node.init[0] && node.init[0].type === "TableConstructorExpression") {
-      return luaTable(node.init[0]);
+      return node.init[0];
     }
   }
   return null;
@@ -105,24 +116,85 @@ function assignedTable(ast, matches) {
 
 function readSavedVariables(file) {
   const ast = parseLua(fs.readFileSync(file, "latin1"));
-  return assignedTable(ast, (v) => v.type === "Identifier" && v.name === "OneKeyFishingDB");
+  const table = assignedTable(ast, (v) => v.type === "Identifier" && v.name === "OneKeyFishingDB");
+  return table && luaTable(table);
 }
 
 const seedTable = (ast) => assignedTable(ast, (v) => v.type === "MemberExpression" && v.base.name === "ns"
   && v.identifier.name === "SeedData");
 
-// The seed in the text of a SeedData.lua file as plain values, or null.
-export function parseSeed(text) {
-  return seedTable(parseLua(text));
+// The shared entries of a seed file, `local P = { { catches, pieces }, ... }`
+// (specs/044-performance/contracts/seed-layout.md), as a list of { 1: catches, 2: pieces }; null in a file of the old
+// layout, which writes every entry in its place.
+function sharedEntries(ast) {
+  const node = ast.body.find((statement) => statement.type === "LocalStatement"
+    && statement.variables[0].name === "P");
+  if (!node) {
+    return null;
+  }
+  const isPair = (field) => field.type === "TableValue" && field.value.type === "TableConstructorExpression"
+    && field.value.fields.length === 2
+    && field.value.fields.every((number) => number.type === "TableValue" && number.value.type === "NumericLiteral");
+  const list = node.init[0];
+  if (!list || list.type !== "TableConstructorExpression" || !list.fields.every(isPair)) {
+    throw new Error("P is not a list of { catches, pieces }");
+  }
+  return list.fields.map((field) => luaTable(field.value));
 }
 
-// What is wrong with a parsed SeedData.lua (contracts/seed-data.md), for npm run check.
-export function seedProblems(ast) {
-  const seed = seedTable(ast);
-  if (!seed) {
-    return ["does not assign a table to ns.SeedData"];
+// The seed in the text of a SeedData.lua file as plain values (each P[n] a copy of its entry), or null.
+export function parseSeed(text) {
+  const ast = parseLua(text);
+  const table = seedTable(ast);
+  return table && luaTable(table, sharedEntries(ast));
+}
+
+// The nodes of every item entry of the seed's cells: `i` of a cell, of its parts q and l (by key) and of its part p.
+function itemEntryNodes(seedNode) {
+  const field = (node, name) => node?.fields?.find(({ key }) => key?.name === name)?.value;
+  const values = (node) => (node?.fields || []).map(({ value }) => value);
+  return values(field(seedNode, "cells")).flatMap((cell) => [cell, field(cell, "p"), ...values(field(cell, "q")),
+    ...values(field(cell, "l"))].flatMap((part) => values(field(part, "i"))));
+}
+
+// What is wrong with the shared entries of a seed file: with P every item entry is a reference and P holds each entry
+// it needs once; a file wholly in the old layout passes unless `requireShared`.
+function sharedProblems(seedNode, shared, requireShared) {
+  if (!shared) {
+    return requireShared ? ["has no shared item entries (local P)"] : [];
   }
   const problems = [];
+  const entries = itemEntryNodes(seedNode);
+  const references = entries.filter((node) => node.type === "IndexExpression");
+  if (references.length < entries.length) {
+    problems.push(`${entries.length - references.length} item entries are not references P[n]`);
+  }
+  const used = new Set(references.map((node) => node.index.value));
+  if (used.size < shared.length) {
+    problems.push(`${shared.length - used.size} entries of P are not used`);
+  }
+  if (new Set(shared.map((entry) => `${entry[1]},${entry[2]}`)).size < shared.length) {
+    problems.push("P holds equal entries");
+  }
+  return problems;
+}
+
+// What is wrong with a parsed SeedData.lua (contracts/seed-data.md; the shared entries: sharedProblems), for npm run
+// check.
+export function seedProblems(ast, { requireShared = false } = {}) {
+  const table = seedTable(ast);
+  if (!table) {
+    return ["does not assign a table to ns.SeedData"];
+  }
+  let seed;
+  let shared;
+  try {
+    shared = sharedEntries(ast);
+    seed = luaTable(table, shared);
+  } catch (error) {
+    return [error.message];
+  }
+  const problems = sharedProblems(table, shared, requireShared);
   const types = { epoch: "number", built: "string", build: "string", absorbed: "object", resets: "object",
     cells: "object" };
   for (const [name, type] of Object.entries(types)) {
@@ -1999,11 +2071,26 @@ function wrap(open, parts, indent, close) {
   return lines;
 }
 
-function itemParts(items) {
-  return Object.keys(items).sort(byNumber).map((id) => `[${id}] = { ${items[id][0]}, ${items[id][1]} }`);
+const entryKey = (entry) => `${entry[0]},${entry[1]}`;
+
+// The different { catches, pieces } entries of every cell's items and of its parts', sorted by both numbers: the list
+// P of the seed file. The game then holds one table for all equal entries.
+function differentEntries(cells) {
+  const entries = new Map();
+  for (const cell of Object.values(cells)) {
+    for (const part of [cell, cell.p, ...Object.values(cell.q || {}), ...Object.values(cell.l || {})]) {
+      for (const entry of Object.values(part?.i || {})) {
+        entries.set(entryKey(entry), entry);
+      }
+    }
+  }
+  return [...entries.values()].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
 }
 
-function cellLines(key, cell) {
+// places: entryKey -> the entry's place in P.
+function cellLines(key, cell, places) {
+  const itemParts = (items) => Object.keys(items).sort(byNumber)
+    .map((id) => `[${id}] = P[${places.get(entryKey(items[id]))}]`);
   const head = [`c = ${cell.c}`, `m = ${cell.m}`];
   if (cell.u !== undefined && cell.u > 0) {
     head.push(`u = ${cell.u}`); // the casts cut short among the misses (spec 032)
@@ -2024,7 +2111,6 @@ function cellLines(key, cell) {
     lines.push(...wrap("      a = {", Object.keys(cell.a).sort(byNumber).map((id) => `[${id}] = ${cell.a[id]}`),
       "        ", " },"));
   }
-  const items = itemParts(cell.i);
   // The parts follow i in the order q, p, l (spec 020, 040, 028); the last one closes the cell.
   const talent = cell.l && Object.keys(cell.l).length > 0;
   const pool = cell.p !== undefined;
@@ -2032,7 +2118,7 @@ function cellLines(key, cell) {
   const qEnd = pool ? "," : end;
   if (cell.q) {
     // The camp bonus parts (spec 020), keyed by the mask as a string: q = { ["1"] = { c, m, [x, r,] k, i } }.
-    lines.push(...wrap("      i = {", items, "        ", " },"));
+    lines.push(...wrap("      i = {", itemParts(cell.i), "        ", " },"));
     lines.push("      q = {");
     for (const mask of Object.keys(cell.q).sort(byNumber)) {
       const part = cell.q[mask];
@@ -2052,7 +2138,7 @@ function cellLines(key, cell) {
     }
     lines.push(`      }${qEnd}`);
   } else {
-    lines.push(...wrap("      i = {", items, "        ", pool ? " }," : ` }${end}`));
+    lines.push(...wrap("      i = {", itemParts(cell.i), "        ", pool ? " }," : ` }${end}`));
   }
   if (pool) {
     // p = { c, [m, u,] i }: its misses since spec 040, u only above 0.
@@ -2082,10 +2168,15 @@ function block(name, entries) {
   return entries.length > 0 ? [`  ${name} = {`, ...entries, "  },"] : [`  ${name} = {},`];
 }
 
-function seedText(seed) {
+// The text of SeedData.lua (exported for the tests).
+export function seedText(seed) {
+  const entries = differentEntries(seed.cells);
+  const places = new Map(entries.map((entry, index) => [entryKey(entry), index + 1]));
   const lines = [
     "-- Generated by npm run harvest; do not edit.",
+    "-- P: every different { catches, pieces } of the cells' items once; an item's entry is P[n].",
     "local _, ns = ...",
+    ...wrap("local P = {", entries.map((entry) => `{ ${entry[0]}, ${entry[1]} }`), "  ", " }"),
     "ns.SeedData = {",
     `  epoch = ${seed.epoch},`,
     `  built = "${seed.built}",`,
@@ -2102,7 +2193,7 @@ function seedText(seed) {
     "  cells = {",
   ];
   for (const key of Object.keys(seed.cells).sort()) {
-    lines.push(...cellLines(key, seed.cells[key]));
+    lines.push(...cellLines(key, seed.cells[key], places));
   }
   lines.push("  },");
   if (seed.contest) {

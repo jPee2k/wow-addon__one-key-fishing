@@ -284,6 +284,7 @@ test("a blocked ID is refused without blame, cleaned up, not wanted, not offered
     eq(reason, "blocked", "as blocked: the merge does not blame the sender")
     eq(Store.Units(shared)[X .. "@1"], nil, "not offered")
     local node = ns.Share.NewNode(shared, { now = GetTime, time = GetTime, after = C_Timer.After,
+        work = work_runner(),
         send = function() end, broadcast = function() end, forEachFriend = function() end,
         canSend = function() return true end, absorbed = function() return {} end,
         seedEpoch = function() return 0 end, encode = ns.Share.Encode, decode = ns.Share.Decode })
@@ -297,6 +298,7 @@ end)
 
 test("an own blocked ID still counts for the player but is not offered", function()
     local node = ns.Share.NewNode(shared, { now = GetTime, time = GetTime, after = C_Timer.After,
+        work = work_runner(),
         send = function() end, broadcast = function() end, forEachFriend = function() end,
         canSend = function() return true end, absorbed = function() return {} end,
         seedEpoch = function() return 0 end, encode = ns.Share.Encode, decode = ns.Share.Decode })

@@ -13,7 +13,7 @@ local L = ns.L
 
 ns.StatsFrame.Toggle()
 local window = _G.OneKeyFishingStatsFrame
-local here = window.herePage
+local here = stats_page("herePage")
 
 -- What the shown rows are: "H:<kind text>" for a header, the item ID for an item.
 local function Shown()

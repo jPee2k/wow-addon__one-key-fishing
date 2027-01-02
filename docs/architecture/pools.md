@@ -54,7 +54,9 @@ restart, so every reader checks `ns.Pools` first.
 - **The spots** (research R10): `Pools.Spots(mapID)` merges, within `MERGE_YARDS` (8), the bundled points
   (`GameData.PoolSpots`, faint), the shared ones (the seed's and three players', confirmed; their kinds join a bundled
   spot's), minus the seed's blocked spots, plus the own points (one at a spot confirms it; a new one counts from its
-  second pool catch). Cached per map and stamp. `Pools.HasSpots`, `Pools.NearestSpot(mapID, x, y)`.
+  second pool catch). Kept per map until `P.Changed(maps)` names the map (every map's without `maps`: the shared tables, a
+  learned name); a map whose size the game does not give yet is not kept. The map layer keeps each spot's item icon on
+  the spot (`spot.icon`). `Pools.HasSpots`, `Pools.NearestSpot(mapID, x, y)`.
 - **The own points** (research R11): `P.MarkPoint(start, ids, spot)` after each pool catch: at the spot ahead
   (`known`; any spot for a certain, hover or sticky cast, so a faint spot is confirmed first-hand; the confirmed one a
   geometry cast was judged by), else 15 yards ahead along the facing (snapped to a spot within 8 yards); a mark within 8 yards adds to an
@@ -68,8 +70,10 @@ restart, so every reader checks `ns.Pools` first.
   names (newest first, at most `Pools.MAX_RECORD_NAMES` = 32) and the own points with `n >= 2` or `known` (most used
   first, at most `Pools.MAX_RECORD_POINTS` = 200), x and y in ten-thousandths of the map. `Pools.IsRecordName` and the
   limits are public: `CatchDB.CheckRecord` reads them.
-- **The stamp**: `Pools.Stamp()` rises at every change of the knowledge (`P.Changed()`), which also fires
-  `POOLS_CHANGED`; the catch database writes the own record's `k` when it moved.
+- **The stamp**: `Pools.Stamp()` rises at every change of the knowledge (`P.Changed(maps)`), which also fires
+  `POOLS_CHANGED`; the catch database writes the own record's `k` when it moved. A catch that only confirms (an own point
+  at a known position, already caught at twice, no new kind) raises the stamp for its count in `k` and nothing else: no
+  spot changes, so no message and no redraw (spec 044).
 - `Pools.Describe()`: the lines of `/okf debug`'s section "Fishing pools" (the hover, the sticky pool, the last five
   judgments, the names of the locale, the current map's spots by state and source, the own points).
 
@@ -83,6 +87,8 @@ restart, so every reader checks `ns.Pools` first.
   this session, so another player's bobber is never a candidate). A name of the tables makes the hover `{ ids, time, mapID,
   x, y, facing, name }` (the kinds narrowed to the zone); a name no table holds makes the unknown hover (the learning's)
   and is listed for `/okf debug` (`MAX_UNKNOWN_NAMES`, 32 a session).
+- A poll that reads the same name on the same map and stamp keeps its answer (`KindsOf`) and writes into the hover's
+  table; the player's place is read once a poll and handed on (`P.Hover(place)`), spec 044.
 - **Its validity** (research R4): `HOVER_SECONDS` (60), the same map, within `HOVER_YARDS` (5), turned no more than
   `STICKY_TURN` (20 degrees). `P.Hover()`, `P.UnknownHover()`, `P.ClearHover()`.
 - **The notices** (research R19), each with `settings.poolNotices` and out of a fight: the tip (once per
@@ -126,7 +132,8 @@ At `FISHING_CAST_START` the player's place is kept per castID (the last `KEEP_CA
 
 - `POOL_NOTICE` (text, tip): the tip (`tip` true) or the "Fishing pool nearby" notice; `UI/Toast.lua` shows a
   `"default"` toast, the tip's as long as a warning's.
-- `POOLS_CHANGED`: the knowledge changed (a learned name, an own point, the shared tables); the map layer, the pools
+- `POOLS_CHANGED`: the knowledge changed (a learned name, an own point, the shared tables; not a catch that only
+  confirms one); the map layer, the pools
   line and the best places' tag redraw.
 
 ## Saved data

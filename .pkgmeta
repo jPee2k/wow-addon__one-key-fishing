@@ -25,5 +25,6 @@ ignore:
   - seed
   - dist
   - static
+  - Collect
   - .claude
   - .specify

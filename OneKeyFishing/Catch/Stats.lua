@@ -110,8 +110,15 @@ end
 ---------------------------------------------------------------------------
 -- Time
 ---------------------------------------------------------------------------
+-- Whether the game marks the player away. In the chat lockdown (a battleground, a boss fight in an instance) the answer
+-- is a secret value, which cannot be tested: it counts as not away.
+local function IsAway()
+    local away = UnitIsAFK("player")
+    return not ns.IsSecret(away) and away
+end
+
 local function ShouldTimerRun()
-    return ns.Mode.IsActive() and not (ns.db.settings.pauseOnAFK and UnitIsAFK("player"))
+    return ns.Mode.IsActive() and not (ns.db.settings.pauseOnAFK and IsAway())
 end
 
 local function FlushTime()
@@ -371,7 +378,7 @@ end)
 ns.On("MODE_CHANGED", UpdateTimer)
 ns.On("SETTINGS_CHANGED", UpdateTimer)
 
-ns.RegisterEvent("PLAYER_FLAGS_CHANGED", function(_, unit)
+ns.RegisterUnitEvent("PLAYER_FLAGS_CHANGED", "player", function(_, unit)
     if unit == "player" then
         UpdateTimer()
     end

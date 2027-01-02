@@ -61,6 +61,29 @@ local CheckOpen
 -- the addons load or an early price notice comes before Auctionator's prices are ready and the session is made.
 local ready = false
 
+-- The items whose data has something to do here (OnItemData): those of `missing` and of the open groups. Read from
+-- the lists when asked for after a change of theirs (awaitedOf nil) or from another receipt (Stats.ResetAll).
+local awaited, awaitedOf = {}, nil
+
+local function ListsChanged()
+    awaitedOf = nil
+end
+
+local function IsAwaited(itemID)
+    local receipt = ns.charDB.receipt
+    if awaitedOf ~= receipt then
+        wipe(awaited)
+        for _, waiting in ipairs(receipt.missing) do
+            awaited[waiting] = true
+        end
+        for _, group in ipairs(receipt.open) do
+            awaited[group.i] = true
+        end
+        awaitedOf = receipt
+    end
+    return awaited[itemID] == true
+end
+
 -- An open group of the item waits for the item's data.
 local function WaitsForData(itemID)
     for _, group in ipairs(ns.charDB.receipt.open) do
@@ -113,6 +136,7 @@ local function GroupFor(itemID)
     end
     local group = { i = itemID, z = zone, d = day, s = session, n = 0, v = 0, tn = 0, tv = 0 }
     table.insert(open, group)
+    ListsChanged()
     return group
 end
 
@@ -206,6 +230,7 @@ function CheckOpen()
         end
         if close then
             table.remove(open, index)
+            ListsChanged()
             changed = true
         end
     end
@@ -317,6 +342,7 @@ local function FinishSnapshot(unknown)
     ValueOld(function(itemID) return not waiting[itemID] end)
     local receipt = ns.charDB.receipt
     receipt.missing = unknown
+    ListsChanged()
     receipt.snapshot = time()
     private.Changed()
 end
@@ -341,6 +367,7 @@ local function ValueWaiting()
     end
     ValueOld(function(itemID) return known[itemID] == true end)
     receipt.missing = still
+    ListsChanged()
     private.Changed()
 end
 
@@ -365,7 +392,7 @@ end
 -- The data of an item has come: old pieces that wait for it, or an open group of that item, have something to do.
 -- The event can come before the saved data exists (another addon asked for an item while the addons load).
 local function OnItemData(_, itemID)
-    if not ready then
+    if not (ready and IsAwaited(itemID)) then
         return
     end
     for _, waiting in ipairs(ns.charDB.receipt.missing) do

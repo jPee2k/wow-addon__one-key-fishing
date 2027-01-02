@@ -72,17 +72,26 @@ end
 local ERROR_LOG_SIZE = 30
 local ERROR_STACK_LINES = 10
 local errorLog = {} -- in memory until the saved variables load, then db.errors (ADDON_LOADED below)
+local errorsVersion = 0 -- grows with every write into the log
+
+-- The index of the log's entry of this context and message, or nil.
+local function FindEntry(log, context, message)
+    for i, entry in ipairs(log) do
+        if entry.context == context and entry.message == message then
+            return i
+        end
+    end
+end
 
 -- Adds an entry, or counts it into the entry of the same context and message, which becomes the newest. The list
 -- is ordered by last occurrence, so the first entry is the one dropped over the cap.
 local function AddError(log, entry)
-    for i, old in ipairs(log) do
-        if old.context == entry.context and old.message == entry.message then
-            table.remove(log, i)
-            old.count, old.last = old.count + entry.count, entry.last
-            entry = old
-            break
-        end
+    errorsVersion = errorsVersion + 1
+    local index = FindEntry(log, entry.context, entry.message)
+    if index then
+        local old = table.remove(log, index)
+        old.count, old.last = old.count + entry.count, entry.last
+        entry = old
     end
     table.insert(log, entry)
     while #log > ERROR_LOG_SIZE do
@@ -121,17 +130,24 @@ local function AttachErrorLog(saved)
             log[#log].stack = stack -- AddError moved the entry it counted into, or the new one, to the end
         end
     end
-    errorLog = log
+    errorLog, errorsVersion = log, errorsVersion + 1
     return log
+end
+
+local function IsLogged(context, err)
+    return FindEntry(errorLog, context, tostring(err)) ~= nil
 end
 
 -- One handler for every ns.Safe (no closure per call): it runs at the error, where the stack still holds the
 -- failing code, and reads the context of the innermost ns.Safe running.
 local safeContext
 local function OnSafeError(err)
+    -- A repeat keeps its entry's stack, so none is taken for it: an error on every event stays cheap. Both calls are
+    -- protected: recording never hides the error itself.
+    local ok, logged = pcall(IsLogged, safeContext, err)
+    pcall(RecordError, safeContext, err, not (ok and logged) and debugstack(2, ERROR_STACK_LINES, 0) or nil)
     -- With the error stack height set like Blizzard's CallErrorHandler, the game's handler shows the failing code's
     -- stack, once (V42, seen in game)
-    pcall(RecordError, safeContext, err, debugstack(2, ERROR_STACK_LINES, 0)) -- never hides the error itself
     SetErrorCallstackHeight(GetCallstackHeight() - 1) -- the stack from the failure, as CallErrorHandler does
     geterrorhandler()(err) -- the game's handler returns nothing
     SetErrorCallstackHeight(nil)
@@ -155,6 +171,142 @@ end
 -- The log, ordered by last occurrence (the newest last); read only.
 function ns.GetErrors()
     return errorLog
+end
+
+-- A number that moves with every change of the log.
+function ns.ErrorsVersion()
+    return errorsVersion
+end
+
+-- Background work (specs/044-performance, contracts/background-work.md): the one place where the addon spends frame
+-- time on work nobody waits for. A job is a named step function that does one small chunk and returns true while more
+-- is left; the active jobs take turns, chunk by chunk, until the frame's limit is spent, so jobs due together do not
+-- add up. A job holds no budget and no C_Timer.After(0) of its own, and touches no frame and nothing protected.
+local Work = { FRAME_MS = 3 }
+ns.Work = Work
+local jobs = {} -- in the order of their first Run: { name, step (nil: idle), runs, chunks, workMs, longestMs }
+local jobByName = {}
+local lastServed = 0 -- the place in `jobs` of the job that had the last chunk; the next turn starts after it
+local frameArmed = false -- the one timer of the chain is pending, or its frame is running
+local longFrames, worstChunkMs, worstChunkJob = 0, 0, nil -- the frames in which one chunk alone passed the limit
+local longestEventMs, longestEvent = 0, nil -- the longest dispatch of one game event, all its handlers together (below)
+
+local function Clock()
+    return debugprofilestop and debugprofilestop() or nil -- nil in an old client
+end
+
+-- One chunk of an active job; returns its ms, nil without a clock. The job ends when its step has no more or raised an
+-- error, unless the chunk itself started the job again.
+local function RunChunk(job)
+    local run, started = job.runs, Clock()
+    local ok, more = ns.Safe(job.name, job.step)
+    local ms = started and Clock() - started
+    job.chunks = job.chunks + 1
+    if ms then
+        job.workMs = (job.workMs or 0) + ms
+        job.longestMs = math.max(job.longestMs or 0, ms)
+    end
+    if job.runs == run and not (ok and more) then
+        job.step = nil
+    end
+    return ms
+end
+
+-- The place of the next active job after `place`, going round the list once; nil when none is active.
+local function NextActive(place)
+    for i = 1, #jobs do
+        local at = (place + i - 1) % #jobs + 1
+        if jobs[at].step then
+            return at
+        end
+    end
+end
+
+-- Chunks in turn until the frame's limit is spent, always at least one.
+local function RunTimed()
+    local spent = 0
+    local at = NextActive(lastServed)
+    while at and spent < Work.FRAME_MS do
+        lastServed = at
+        local ms = RunChunk(jobs[at])
+        spent = spent + ms
+        if ms > Work.FRAME_MS then
+            longFrames = longFrames + 1
+            if ms > worstChunkMs then
+                worstChunkMs, worstChunkJob = ms, jobs[at].name
+            end
+        end
+        at = NextActive(lastServed)
+    end
+end
+
+-- One frame of the chain, which goes on while a job is active. Without a clock each active job gets one chunk.
+local function RunFrame()
+    if Clock() then
+        RunTimed()
+    else
+        for at = 1, #jobs do
+            if jobs[at].step then
+                RunChunk(jobs[at])
+            end
+        end
+    end
+    if NextActive(lastServed) then
+        C_Timer.After(0, RunFrame)
+    else
+        frameArmed = false
+    end
+end
+
+-- Makes the job active; a Run of an active job replaces its step. The first chunk never runs inside the call.
+function Work.Run(name, step)
+    local job = jobByName[name]
+    if not job then
+        job = { name = name, runs = 0, chunks = 0 }
+        jobByName[name] = job
+        table.insert(jobs, job)
+    end
+    job.step, job.runs = step, job.runs + 1
+    if not frameArmed then
+        frameArmed = true
+        C_Timer.After(0, RunFrame)
+    end
+end
+
+function Work.IsActive(name)
+    local job = jobByName[name]
+    return job ~= nil and job.step ~= nil
+end
+
+-- Runs the job's chunks to its end at once, for a reader that needs the result now.
+function Work.Finish(name)
+    local job = jobByName[name]
+    while job and job.step do
+        RunChunk(job)
+    end
+end
+
+-- The job's counts of this session (runs, chunks, workMs, longestMs; read only), nil for a job that never ran.
+function Work.Numbers(name)
+    return jobByName[name]
+end
+
+-- The lines of the debug report's section.
+function Work.Describe()
+    local lines = { ("limit: %d ms a frame"):format(Work.FRAME_MS) }
+    for _, job in ipairs(jobs) do
+        table.insert(lines, ("%s: %d runs, %d chunks, %s"):format(job.name, job.runs, job.chunks,
+            job.workMs and ("%.1f ms of work, longest chunk %.2f ms"):format(job.workMs, job.longestMs)
+                or "not measured"))
+    end
+    if Clock() then
+        table.insert(lines, ("frames over the limit by one chunk: %d%s"):format(longFrames,
+            worstChunkJob and (" (worst %.2f ms, %s)"):format(worstChunkMs, worstChunkJob) or ""))
+    end
+    if longestEvent then
+        table.insert(lines, ("longest event: %s %.2f ms"):format(longestEvent, longestEventMs))
+    end
+    return lines
 end
 
 -- Event dispatch: several modules may listen to the same event; each handler runs on its own (ns.Safe).
@@ -190,8 +342,13 @@ function ns.RegisterUnitEvent(event, unit, fn)
 end
 
 eventFrame:SetScript("OnEvent", function(_, event, ...)
+    local started = Clock()
     for _, fn in ipairs(handlers[event]) do
         ns.Safe(event, fn, event, ...)
+    end
+    local ms = started and Clock() - started or 0
+    if ms > longestEventMs then
+        longestEventMs, longestEvent = ms, event
     end
 end)
 

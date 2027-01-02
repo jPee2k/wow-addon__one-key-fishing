@@ -94,6 +94,7 @@ end)
 -- counted the wrapped lines with the Latin font and two lines fell below the frame: no wrapping, and the blank line.
 local function languageTooltip(code)
     ns.language = code
+    settings_pages["OneKeyFishing"]:Show()
     for _, frame in ipairs(frames) do
         if frame.scripts.OnEnter and frame.parent == settings_pages["OneKeyFishing"] then
             frame.scripts.OnEnter(frame)

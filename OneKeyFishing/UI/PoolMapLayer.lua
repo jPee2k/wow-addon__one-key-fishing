@@ -38,9 +38,17 @@ local function SignItem(spot)
 end
 PoolLayer.SignItem = SignItem
 
+-- The icon is kept in the spot (Pools.Spots) once the game gives it: false for a spot without a signature item.
 local function Icon(spot)
-    local item = SignItem(spot)
-    return item and C_Item.GetItemIconByID(item) or ns.GameData.Icons.unknownItem
+    if spot.icon == nil then
+        local item = SignItem(spot)
+        if item then
+            spot.icon = C_Item.GetItemIconByID(item)
+        else
+            spot.icon = false
+        end
+    end
+    return spot.icon or ns.GameData.Icons.unknownItem
 end
 
 -- A texture of `owner`'s pool (index), made the first time.
@@ -280,27 +288,22 @@ local function BuildMinimap()
         Paint(texture, spot)
     end
     HideFrom(overlay, #spots + 1)
+    ns.ForgetMinimapPlaces(overlay, overlay.icons)
     overlay:SetShown(#spots > 0) -- no spots: no placing 20 times a second for nothing
 end
 
 local function PlaceMinimap()
-    if not (overlay and overlay:IsShown() and minimapMap) then
+    if not (overlay and overlay:IsShown() and minimapMap) or ns.MinimapUnchanged(overlay) then
         return
     end
     local view = ns.MinimapView(minimapMap)
+    if not view then
+        HideFrom(overlay, 1)
+        ns.ForgetMinimapPlaces(overlay, overlay.icons)
+        return
+    end
     for i, spot in ipairs(overlay.spots) do
-        local texture = overlay.icons[i]
-        local dx, dy, scale
-        if view then
-            dx, dy, scale = ns.MinimapOffset(view, spot.x, spot.y)
-        end
-        if dx then
-            texture:ClearAllPoints()
-            texture:SetPoint("CENTER", Minimap, "CENTER", dx * scale, -dy * scale)
-            texture:Show()
-        else
-            texture:Hide()
-        end
+        ns.PlaceOnMinimap(overlay.icons[i], ns.MinimapOffset(view, spot.x, spot.y))
     end
 end
 PoolLayer.PlaceMinimap = PlaceMinimap
@@ -328,8 +331,10 @@ end
 -- Refresh
 ---------------------------------------------------------------------------
 function PoolLayer.Refresh()
-    for _, provider in pairs(providers) do
-        DrawCanvas(provider)
+    for map, provider in pairs(providers) do
+        if map:IsVisible() then -- a map being shown refreshes its providers itself (MapCanvasMixin:OnShow)
+            DrawCanvas(provider)
+        end
     end
     BuildMinimap()
     PlaceMinimap()

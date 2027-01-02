@@ -1,6 +1,6 @@
 -- Catalog: the catch database across every map (specs/005-catch-catalog). For a filter it keeps an index of the
--- items and the maps they were caught on, made of CatchDB's per-map views and rebuilt only for the maps whose
--- change stamp moved, in frame steps when there are many. It also keeps the items' names in the client's language
+-- items and the maps they were caught on, made of CatchDB's per-map views and renewed only for the maps whose
+-- change stamp moved, by a job (ns.Work) when there are many. It also keeps the items' names in the client's language
 -- and their search keys, and answers the catalog tab and the tooltips. No frames, so the tooltips use it without
 -- the window; it sends no message about its data (the tab follows GetVersion on the window's tick), only two
 -- settings' SETTINGS_CHANGED: the kind choice's (SetKindShown, spec 014) and the list order's (SetSort, spec 017).
@@ -10,9 +10,7 @@ local L = ns.L
 local Catalog = {}
 ns.Catalog = Catalog
 
-local STEP_MS = 3 -- a build step ends once it took this long by debugprofilestop (SC-003: under 5 ms a frame)
-local MAPS_PER_STEP = 8 -- or after this many maps where the client has no frame clock (the tests)
-local SYNC_MAPS = 4 -- up to this many changed maps are recomputed by the read that finds them; more go to the steps
+local SYNC_MAPS = 4 -- up to this many changed maps are recomputed by the read that finds them; more go to the job
 local NAME_REQUESTS_PER_STEP = 20 -- item name requests per frame step, light on the server (Principle I)
 local DEFAULT_INDEX_DELAY = 10 -- seconds after the session's first loading screen until the default index is built
 
@@ -113,10 +111,16 @@ local function IsPoor(entry)
 end
 
 ---------------------------------------------------------------------------
--- Indexes (research R3, data-model.md "Catalog")
+-- Indexes (research R3, data-model.md "Catalog"; specs/044-performance research R8)
 ---------------------------------------------------------------------------
+-- An index: { key, filter, job, maps = { mapID -> { stamp, view } }, byMap = { mapID -> its places }, items = { item
+-- ID -> its places in PlaceBefore order }, touched = { mapID -> true: maps changed since the lists were made }, state
+-- ("empty", "building", "ready"), stale (a renewal of a ready index is not done), seen (the stamp version of the last
+-- look) }; a build adds pending (the maps left), size and its numbers for the report.
 local indexes = {} -- filter key -> index: the default filter's and the latest other one
 local otherKey -- the key of that other one
+local walked = {} -- job name -> the index its walk builds
+local spots, spotLists = {}, 0 -- "<itemID>|<mapID>|<filter key>" -> { cells = the QueryCells list, rows }, their count
 
 -- Places in the order of the catalog and the tooltips (FR-007): those with 50 catches or more first, by chance,
 -- highest first; then the little-data ones by the item's catches; ties by map ID or cell.
@@ -158,7 +162,8 @@ local function IndexFor(filter)
         end
         index = { key = key, filter = { range = filter.range, source = filter.source, water = filter.water or "all",
             bonus = filter.bonus or "all", talent = filter.talent },
-            maps = {}, items = {}, state = "empty", stale = false, building = false, steps = 0, mostMapsInStep = 0 }
+            job = key == DEFAULT_KEY and "catalog" or "catalog 2",
+            maps = {}, byMap = {}, items = {}, touched = {}, state = "empty", stale = false, steps = 0 }
         indexes[key] = index
     end
     return index
@@ -177,81 +182,121 @@ function Catalog.ItemNumbers(item, view)
 end
 local PlaceNumbers = Catalog.ItemNumbers
 
--- The items of an index from its map views: item ID -> its places, in PlaceBefore order.
-local function RebuildItems(index)
-    local items = {}
-    for mapID, entry in pairs(index.maps) do
-        local view = entry.view
-        for _, item in ipairs(view.items) do
-            items[item.itemID] = items[item.itemID] or {}
-            local chance, littleData, catches, players, withBonus = PlaceNumbers(item, view)
-            table.insert(items[item.itemID], { mapID = mapID, item = item, view = view, littleData = littleData,
-                chance = chance, catches = catches, players = players, bonus = item.bonus, withBonus = withBonus,
-                itemCatches = item.catches, order = mapID })
+-- The places of one map's view. At most eight fields: a ninth would double a place's memory (spec 044 research R16),
+-- so its other numbers are asked from ItemNumbers and its camp bonus from place.item.
+local function PlacesOf(mapID, view)
+    local places = {}
+    for i, item in ipairs(view.items) do
+        local chance, littleData = PlaceNumbers(item, view)
+        places[i] = { mapID = mapID, item = item, view = view, chance = chance, littleData = littleData,
+            itemCatches = item.catches, order = mapID }
+    end
+    return places
+end
+
+-- Brings the item lists up to the maps' views: the touched maps' places are replaced, and only the lists that held or
+-- get one of them are made and sorted again.
+local function RenewItems(index)
+    local lists = {} -- item ID -> its new list
+    for mapID in pairs(index.touched) do
+        for _, place in ipairs(index.byMap[mapID] or {}) do
+            lists[place.item.itemID] = lists[place.item.itemID] or {}
+        end
+        local entry = index.maps[mapID]
+        index.byMap[mapID] = entry and PlacesOf(mapID, entry.view)
+        for _, place in ipairs(index.byMap[mapID] or {}) do
+            local itemID = place.item.itemID
+            lists[itemID] = lists[itemID] or {}
+            table.insert(lists[itemID], place)
         end
     end
-    for _, places in pairs(items) do
+    for itemID, places in pairs(lists) do
+        for _, place in ipairs(index.items[itemID] or {}) do
+            if not index.touched[place.mapID] then
+                table.insert(places, place)
+            end
+        end
         table.sort(places, PlaceBefore)
+        index.items[itemID] = places[1] and places or nil
     end
-    index.items, index.sorted = items, nil
+    index.touched, index.sorted = {}, nil
+    spots, spotLists = {}, 0
     Bump()
 end
 
-local function Recompute(index, mapID)
-    index.maps[mapID] = { stamp = ns.CatchDB.MapStamp(mapID), view = ns.CatchDB.QueryMap(mapID, index.filter) }
+-- walk: the map's finished walk (CatchDB.WalkMap), when the job took it in chunks.
+local function Recompute(index, mapID, walk)
+    index.maps[mapID] = { stamp = ns.CatchDB.MapStamp(mapID), view = ns.CatchDB.QueryMap(mapID, index.filter, walk) }
+    index.touched[mapID] = true
 end
 
+-- The next map of a build, or a chunk of its walk when it is large. Returns whether the build goes on.
+local function NextMap(index)
+    local mapID = index.pending[#index.pending]
+    if not mapID then
+        return false
+    end
+    local walk = index.walk or ns.CatchDB.WalkMap(mapID, index.filter)
+    index.walk = walk
+    if ns.CatchDB.StepWalk(walk) then
+        return true
+    end
+    index.walk = nil
+    table.remove(index.pending)
+    Recompute(index, mapID, walk)
+    return index.pending[1] ~= nil or index.size > SYNC_MAPS
+end
+
+-- One chunk of a build: one map's view, a large map's in several; the lists with the last map, or in a chunk of their
+-- own after many maps.
 local function Step(index)
-    if indexes[index.key] ~= index then
-        return -- dropped for another filter meanwhile
+    local started = Clock()
+    local more = NextMap(index)
+    if not more then
+        RenewItems(index)
+        index.stale, index.state = false, "ready"
     end
-    local started, done = Clock(), 0
-    while index.pending[1] do
-        Recompute(index, table.remove(index.pending))
-        done = done + 1
-        if (started and Clock() - started >= STEP_MS) or (not started and done >= MAPS_PER_STEP) then
-            break
-        end
-    end
-    local finished = started and Clock()
     index.steps = index.steps + 1
-    index.mostMapsInStep = math.max(index.mostMapsInStep, done)
-    if finished then
-        index.workMs = (index.workMs or 0) + (finished - started)
-        index.longestStepMs = math.max(index.longestStepMs or 0, finished - started)
+    if started then
+        local ms = Clock() - started
+        index.workMs = (index.workMs or 0) + ms
+        index.longestStepMs = math.max(index.longestStepMs or 0, ms)
     end
-    if index.pending[1] then
-        C_Timer.After(0, function() Step(index) end)
-    else
-        index.building, index.stale, index.state = false, false, "ready"
+    if not more then
         index.builtMs, index.builtLongestMs = index.workMs, index.longestStepMs
-        RebuildItems(index)
     end
+    return more
 end
 
 local function StartBuild(index, maps)
-    index.pending, index.building = maps, true
-    index.steps, index.mostMapsInStep, index.workMs, index.longestStepMs = 0, 0, nil, nil
+    index.pending, index.size, index.walk = maps, #maps, nil
+    index.steps, index.workMs, index.longestStepMs = 0, nil, nil
     if index.state == "ready" then
         index.stale = true -- the last complete index answers meanwhile
     else
         index.state = "building"
     end
-    C_Timer.After(0, function() Step(index) end)
+    walked[index.job] = index
+    ns.Work.Run(index.job, function() return Step(index) end)
 end
 
--- Every read first brings the index up to date: nothing to do while no stamp moved; up to SYNC_MAPS changed maps
--- at once; more in frame steps, unless a build runs already, while the stale index answers.
-local function Freshen(index)
-    if index.building then
-        return
+-- Every read first brings the index up to date: nothing to do while no stamp moved; up to SYNC_MAPS changed maps at
+-- once, also those a tooltip left to the job; more by the job, while the stale index answers. asItIs (a tooltip, the
+-- login): this read waits for nothing, however few maps changed. A build that ended by an error starts again.
+local function Freshen(index, asItIs)
+    if walked[index.job] == index and ns.Work.IsActive(index.job) then
+        if asItIs or index.state ~= "ready" or index.size > SYNC_MAPS then
+            return
+        end
+        ns.Work.Finish(index.job)
     end
+    local unfinished = index.state ~= "ready" or index.stale
     local stampVersion = ns.CatchDB.GetStampVersion()
-    if index.seen == stampVersion then
+    if index.seen == stampVersion and not unfinished then
         return
     end
     index.seen = stampVersion
-    local changed, present, removed = {}, {}, false
+    local changed, present = {}, {}
     for _, mapID in ipairs(ns.CatchDB.Maps(index.filter)) do
         present[mapID] = true
         local entry = index.maps[mapID]
@@ -261,26 +306,40 @@ local function Freshen(index)
     end
     for mapID in pairs(index.maps) do
         if not present[mapID] then
-            index.maps[mapID], removed = nil, true
+            index.maps[mapID], index.touched[mapID] = nil, true
         end
     end
-    if index.state == "empty" or #changed > SYNC_MAPS then
+    local moved = changed[1] ~= nil or next(index.touched) ~= nil
+    if unfinished or #changed > SYNC_MAPS or (asItIs and moved) then
         StartBuild(index, changed)
-    elseif #changed > 0 or removed then
+    elseif moved then
         for _, mapID in ipairs(changed) do
             Recompute(index, mapID)
         end
-        RebuildItems(index)
+        RenewItems(index)
     end
 end
 
--- The session's first loading screen (a login or a /reload; each starts with empty session memory) builds the
--- default index a little later, so tooltips are ready at the first hover; later loading screens do not.
-local scheduled = false
+-- The default index, which the item tooltips read, is made ready before the first hover: a little after the session's
+-- first loading screen (a login or a /reload; each starts with empty session memory), or when the player switches the
+-- tooltips' chances on. With them off nothing reads it until a window asks.
+local function PrepareTooltips()
+    Freshen(IndexFor(DEFAULT_FILTER), true)
+end
+
+local entered = false
 ns.RegisterEvent("PLAYER_ENTERING_WORLD", function()
-    if not scheduled then
-        scheduled = true
-        C_Timer.After(DEFAULT_INDEX_DELAY, function() Freshen(IndexFor(DEFAULT_FILTER)) end)
+    if not entered then
+        entered = true
+        if ns.db.settings.tooltipChances then
+            C_Timer.After(DEFAULT_INDEX_DELAY, PrepareTooltips)
+        end
+    end
+end)
+
+ns.On("SETTINGS_CHANGED", function(key)
+    if key == "tooltipChances" and ns.db.settings.tooltipChances then
+        PrepareTooltips()
     end
 end)
 
@@ -295,10 +354,11 @@ local function SortedItems(index)
     for itemID, places in pairs(index.items) do
         local entry = NameOf(itemID)
         if entry.known then
+            local item = places[1].item
+            local chance, littleData, _, players = PlaceNumbers(item, places[1].view)
             table.insert(rows, { itemID = itemID, name = entry.name, zones = #places, key = entry.key,
-                poor = IsPoor(entry), chance = places[1].chance, littleData = places[1].littleData,
-                players = places[1].players, bonus = places[1].bonus, talent = places[1].item.talent,
-                baseChance = places[1].item.baseChance or places[1].item.chance })
+                poor = IsPoor(entry), chance = chance, littleData = littleData, players = players,
+                bonus = item.bonus, talent = item.talent, baseChance = item.baseChance or item.chance })
         end
     end
     table.sort(rows, function(a, b)
@@ -331,11 +391,11 @@ end
 function Catalog.BestChance(itemID)
     local index = indexes[DEFAULT_KEY]
     local places = index and index.state == "ready" and index.items[itemID]
-    local place = places and places[1]
-    if not place then
+    if not places then
         return nil
     end
-    return place.chance, place.littleData and true or false, place.players
+    local chance, littleData, _, players = PlaceNumbers(places[1].item, places[1].view)
+    return chance, littleData and true or false, players
 end
 
 ---------------------------------------------------------------------------
@@ -444,19 +504,21 @@ function Catalog.Places(itemID, filter)
     Freshen(index)
     local list = {}
     for _, place in ipairs(index.items[itemID] or {}) do
-        table.insert(list, { mapID = place.mapID, name = Catalog.ZoneName(place.mapID), chance = place.chance,
-            catches = place.catches, itemCatches = place.itemCatches, players = place.players,
-            littleData = place.littleData, ranges = place.item.ranges, bonus = place.bonus })
+        local item = place.item
+        local chance, littleData, catches, players = PlaceNumbers(item, place.view)
+        table.insert(list, { mapID = place.mapID, name = Catalog.ZoneName(place.mapID), chance = chance,
+            catches = catches, itemCatches = item.catches, players = players, littleData = littleData,
+            ranges = item.ranges, bonus = item.bonus })
     end
     return list
 end
 
-local spots = {} -- "<itemID>|<mapID>|<filter key>" -> { cells = the QueryCells list they come from, rows }
+local SPOT_LISTS = 20 -- the most spot lists kept: the zones a player has open, not every one opened this session
 
 -- The spots of an item on one map (FR-008), in PlaceBefore order: { cell, name, point, area, chance, catches (the
 -- spot's), itemCatches, players, littleData, ranges, pin, bonus }; a tagged item's numbers are its camp bonus's
 -- (spec 020). Summed when a zone is expanded, kept until the map's stamp moves (CatchDB.QueryCells keeps its views
--- as long).
+-- as long), the item lists are renewed or SPOT_LISTS lists are kept.
 function Catalog.Spots(itemID, mapID, filter)
     local index = IndexFor(filter)
     Freshen(index)
@@ -484,6 +546,12 @@ function Catalog.Spots(itemID, mapID, filter)
         end
     end
     table.sort(rows, PlaceBefore)
+    if not cached then
+        if spotLists >= SPOT_LISTS then
+            spots, spotLists = {}, 0
+        end
+        spotLists = spotLists + 1
+    end
     spots[key] = { cells = cells, rows = rows }
     return rows
 end
@@ -882,14 +950,15 @@ function Catalog.TalentIcon()
     return icon or C_Item.GetItemIconByID(ns.GameData.Luremaster.iconItem)
 end
 
--- The "Caught in" lines of an item tooltip (FR-017): up to three { zone, right } pairs from the default index, stale
--- or not; the zones with 50 catches or more, or only without any, the little-data ones. nil for an item outside
+-- The "Caught in" lines of an item tooltip (FR-017): up to three { zone, right } pairs from the default index as it
+-- is (what changed since is in the lines once the job ended, a frame later as a rule: a tooltip never waits); the
+-- zones with 50 catches or more, or only without any, the little-data ones. nil for an item outside
 -- the database and before any index exists. A tagged place's chance is in the bonus form (spec 020); the second value
 -- is the best place's camp bonus table (the tag's explanation line, UI/ItemHooks.lua), or nil; the third its
 -- Luremaster line (spec 028), or nil.
 function Catalog.TooltipLines(itemID)
     local index = IndexFor(DEFAULT_FILTER)
-    Freshen(index)
+    Freshen(index, true)
     local places = index.state == "ready" and index.items[itemID]
     if not places then
         return nil
@@ -900,10 +969,11 @@ function Catalog.TooltipLines(itemID)
         if #lines >= TOOLTIP_PLACES or place.littleData == reliable then
             break
         end
+        local chance, littleData, _, players, withBonus = PlaceNumbers(place.item, place.view)
         table.insert(lines, { zone = Catalog.ZoneName(place.mapID),
-            right = Catalog.ChanceText(place.chance, place.littleData, place.players, place.withBonus) })
+            right = Catalog.ChanceText(chance, littleData, players, withBonus) })
     end
-    return lines, places[1].bonus, Catalog.TalentLine(places[1].item)
+    return lines, places[1].item.bonus, Catalog.TalentLine(places[1].item)
 end
 
 -- The likely catches of the current place for the minimap tooltip in fishing mode (FR-018), counted like the "What
@@ -969,8 +1039,8 @@ function Catalog.Describe()
         if index then
             table.insert(lines, ("index %s: %s, stale %s, %d maps, %d items"):format(key, index.state,
                 tostring(index.stale), ns.CountKeys(index.maps), ns.CountKeys(index.items)))
-            table.insert(lines, ("  last build %s of work, longest step %s; this build %d steps of at most %d maps")
-                :format(Ms(index.builtMs), Ms(index.builtLongestMs), index.steps, index.mostMapsInStep))
+            table.insert(lines, ("  last build %s of work, longest step %s; this build %d steps of at most 1 map")
+                :format(Ms(index.builtMs), Ms(index.builtLongestMs), index.steps))
         end
     end
     if #lines == 0 then

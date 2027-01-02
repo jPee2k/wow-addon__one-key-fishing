@@ -7,7 +7,7 @@ local L = ns.L
 
 local PADDING = 16
 -- On Import the box shows only this much of a paste: laying out a whole string of 100 KB froze the game for seconds
--- (seen 2026-11-26, a 110 KB string). The whole paste is collected by OnChar (CreatePage).
+-- (seen 2026-11-26, a 110 KB string). The whole paste is collected by OnChar (BuildPage).
 local PREVIEW_BYTES = 2048
 
 local page, opener
@@ -77,10 +77,7 @@ local function Show(value)
     page.Refresh()
 end
 
-local function CreatePage()
-    local frame = CreateFrame("Frame")
-    page = frame
-
+local function BuildPage(frame)
     local title = ns.CreateText(frame, "GameFontNormalLarge")
     title:SetPoint("TOPLEFT", PADDING, -PADDING)
     title:SetText(L["Import and export"])
@@ -223,17 +220,6 @@ local function CreatePage()
         end
     end
 
-    -- The first show, or one a command asked for, sets the choice up; coming back from another settings page keeps
-    -- what the area holds (a pasted string not imported yet).
-    frame:SetScript("OnShow", function()
-        if not frame.ready or frame.requested then
-            frame.ready, frame.requested = true, nil
-            Show(choice)
-        else
-            frame.Refresh()
-            frame.edit:SetFocus()
-        end
-    end)
     -- The transfer's state is polled ten times a second while the page is shown.
     local elapsed = 0
     frame:SetScript("OnUpdate", function(_, delta)
@@ -243,7 +229,18 @@ local function CreatePage()
             frame.Refresh()
         end
     end)
-    return frame
+    -- The first show, or one a command asked for, sets the choice up; coming back from another settings page keeps
+    -- what the area holds (a pasted string not imported yet).
+    frame.requested = true
+    return function()
+        if frame.requested then
+            frame.requested = nil
+            Show(choice)
+        else
+            frame.Refresh()
+            frame.edit:SetFocus()
+        end
+    end
 end
 
 ns.RegisterEvent("PLAYER_LOGIN", function()
@@ -252,7 +249,8 @@ ns.RegisterEvent("PLAYER_LOGIN", function()
     end
     -- Registered after the addon's own pages and its add-on category: the page shows under OneKeyFishing in the
     -- panel's list (seen in game 2026-11-25, the author's screenshot).
-    opener = ns.SettingsUI.AddPage(CreatePage(), L["Import and export"])
+    page = ns.SettingsUI.CreatePage(BuildPage)
+    opener = ns.SettingsUI.AddPage(page, L["Import and export"])
     ns.SettingsUI.transferOpener = function(value)
         -- In a fight the settings do not open: the page keeps its choice and what it holds (opener prints why).
         if InCombatLockdown() then

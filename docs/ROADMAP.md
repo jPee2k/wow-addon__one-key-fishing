@@ -27,16 +27,12 @@ take together are one entry with its parts. An item marked "an idea, not decided
   Nightfin Snapper rose from 11 % to 34 % near 18:00 server time, the Luremaster spike of 2026-11-27/28,
   [research/luremaster-research.md](research/luremaster-research.md) section 6). The catch database mixes both, so a place's chances are
   an average over the hours its players fished; a filter or a note would need the cast's game time stored.
-- **What fished containers hold** (an idea, not decided): record what players take out of the containers they caught
-  (chests, crates, trunks, clams, Bloated fish) and show it on a page of its own, built like the catch catalog but by
-  container: per container, the items with their counts and chances. What is recorded (the author's choice, 2026-11-29):
-  a container caught in fishing mode and opened by the addon with "Open fished containers" on
-  (`settings.openContainers`, `Fishing/Bags.lua`), every item of its loot window. Nobody publishes these contents for
-  WoW Forever, and they decide what a container is worth. The loot of an opened container has the source `Item-...`, not
-  the bobber ([fishing-investigation.md](fishing-investigation.md), "Checked in game"). To decide in its spec: own data
-  only or shared through the catch exchange too; how a container opened by hand, later, or one that was not fished is
-  left out; whether the page is a fourth tab or a view of the catalog; where the value of a container in the catch lists
-  comes from (its contents' average value).
+- **What fished containers hold** (specified on 2026-12-30, not built): what the containers a player fishes up hold, on the
+  container's page of the catalog and shared like the catches (`specs/042-container-contents`,
+  [research/container-contents-research.md](research/container-contents-research.md)), and the value of a container from its
+  contents, in the lists and in the statistics after the opening (`specs/043-container-prices`,
+  [research/container-prices-research.md](research/container-prices-research.md)). One release. Next: the in-game check of the
+  first document, section 6, then the plan of 042.
 - **Price sources** (one spec for its parts: each changes where `Catch/Prices.lua` takes a price from, and the first
   two the "Auction prices" settings page):
   - *Prices read from the game's own auction window* (an idea, not decided; from the talk about spec 035, 2026-12-02):

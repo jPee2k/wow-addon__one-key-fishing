@@ -93,4 +93,6 @@ character screen, before the addon runs. They follow the **client** language, no
 - Game terms (rank names, places, menu paths) follow the client's own wording in that language. Ukrainian keeps
   the game's menu paths in English, since no client is in Ukrainian.
 - The addon draws text only with the game's font objects (`npm run check` rejects any `SetFont` call), which pick a Korean, Chinese or Cyrillic font when the text needs it.
+- Collection mode ([collect.md](architecture/collect.md)), which no release holds, has its own `Collect/Locales/` with the
+  same rules; `npm run check` reports its missing texts too.
 - Translations can come from volunteers through the CurseForge localization tool or as pull requests.

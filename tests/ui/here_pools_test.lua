@@ -18,7 +18,7 @@ ns.Pools.private.Changed()
 ns.StatsFrame.Toggle()
 local window = _G.OneKeyFishingStatsFrame
 click(L["What can be caught here"], window)
-local here = window.herePage
+local here = stats_page("herePage")
 
 test("a map with spots: the count, one icon per kind, the pin", function()
     tick(window, 1)

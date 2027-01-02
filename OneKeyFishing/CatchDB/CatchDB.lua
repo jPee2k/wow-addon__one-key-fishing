@@ -77,7 +77,7 @@ end
 ---------------------------------------------------------------------------
 local stamps, globalStamp = {}, 0
 local stampVersion = 0 -- grows with every bump of any stamp: nothing moved while it stays
-local mapCache = {} -- "<kind>|<mapID>|<filter>" -> { stamp, value }: the views of QueryMap and QueryCells
+local mapCache = {} -- filter key -> { "<kind>|<mapID>" -> { stamp, value } }: the views of QueryMap and QueryCells
 
 local function BumpMap(mapID)
     if mapID then
@@ -201,8 +201,8 @@ end
 -- name is the subzone text the game shows. The map's explored regions miss most subzones, but the names of the
 -- game's areas match it: Ratchet 392, Stonebull Lake 223 (seen 2026-11-08, docs/forever-api.md). Principle II: the
 -- needle is the client's own text, both names are folded (ns.FoldCase), and only the ID is kept.
--- The area IDs end at 17853 (seen); a walk over all of them costs about 4.5 ms in the game, so it runs over frame
--- steps, once per subzone and session.
+-- The area IDs end at 17853 (seen); a walk over all of them costs about 4.5 ms in the game, so it goes on as the job
+-- "areas" (ns.Work), once per subzone and session.
 P.MAX_AREA_ID, P.AREA_CHUNK = 20000, 2000 -- read through P, so the tests can shorten the walk
 local areaByName = {} -- folded subzone text -> area ID, or false when no area has that name
 local walk -- { needle, next, waiting = { done, ... } }: the walk in progress, one at a time
@@ -211,6 +211,7 @@ function P.ResetAreas()
     areaByName, walk = {}, nil
 end
 
+-- AREA_CHUNK area IDs of the walk; true while more are left.
 local function WalkStep()
     local current = walk
     local last = math.min(current.next + P.AREA_CHUNK - 1, P.MAX_AREA_ID)
@@ -225,8 +226,7 @@ local function WalkStep()
     end
     if not found and last < P.MAX_AREA_ID then
         current.next = last + 1
-        C_Timer.After(0, WalkStep)
-        return
+        return true
     end
     areaByName[current.needle] = found or false
     walk = nil
@@ -235,10 +235,12 @@ local function WalkStep()
             done(found)
         end
     end
+    return false
 end
 
--- Calls done(areaID) with the area of the subzone the game shows now: at once when it is known, else at the end of
--- a walk. Not called without a subzone, without a matching area, or while a walk for another subzone runs.
+-- Calls done(areaID) with the area of the subzone the game shows now: at once when it is known or among the first
+-- AREA_CHUNK IDs, else at the end of the walk. Not called without a subzone, without a matching area, or while a walk
+-- for another subzone runs.
 function CatchDB.LookupArea(done)
     local subzone = GetSubZoneText and GetSubZoneText()
     if ns.IsSecret(subzone) or type(subzone) ~= "string" or subzone == "" then
@@ -252,14 +254,16 @@ function CatchDB.LookupArea(done)
         end
         return
     end
-    if walk then
+    if walk and ns.Work.IsActive("areas") then -- a walk without its job ended by an error: a new one starts
         if walk.needle == needle then
             table.insert(walk.waiting, done)
         end
         return
     end
     walk = { needle = needle, next = 1, waiting = { done } }
-    WalkStep()
+    if WalkStep() then
+        ns.Work.Run("areas", WalkStep)
+    end
 end
 
 -- The game version the data is recorded under.
@@ -277,6 +281,8 @@ end
 -- The bundled seed (SeedData.lua) as read at runtime; a missing or malformed one counts as empty.
 local EMPTY_SEED = { epoch = 0, absorbed = {}, proofs = {}, blocked = {}, resets = {}, cells = {}, pools = {} }
 
+-- Equal { catches, pieces } entries of the seed's items are one table: no code writes into a table of the seed.
+-- The game's Lua 5.1 loads SeedData.lua in this layout (V132, confirmed 2027-01-02).
 local function Seed()
     local seed = ns.SeedData
     if type(seed) == "table" and type(seed.cells) == "table" then
@@ -394,9 +400,14 @@ local OwnRecord = CatchDB.OwnRecord
 -- make a version a peer takes as newer. The marks (every MARK_STEP-th link) are built in the background.
 local CHAIN_LENGTH = 4096 -- the highest seq one chain proves; the record rolls when its seq reaches it
 local MARK_STEP = 64 -- a proof is at most MARK_STEP - 1 steps below the next mark
+local CHAIN_CHUNK = 4 -- links of the own chain per chunk of a job (about 1.3 ms in the game)
 local SECRET_LENGTH = 26 -- base32 characters of a chain's secret (130 bits); never sent, never shown
 CatchDB.CHAIN_LENGTH = CHAIN_LENGTH
-local building = false -- a step of the mark build is scheduled
+local markWalk -- { chain, goal, position, link }: the place of the job "marks" between a mark and its goal below
+-- The proofs of the next versions, so that a seq bump, in the frame of a catch, looks its proof up: { chain, mark,
+-- links = { seq -> its link }, next: the seq the job "proof gap" walks to next }, from the mark above the next version
+-- down to that version.
+local gap
 
 local function Chain()
     local chain = ns.db.shared.chain
@@ -425,15 +436,23 @@ local function NewSecret()
     return ns.HexToBase32(ns.SHA256(table.concat(parts, ":")), SECRET_LENGTH)
 end
 
+-- The mark a proof of `seq` is walked down from: the lowest one not below it.
+local function MarkAbove(seq)
+    return math.max(MARK_STEP, math.ceil(seq / MARK_STEP) * MARK_STEP)
+end
+
 -- The proof of `seq`, or nil while the mark above it is not built yet.
 local function ProofFor(chain, seq)
     if seq > chain.top then
         return nil
     end
-    local mark = math.max(MARK_STEP, math.ceil(seq / MARK_STEP) * MARK_STEP)
+    local mark = MarkAbove(seq)
     local link = chain.marks[mark]
-    if not link then
-        return nil
+    if not link or seq == mark then
+        return link
+    end
+    if gap and gap.chain == chain and gap.mark == mark and gap.links[seq] then
+        return gap.links[seq]
     end
     for _ = 1, mark - seq do
         link = ns.ProofStep(link)
@@ -449,53 +468,111 @@ local function SetOwnProof()
     end
 end
 
--- One gap between two marks (MARK_STEP links) from the lowest mark built, so a build cut short by a logout goes on
--- at the next login. Returns true when every mark is there.
-local function BuildMarkStep(chain)
-    if chain.marks[MARK_STEP] then
-        return true
+-- CHAIN_CHUNK links of the walk from the mark at `mark` down to `goal`; the link there, nil while more are left. A walk
+-- of another chain (a roll) or to another goal does not go on: this one starts at its mark.
+local function WalkDown(chain, mark, goal)
+    if not (markWalk and markWalk.chain == chain and markWalk.goal == goal) then
+        markWalk = { chain = chain, goal = goal, position = mark, link = chain.marks[mark] }
     end
-    local position = chain.top
-    if not chain.marks[position] then
-        chain.marks[position] = ns.ProofStep(chain.secret)
+    local walk = markWalk
+    for _ = 1, math.min(CHAIN_CHUNK, walk.position - goal) do
+        walk.position, walk.link = walk.position - 1, ns.ProofStep(walk.link)
     end
-    while position > MARK_STEP and chain.marks[position - MARK_STEP] do
-        position = position - MARK_STEP
+    if walk.position == goal then
+        markWalk = nil
+        return walk.link
     end
-    local link = chain.marks[position]
-    for _ = 1, MARK_STEP do
-        position = position - 1
-        link = ns.ProofStep(link)
-    end
-    chain.marks[position] = link
-    return position <= MARK_STEP
 end
 
-local function BuildMarks()
-    building = false
+-- One chunk of the gap below the lowest mark built, saved as a mark at its end, so a build cut short by a logout goes
+-- on at the next login. Returns true when every mark is there.
+local function BuildMarkStep(chain)
+    local marks, mark = chain.marks, chain.top
+    if marks[MARK_STEP] then
+        return true
+    end
+    if not marks[mark] then
+        marks[mark] = ns.ProofStep(chain.secret)
+        return false
+    end
+    while mark > MARK_STEP and marks[mark - MARK_STEP] do
+        mark = mark - MARK_STEP
+    end
+    local goal = mark - MARK_STEP
+    marks[goal] = WalkDown(chain, mark, goal)
+    return marks[goal] ~= nil and goal <= MARK_STEP
+end
+
+-- The job "proof gap": CHAIN_CHUNK links of the gap, down to the next version.
+local function GapStep()
+    local own = OwnRecord()
+    if not gap or gap.chain ~= OwnChain(own) then
+        return false -- a roll: the new chain's marks come first
+    end
+    for _ = 1, math.min(CHAIN_CHUNK, gap.next - own.seq) do
+        gap.links[gap.next] = ns.ProofStep(gap.links[gap.next + 1] or gap.chain.marks[gap.mark])
+        gap.next = gap.next - 1
+    end
+    return gap.next > own.seq
+end
+
+-- Prepares the gap of the next version unless it is there: from the bump onto a mark on that is the gap above it.
+local function FillGap(chain, own)
+    local mark = MarkAbove(own.seq + 1)
+    if not chain.marks[mark] then
+        return -- the chain's top: no version above it
+    end
+    if not (gap and gap.chain == chain and gap.mark == mark) then
+        gap = { chain = chain, mark = mark, links = {}, next = mark - 1 }
+    end
+    if gap.next > own.seq and not ns.Work.IsActive("proof gap") then
+        ns.Work.Run("proof gap", GapStep)
+    end
+end
+
+-- The job "marks": the marks, then the own record's proof when it has none (a bump may set it meanwhile). Asks for the
+-- chain at every chunk: a roll replaces it.
+local function MarksStep()
     local chain = Chain()
+    if not chain then
+        return false
+    end
+    if not chain.marks[MARK_STEP] then
+        return not BuildMarkStep(chain) or chain.marks[MARK_STEP] ~= nil
+    end
+    local own = OwnRecord()
+    if OwnChain(own) ~= chain or own.seq > chain.top then
+        return false
+    end
+    if not own.proof and not chain.marks[MarkAbove(own.seq)] then
+        return false -- a mark missing among the others (damaged data): no proof, the record is not offered
+    end
+    own.proof = own.proof or WalkDown(chain, MarkAbove(own.seq), own.seq)
+    if not own.proof then
+        return true
+    end
+    FillGap(chain, own)
+    return false
+end
+
+-- Starts what the own chain still needs: its marks and the own record's proof (a logout may come between the two),
+-- else the proofs of the next versions.
+local function PrepareProofs()
+    local own = OwnRecord()
+    local chain = OwnChain(own)
     if not chain then
         return
     end
-    if BuildMarkStep(chain) then
-        SetOwnProof()
-    else
-        building = true
-        C_Timer.After(0, BuildMarks)
-    end
-end
-
-local function StartMarks()
-    local chain = Chain()
-    if chain and not chain.marks[MARK_STEP] and not building then
-        building = true
-        C_Timer.After(0, BuildMarks)
+    if chain.marks[MARK_STEP] and own.proof then
+        FillGap(chain, own)
+    elseif not ns.Work.IsActive("marks") then
+        ns.Work.Run("marks", MarksStep)
     end
 end
 
 local function NewChain(epoch)
     ns.db.shared.chain = { epoch = epoch, secret = NewSecret(), top = CHAIN_LENGTH, marks = {} }
-    StartMarks()
+    PrepareProofs()
 end
 
 -- False while the marks are still being built after a roll or a login: the own record is not offered then. For the
@@ -521,6 +598,7 @@ local function BumpSeq()
     own.seq = own.seq + 1
     lastSeqBump, seqWaiting = GetTime(), false
     SetOwnProof()
+    PrepareProofs()
 end
 
 -- True when a record has at least one cell (an empty one is neither kept on a roll nor offered to peers).
@@ -801,7 +879,7 @@ end
 -- changed since the last write to that record (a roll starts the new record without it; its next settled cast writes
 -- it there), so the change rides on that cast's seq; nil removes it. Only while CatchDB/Report.lua is loaded (new in
 -- 041: loaded only after a game restart). A failing build is recorded (ns.Safe) and keeps the old report.
-local reportWritten = {} -- { record, signature }
+local reportWritten = {} -- { record, signature, inputs }
 
 -- The report's content in a fixed order, to tell a changed report from the same one built again.
 local function ReportSignature(r)
@@ -815,9 +893,14 @@ local function ReportSignature(r)
     return table.concat(parts, "\2")
 end
 
+-- Built again only when one of its inputs changed: the record, the error log, the unanswered auction items.
 local function WriteReport()
     local build, own = P.BuildReport, OwnRecord()
     if not build or not own then
+        return
+    end
+    local inputs = ns.ErrorsVersion() .. ":" .. table.concat(ns.Auction.UnansweredItems(), ",")
+    if reportWritten.record == own and reportWritten.inputs == inputs then
         return
     end
     local ok, report = ns.Safe("CatchDB.WriteReport", build)
@@ -829,6 +912,7 @@ local function WriteReport()
         own.r = report
         reportWritten = { record = own, signature = signature }
     end
+    reportWritten.inputs = inputs
 end
 
 local function Settle(cast, caught, castID, talent, cut)
@@ -905,7 +989,7 @@ end
 P.MAX_PIECES, P.MAX_AREAS, P.mapCache = MAX_PIECES, MAX_AREAS, mapCache
 P.BumpMap, P.BumpAll, P.MapRange, P.KeyMapRange, P.KeyMapID = BumpMap, BumpAll, MapRange, KeyMapRange, KeyMapID
 P.AddToOwnIndex, P.BuildKey, P.Seed, P.SeedField, P.OlderBuild = AddToOwnIndex, BuildKey, Seed, SeedField, OlderBuild
-P.OwnRecord, P.OwnChain, P.StartMarks, P.NewChain, P.Roll = OwnRecord, OwnChain, StartMarks, NewChain, Roll
-P.CatchItems, P.Settle, P.OwnProofReady = CatchItems, Settle, OwnProofReady
+P.OwnRecord, P.OwnChain, P.PrepareProofs, P.NewChain, P.Roll = OwnRecord, OwnChain, PrepareProofs, NewChain, Roll
+P.CatchItems, P.Settle, P.OwnProofReady, P.BumpSeq = CatchItems, Settle, OwnProofReady, BumpSeq
 P.TalentItems, P.TalentPart = TalentItems, TalentPart
 P.AddCounts, P.PartKey, P.PartMask = AddCounts, PartKey, PartMask

@@ -862,9 +862,9 @@ local function OnCastEnd(_, unit)
         RestoreSlots(slots ~= true and slots or nil) -- in the lockdown it waits for the fight's end
     end)
 end
-ns.RegisterEvent("UNIT_SPELLCAST_CHANNEL_STOP", OnCastEnd)
-ns.RegisterEvent("UNIT_SPELLCAST_STOP", OnCastEnd)
-ns.RegisterEvent("UNIT_SPELLCAST_INTERRUPTED", OnCastEnd)
+ns.RegisterUnitEvent("UNIT_SPELLCAST_CHANNEL_STOP", "player", OnCastEnd)
+ns.RegisterUnitEvent("UNIT_SPELLCAST_STOP", "player", OnCastEnd)
+ns.RegisterUnitEvent("UNIT_SPELLCAST_INTERRUPTED", "player", OnCastEnd)
 
 -- A fight that starts while fishing mode is off and a full restore waits only for slots other than the weapons (a
 -- refused hat): the weapons come back now, before the lockdown (constitution III); the rest after the answers. With

@@ -18,6 +18,7 @@ end)
 
 test("rotated: turned by the facing, as the contest layer turned it", function()
     C_CVar.SetCVar("rotateMinimap", "1")
+    fire("CVAR_UPDATE", "rotateMinimap", "1")
     player_facing = math.pi / 2
     local view = assert(ns.MinimapView(1446))
     local dx, dy = ns.MinimapOffset(view, 0.53, 0.5)
@@ -25,6 +26,7 @@ test("rotated: turned by the facing, as the contest layer turned it", function()
     near(dx, 0)
     near(dy, 30)
     C_CVar.SetCVar("rotateMinimap", "0")
+    fire("CVAR_UPDATE", "rotateMinimap", "0")
     player_facing = nil
 end)
 

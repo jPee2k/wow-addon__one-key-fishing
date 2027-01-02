@@ -184,6 +184,7 @@ local function BuildMinimap()
     if not (overlay and Shown() and ns.Contest.InZone()) then
         if overlay then
             HideFrom(overlay, 1)
+            ns.ForgetMinimapPlaces(overlay, overlay.areas)
             overlay:Hide()
         end
         return
@@ -197,6 +198,7 @@ local function BuildMinimap()
         Paint(PoolTexture(overlay, i), area.square, best, MINIMAP_ALPHA)
     end
     HideFrom(overlay, #areas + 1)
+    ns.ForgetMinimapPlaces(overlay, overlay.areas)
     overlay.grid = grid
     overlay:SetShown(#areas > 0) -- no squares: no placing 20 times a second for nothing
 end
@@ -205,26 +207,24 @@ end
 -- in yards over the map's size in yards, turned by the facing when the minimap rotates); only the areas within the
 -- view are shown.
 local function PlaceMinimap()
-    if not (overlay and overlay:IsShown()) then
+    if not (overlay and overlay:IsShown()) or ns.MinimapUnchanged(overlay) then
         return
     end
     local view = ns.MinimapView(MAP)
     if not view then
         HideFrom(overlay, 1)
+        ns.ForgetMinimapPlaces(overlay, overlay.areas)
         return
     end
     local size = view.width / overlay.grid * AREA_SQUARES
+    local pixels = size * view.scale
     for i, area in ipairs(areas) do
         local texture = overlay.areas[i]
-        local dx, dy, scale = ns.MinimapOffset(view, area.x, area.y, size / 2)
-        if not dx then
-            texture:Hide()
-        else
-            texture:SetSize(size * scale, size * scale)
-            texture:ClearAllPoints()
-            texture:SetPoint("CENTER", Minimap, "CENTER", dx * scale, -dy * scale)
-            texture:Show()
+        if texture.pixels ~= pixels then
+            texture:SetSize(pixels, pixels)
+            texture.pixels = pixels
         end
+        ns.PlaceOnMinimap(texture, ns.MinimapOffset(view, area.x, area.y, size / 2))
     end
 end
 
@@ -258,8 +258,10 @@ local Tick
 -- Redraws every layer: the maps' pins and the minimap's areas. The first redraw that finds the realm's clock starts
 -- the minute's ticker (the clock may answer only after the login).
 function ContestLayer.Refresh()
-    for _, provider in pairs(providers) do
-        DrawCanvas(provider)
+    for map, provider in pairs(providers) do
+        if map:IsVisible() then -- a map being shown refreshes its providers itself (MapCanvasMixin:OnShow)
+            DrawCanvas(provider)
+        end
     end
     BuildMinimap()
     PlaceMinimap()
@@ -314,4 +316,9 @@ ns.RegisterEvent("CVAR_UPDATE", function(_, name)
     end
 end)
 ns.On("CONTEST_CHANGED", Refresh)
-ns.On("SETTINGS_CHANGED", Refresh)
+local OWN_SETTINGS = { contestHelper = true, contestAreas = true, contestAreasWhen = true } -- Contest.AreasShown's
+ns.On("SETTINGS_CHANGED", function(key)
+    if OWN_SETTINGS[key] then
+        Refresh()
+    end
+end)

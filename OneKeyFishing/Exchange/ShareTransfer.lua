@@ -1,15 +1,15 @@
 -- ShareTransfer: the import and export of catch records (specs/027-import-export), part of ns.Share. An export
 -- turns the player's records into one string to copy (the own units first, then others' by freshness); an import
 -- reads a pasted string, checks every record as a record received through the exchange is checked and stores those
--- that pass. Both run in frame steps within the merge's budget. A record once imported keeps a mark
+-- that pass. Both run as jobs of the shared frame limit (ns.Work). A record once imported keeps a mark
 -- (shared.imported), so it counts in the views with sharing off too (CatchDB/Index.lua CountedOthers).
 -- Format and answers: specs/027-import-export/contracts/export-string.md.
 local _, ns = ...
 local Share = ns.Share
 local P = Share.private
 local Store = Share.Store
-local UnitOf, Changed, Pending, OwnRecord = P.UnitOf, P.Changed, P.Pending, P.OwnRecord
-local WithinBudget, PROOF_CHUNK, MAX_RECORD_BYTES = P.WithinBudget, P.PROOF_CHUNK, P.MAX_RECORD_BYTES
+local UnitOf, Changed, Pending = P.UnitOf, P.Changed, P.Pending
+local PROOF_CHUNK, MAX_RECORD_BYTES = P.PROOF_CHUNK, P.MAX_RECORD_BYTES
 local HashSlice, HASH_START, OwnSendable = P.HashSlice, P.HASH_START, P.OwnSendable
 
 local FORMAT = 1
@@ -17,20 +17,16 @@ local FORMAT = 1
 -- whole in game; a string near this limit is accepted without a check (V78): a cut paste loses its ":END" and is
 -- refused as incomplete, so nothing is lost. A lower limit also refuses older strings above it (as damaged).
 local EXPORT_LIMIT = 256 * 1024
-local HASH_SLICE = 16 * 1024 -- characters of the checksum per frame step
+local HASH_SLICE = 16 * 1024 -- characters of the checksum per chunk
 local HEADER_ROOM = 32 -- "OKF:1:<count>:<check>:" and ":END"
 Share.EXPORT_LIMIT = EXPORT_LIMIT
 
 -- The transfer's state (data-model.md "Transfer state"); the page polls Share.TransferState().
 local transfer = { state = "idle" }
 
--- The scheduler and the clock; the tests replace them through Share.private.transferEnv.
+-- The runner of the jobs and the time; the tests replace them through Share.private.transferEnv.
 local env = {
-    after = function(delay, fn) C_Timer.After(delay, fn) end,
-    clock = function()
-        local ms = debugprofilestop and debugprofilestop()
-        return type(ms) == "number" and ms or nil
-    end,
+    work = ns.Work.Run,
     time = function() return time() end,
 }
 P.transferEnv = env
@@ -71,13 +67,15 @@ local function CheckText(hash)
     return ns.Base32(hash, 7)
 end
 
--- A frame step that cannot leave the transfer stuck: an error goes to the error log (ns.Safe) and fail() puts the
+-- A job's step that cannot leave the transfer stuck: an error goes to the error log (ns.Safe) and fail() puts the
 -- transfer back to idle with an answer, so the next import or export is not refused as busy until a /reload.
 local function Guarded(context, fn, fail)
     return function()
-        if not ns.Safe(context, fn) then
+        local ok, more = ns.Safe(context, fn)
+        if not ok then
             fail()
         end
+        return ok and more
     end
 end
 
@@ -95,11 +93,10 @@ local function Encoded(store, unit, record)
         local data, problem = OwnSendable(record, Share.Encode, Share.IsEnabled())
         return data or nil, problem
     end
-    local outgoing = Store.ForSending(record)
-    if Pending(store, unit, record) or not ns.CatchDB.CheckRecord(outgoing) then
+    if Pending(store, unit, record) or not ns.CatchDB.CheckRecord(record) then
         return nil
     end
-    local data = Share.Encode(outgoing)
+    local data = Store.Encode(record, Share.Encode)
     return data and #data <= MAX_RECORD_BYTES and data or nil
 end
 
@@ -138,7 +135,7 @@ local function ExportText(tokens, hash)
 end
 P.ExportText = ExportText
 
--- Starts an export of `store` (the game's when nil) in frame steps; false when a transfer runs. When it ends,
+-- Starts an export of `store` (the game's when nil) as a job; false when a transfer runs. When it ends,
 -- TransferState().export holds { text, records, bytes } (text nil when there is nothing to export).
 function Share.Export(store)
     if transfer.state ~= "idle" then
@@ -157,52 +154,42 @@ function Share.Export(store)
         Failed()
         return true
     end
-    -- The checksum is kept while the records are added, one record per step, so no step hashes the whole text.
+    -- The checksum is kept while the records are added, so no chunk hashes the whole text.
     local index, tokens, size, hash = 1, {}, HEADER_ROOM, HASH_START
     local ownPending = false -- the own record left out: its proof is still being built (a roll just now)
-    local step
-    local function Step()
-        local clock = env.clock
-        local started = clock and clock()
-        local full = false
-        local more = WithinBudget(clock, started, function()
-            local unit = order[index]
-            if not unit or full then
+    -- Adds the next record; false when the string is full.
+    local function AddRecord()
+        local unit = order[index]
+        index = index + 1
+        local record = Store.Get(store, unit)
+        local data, problem = nil, nil
+        if record then
+            data, problem = Encoded(store, unit, record)
+        end
+        if problem == "proof not ready" then
+            ownPending = true
+        end
+        if data then
+            if size + #data + 1 > EXPORT_LIMIT then
                 return false
             end
-            index = index + 1
-            local record = Store.Get(store, unit)
-            local data, problem = nil, nil
-            if record then
-                data, problem = Encoded(store, unit, record)
+            if #tokens > 0 then
+                hash = HashSlice(hash, ",", 1, 1)
             end
-            if problem == "proof not ready" then
-                ownPending = true
-            end
-            if data then
-                if size + #data + 1 > EXPORT_LIMIT then
-                    full = true
-                    return false
-                end
-                if #tokens > 0 then
-                    hash = HashSlice(hash, ",", 1, 1)
-                end
-                hash = HashSlice(hash, data, 1, #data)
-                table.insert(tokens, data)
-                size = size + #data + 1
-            end
-            return order[index] ~= nil
-        end)
-        if more and not full then
-            env.after(0, step)
-            return
+            hash = HashSlice(hash, data, 1, #data)
+            table.insert(tokens, data)
+            size = size + #data + 1
+        end
+        return true
+    end
+    env.work("export", Guarded("Share.Export", function()
+        if order[index] and AddRecord() and order[index] then
+            return true
         end
         local text = #tokens > 0 and ExportText(tokens, hash) or nil
         transfer.state = "idle"
         transfer.export = { text = text, records = #tokens, bytes = text and #text or 0, ownPending = ownPending }
-    end
-    step = Guarded("Share.Export", Step, Failed)
-    env.after(0, step)
+    end, Failed))
     return true
 end
 
@@ -251,8 +238,9 @@ local function Finish(result)
 end
 
 -- Stores one checked record and counts its answer. The mark is set first, so the index update the store's change
--- message runs sees it, and taken back when the record did not stay (research R5).
-local function StoreRecord(store, record, tally)
+-- message runs sees it, and taken back when the record did not stay (research R5). held: the version its chain was
+-- walked down to, if any.
+local function StoreRecord(store, record, tally, held)
     local marks = Marks(store)
     local unit = UnitOf(record)
     local hadMark = marks[unit] == true
@@ -260,7 +248,7 @@ local function StoreRecord(store, record, tally)
     -- The same version held: the import confirms it without making it look fresh (seen orders eviction and export).
     local stored = store.records[unit]
     local seen = type(stored) == "table" and stored.seq == record.seq and tonumber(stored.seen) or env.time()
-    local result, reason = Store.Accept(store, record, seen, nil, true)
+    local result, reason = Store.Accept(store, record, seen, nil, held or true)
     local kept
     if result == "new" or result == "newer" then
         Store.Evict(store)
@@ -286,9 +274,9 @@ local function StoreRecord(store, record, tally)
     end
 end
 
--- One record's work within the step budget: its decode and checks, or chunks of its chain walk. True when the record
--- is done (stored or counted), false while its chain still has links to walk.
-local function ImportOne(store, item, tally, clock, started)
+-- One chunk of a record's work: its decode and checks, or PROOF_CHUNK links of its chain. True when the record is done
+-- (stored or counted), false while its chain still has links to walk.
+local function ImportOne(store, item, tally)
     if not item.verify then
         -- The exchange's own limits before anything is decoded (ShareProtocol.lua, the REC handler): one record's
         -- size and the Base64 alphabet, so a pasted token cannot inflate to a huge table in one frame.
@@ -316,27 +304,23 @@ local function ImportOne(store, item, tally, clock, started)
             return true
         end
         item.verify = { held = held, record = record }
+        return false
     end
     local verify = item.verify
-    local result
-    WithinBudget(clock, started, function()
-        local state
-        result, state = ns.CatchDB.CheckVersion(verify.held, verify.record, PROOF_CHUNK, verify.state)
-        verify.state = state
-        return result == "more"
-    end)
+    local result, state = ns.CatchDB.CheckVersion(verify.held, verify.record, PROOF_CHUNK, verify.state)
     if result == "more" then
+        verify.state = state
         return false
     end
     if result == "ok" then
-        StoreRecord(store, verify.record, tally)
+        StoreRecord(store, verify.record, tally, verify.held)
     else
         tally.refused = tally.refused + 1
     end
     return true
 end
 
--- Starts an import of `text` into `store` (the game's when nil) in frame steps; false and "busy" while a transfer
+-- Starts an import of `text` into `store` (the game's when nil) as a job; false and "busy" while a transfer
 -- runs (the last result stays). A string that fails its parse or checksum stores nothing. Works whatever the sharing
 -- switch says.
 function Share.Import(text, store)
@@ -354,49 +338,44 @@ function Share.Import(text, store)
     local tally = { new = 0, known = 0, own = 0, refused = 0 }
     local hash, at, index, item = HASH_START, 1, 1, nil
     local body = parts.body
-    local recordStep, hashStep -- the guarded steps (Guarded), set below
-    -- Records within the step budget: cheap ones (refused at once, already known) go several per step, so a string
-    -- of many tiny tokens cannot hold the import for minutes; a record whose chain is walked keeps its own steps.
-    local function RecordStep()
-        local clock = env.clock
-        local started = clock and clock()
-        WithinBudget(clock, started, function()
-            item = item or { data = parts.tokens[index] }
-            -- Data no check foresaw must not stop the import or reach the player as a Lua error.
-            local ok, done = pcall(ImportOne, store, item, tally, clock, started)
-            if not ok then
-                tally.refused, done = tally.refused + 1, true
-            end
-            if not done then
-                return false -- the chain walk spent the step
-            end
-            item, index = nil, index + 1
-            transfer.progress.done = index - 1
-            return index <= #parts.tokens
-        end)
-        if index > #parts.tokens then
-            Finish(tally)
-        else
-            env.after(0, recordStep)
-        end
-    end
     local function Failed()
         Finish({ error = "damaged" })
     end
+    -- The next slice of the checksum; false when the whole text does not match it.
     local function HashStep()
         local to = math.min(#body, at + HASH_SLICE - 1)
         hash = HashSlice(hash, body, at, to)
         at = to + 1
-        if at <= #body then
-            env.after(0, hashStep)
-        elseif CheckText(hash) ~= parts.check then
-            Finish({ error = "damaged" })
-        else
-            env.after(0, recordStep)
+        if at > #body and CheckText(hash) ~= parts.check then
+            Failed()
+            return false
         end
+        return true
     end
-    recordStep, hashStep = Guarded("Share.Import", RecordStep, Failed), Guarded("Share.Import", HashStep, Failed)
-    env.after(0, hashStep)
+    -- The next chunk of the record in turn; false after the last one.
+    local function RecordStep()
+        item = item or { data = parts.tokens[index] }
+        -- Data no check foresaw must not stop the import or reach the player as a Lua error.
+        local ok, done = pcall(ImportOne, store, item, tally)
+        if not ok then
+            tally.refused, done = tally.refused + 1, true
+        end
+        if done then
+            item, index = nil, index + 1
+            transfer.progress.done = index - 1
+        end
+        if index > #parts.tokens then
+            Finish(tally)
+            return false
+        end
+        return true
+    end
+    env.work("import", Guarded("Share.Import", function()
+        if at <= #body then
+            return HashStep()
+        end
+        return RecordStep()
+    end, Failed))
     return true
 end
 

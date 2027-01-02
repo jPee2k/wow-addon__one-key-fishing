@@ -13,7 +13,7 @@ local CHANNEL_WINDOW, CHANNEL_FIRST_MIN = P.CHANNEL_WINDOW, P.CHANNEL_FIRST_MIN
 local CHANNEL_FIRST_MAX, CHANNEL_ROUND_MIN = P.CHANNEL_FIRST_MAX, P.CHANNEL_ROUND_MIN
 local CHANNEL_ROUND_MAX, CHANNEL_MOVE_MIN = P.CHANNEL_ROUND_MAX, P.CHANNEL_MOVE_MIN
 local CHANNEL_MOVE_MAX, OwnRecord, CountUnits = P.CHANNEL_MOVE_MAX, P.OwnRecord, P.CountUnits
-local NoActivity = P.NoActivity
+local NoActivity, PROOF_CHUNK = P.NoActivity, P.PROOF_CHUNK
 local L = ns.L
 
 ---------------------------------------------------------------------------
@@ -92,6 +92,7 @@ local function Start()
         now = GetTime,
         time = time,
         after = C_Timer.After,
+        work = ns.Work.Run,
         send = ns.Comm.Send,
         broadcast = ns.Comm.Broadcast,
         channelBroadcast = ns.Comm.ChannelBroadcast,
@@ -163,9 +164,10 @@ end
 -- Extension points (specs/027-import-export, contracts/extension-points.md)
 ---------------------------------------------------------------------------
 -- Sets any of the game node's session rules: gap (seconds between session starts, at least P.MIN_SESSION_GAP),
--- strangerChance (0..1 for a stranger's channel HELLO; false for the default formula) and offerOthers (false: a
--- WANT is answered with the own units only). The pause per peer, the session size, the budget and the flood limits
--- stay as they are.
+-- strangerChance (0..1 for a stranger's channel HELLO; false for the default formula), offerOthers (false: only the own
+-- units are listed in a DIFF and given, and given only while half of the budget stays free, Node:HasRoom) and budget
+-- (bytes sent an hour, within the bounds of Comm.SetBudget). The pause per peer, the session size, the pace and the
+-- flood limits stay as they are.
 function Share.SetSessionRules(changes)
     if type(changes) ~= "table" then
         return
@@ -181,16 +183,21 @@ function Share.SetSessionRules(changes)
     if type(changes.offerOthers) == "boolean" then
         rules.offerOthers = changes.offerOthers
     end
+    if type(changes.budget) == "number" then
+        rules.budget = ns.Comm.SetBudget(changes.budget)
+    end
 end
 
 function Share.ResetSessionRules()
     local defaults = P.DefaultRules()
     rules.gap, rules.strangerChance, rules.offerOthers = defaults.gap, defaults.strangerChance, defaults.offerOthers
+    rules.budget = ns.Comm.SetBudget(defaults.budget)
 end
 
 -- A copy of the game node's session rules.
 function Share.SessionRules()
-    return { gap = rules.gap, strangerChance = rules.strangerChance, offerOthers = rules.offerOthers }
+    return { gap = rules.gap, strangerChance = rules.strangerChance, offerOthers = rules.offerOthers,
+        budget = rules.budget }
 end
 
 -- fn() returns a line for /okf share (after the addon's own lines) or nil.
@@ -214,21 +221,40 @@ ns.RegisterEvent("GROUP_ROSTER_UPDATE", function()
     HelloSoon()
 end)
 
+-- The check of the stored records against the seed at this login, for the debug report: the records and chain links
+-- walked, and the records left out since their checked mark was current.
+local seedCheck = { records = 0, links = 0, marked = 0 }
+
+-- One chunk of the job "seed check": PROOF_CHUNK links of the first record's chain.
+local function SeedCheckStep(work)
+    local entry, waiting = work[1], #work
+    local left = entry.state and entry.state.left or entry.record.seq - entry.held.seq
+    local done = Store.CheckSeedChains(ns.db.shared, work, PROOF_CHUNK)
+    seedCheck.links = seedCheck.links + math.min(PROOF_CHUNK, left)
+    seedCheck.records = seedCheck.records + waiting - #work
+    return not done
+end
+
+local function SeedCheckLine()
+    local numbers = ns.Work.Numbers("seed check")
+    local perLink = numbers and numbers.workMs and seedCheck.links > 0
+        and ("%.2f ms a link"):format(numbers.workMs / seedCheck.links) or "not measured"
+    return ("seed check at this login: %d records, %d links, %s; marks held %d"):format(seedCheck.records,
+        seedCheck.links, perLink, seedCheck.marked)
+end
+
 ns.RegisterEvent("ADDON_LOADED", function(_, loadedName)
     if loadedName ~= ns.name or not ns.db then
         return
     end
     Store.CleanUp(ns.db.shared)
     Store.Evict(ns.db.shared)
-    -- Copies of units the seed holds in part must continue the seed's proof: walked in the background.
-    local work = Store.SeedChainWork(ns.db.shared)
-    local function Step()
-        if not Store.CheckSeedStep(ns.db.shared, work, DebugClock) then
-            C_Timer.After(0, Step)
-        end
-    end
+    -- Copies of units the seed holds in part must continue the seed's proof: walked in the background, once per version
+    -- (the checked mark of Share.lua).
+    local work, marked = Store.SeedChainWork(ns.db.shared)
+    seedCheck.marked = marked
     if #work > 0 then
-        C_Timer.After(0, Step)
+        ns.Work.Run("seed check", function() return SeedCheckStep(work) end)
     end
 end)
 
@@ -427,8 +453,9 @@ end
 -- The session rules in force, for /okf debug.
 local function RulesLine()
     local rules = Share.SessionRules()
-    return ("session rules: gap %d s, stranger chance %s, offer others %s"):format(rules.gap,
-        rules.strangerChance and ("%.2f"):format(rules.strangerChance) or "default", tostring(rules.offerOthers))
+    return ("session rules: gap %d s, stranger chance %s, offer others %s, budget %d bytes an hour"):format(rules.gap,
+        rules.strangerChance and ("%.2f"):format(rules.strangerChance) or "default", tostring(rules.offerOthers),
+        rules.budget)
 end
 
 -- English lines for /okf debug (FR-023): no anonymous ID, no names.
@@ -450,6 +477,7 @@ function Share.Describe()
         "last exchange: " .. (status.lastExchange and (math.floor(status.lastExchange) .. " s ago") or "none"),
         ("rejected senders %d, session running %s, merges queued %d, longest merge step %.2f ms"):format(
             status.rejected, tostring(status.session), status.merges, status.longestStep),
+        SeedCheckLine(),
         "own record offered: " .. OwnOffered(),
         RulesLine(),
         Share.TransferLine(),

@@ -53,7 +53,7 @@ function Bags.NeedsLure()
 end
 
 -- The lure landed: when it wears off later, that is not a failed attempt.
-ns.RegisterEvent("UNIT_INVENTORY_CHANGED", function(_, unit)
+ns.RegisterUnitEvent("UNIT_INVENTORY_CHANGED", "player", function(_, unit)
     if unit == "player" and lastLure and GetWeaponEnchantInfo() then
         lastLure = nil
     end
@@ -286,8 +286,9 @@ local function IsFishedContainer(itemID)
     return CONTAINER_IDS[itemID] or ns.db.fishedItems[itemID]
 end
 
+-- info: a fished container's.
 local function IsOpenable(info)
-    if skippedItems[info.itemID] or info.isLocked or not IsFishedContainer(info.itemID) then
+    if skippedItems[info.itemID] or info.isLocked then
         return false
     end
     if skippedForSpace[info.itemID] then
@@ -310,7 +311,7 @@ function Bags.FindContainer()
         return nil
     end
     CheckLastOpen()
-    return ns.ForEachBagItem(IsOpenable)
+    return ns.ForEachBagItemByID(IsFishedContainer, IsOpenable)
 end
 
 function Bags.NoteOpenAttempt(bag, slot)
@@ -357,13 +358,11 @@ end
 -- One line per item in the bags that was caught while fishing or is a known container (for /okf debug).
 function Bags.Describe()
     local lines = {}
-    ns.ForEachBagItem(function(info, bag, slot)
-        if IsFishedContainer(info.itemID) then
-            table.insert(lines, ("%d/%d %s x%d: hasLoot %s, isLocked %s, skipped %s, waiting for space %s"):format(
-                bag, slot, info.hyperlink or info.itemID, info.stackCount, tostring(info.hasLoot),
-                tostring(info.isLocked), tostring(skippedItems[info.itemID] == true),
-                tostring(skippedForSpace[info.itemID] ~= nil)))
-        end
+    ns.ForEachBagItemByID(IsFishedContainer, function(info, bag, slot)
+        table.insert(lines, ("%d/%d %s x%d: hasLoot %s, isLocked %s, skipped %s, waiting for space %s"):format(
+            bag, slot, info.hyperlink or info.itemID, info.stackCount, tostring(info.hasLoot),
+            tostring(info.isLocked), tostring(skippedItems[info.itemID] == true),
+            tostring(skippedForSpace[info.itemID] ~= nil)))
     end)
     return lines
 end

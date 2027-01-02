@@ -41,6 +41,24 @@ local COLUMN_OFFSET = 300
 
 local mainCategory, shareCategory, notificationsCategory, soundCategory
 
+-- A settings page: an empty hidden frame, filled by its first OnShow, since most sessions open none (spec 044 research
+-- R11). build(page) makes the widgets and listens to what they follow; it returns what every OnShow runs, the first
+-- one too. A widget made in there gets no OnShow of its own that time, so it is filled where it is made or by that
+-- function. The panel shows a page with SetParent + Show (Blizzard_SettingsPanel.lua DisplayLayout): a frame is
+-- created shown, that Show would change nothing and send no OnShow, hence the Hide.
+-- So a page appears complete at its first show, also when a command opens it (V133, confirmed 2027-01-02).
+function SettingsUI.CreatePage(build)
+    local page = CreateFrame("Frame")
+    page:Hide()
+    page:SetScript("OnShow", function()
+        page:SetScript("OnShow", nil) -- an error in build is not repeated over what it left
+        local Fill = build(page)
+        page:SetScript("OnShow", Fill)
+        Fill()
+    end)
+    return page
+end
+
 ---------------------------------------------------------------------------
 -- Widgets
 ---------------------------------------------------------------------------
@@ -56,6 +74,7 @@ end
 local function CreateCheckbox(parent, label, getValue, setValue)
     local checkbox, text = ns.CreateCheckRow(parent, "UICheckButtonTemplate", label, COLUMN_OFFSET - 40)
     checkbox.label = text
+    checkbox:SetChecked(getValue()) -- made while its page is shown: no OnShow the first time
     checkbox:SetScript("OnShow", function(self) self:SetChecked(getValue()) end)
     checkbox:SetScript("OnClick", function(self) setValue(self:GetChecked()) end)
     return checkbox
@@ -162,9 +181,7 @@ end
 ---------------------------------------------------------------------------
 -- Main page
 ---------------------------------------------------------------------------
-local function CreateMainPage()
-    local page = CreateFrame("Frame")
-
+local function BuildMainPage(page)
     local title = CreateText(page, "GameFontNormalLarge", "OneKeyFishing")
     title:SetPoint("TOPLEFT", PADDING, -PADDING)
     local version = CreateText(page, "GameFontDisableSmall", "v" .. ns.version)
@@ -212,7 +229,6 @@ local function CreateMainPage()
         note:ClearAllPoints()
         note:SetPoint("TOPLEFT", featuresHeader, "BOTTOMLEFT", 0, math.min(bottom[1], bottom[2]) - 6)
     end
-    LayoutToggles()
 
     -- Camera distance: - value +
     local cameraLabel = CreateText(page, "GameFontHighlight", L["Camera distance while fishing:"])
@@ -244,14 +260,13 @@ local function CreateMainPage()
     -- No auction scan button here: opening the settings closes the auction house window, so it could never be
     -- pressed (seen in game 2026-11-18).
 
-    page:SetScript("OnShow", function()
+    return function()
         LayoutToggles()
         UpdateLanguage()
         cameraValue:SetText(ns.db.settings.cameraDistance)
         keys:SetText((L["Fishing action: %s      Toggle fishing mode: %s"]):format(
             ns.KeyText("ONEKEYFISHING_ACTION"), ns.KeyText("ONEKEYFISHING_TOGGLE")))
-    end)
-    return page
+    end
 end
 
 ---------------------------------------------------------------------------
@@ -327,9 +342,7 @@ local function GearRowInitializer(buttonLabel, onClick)
     end
 end
 
-local function CreateGearPage()
-    local page = CreateFrame("Frame")
-
+local function BuildGearPage(page)
     local title = CreateText(page, "GameFontNormalLarge", L["Fishing gear"])
     title:SetPoint("TOPLEFT", PADDING, -PADDING)
 
@@ -460,10 +473,6 @@ local function CreateGearPage()
         addAllButton:SetEnabled(addable)
     end
 
-    page:SetScript("OnShow", function()
-        status:SetText("")
-        Refresh()
-    end)
     ns.On("GEAR_LIST_CHANGED", Refresh)
     ns.On("SETTINGS_CHANGED", function(key)
         if key == "gearAltClick" then
@@ -475,7 +484,10 @@ local function CreateGearPage()
     ns.RegisterEvent("GET_ITEM_INFO_RECEIVED", Refresh)
     ns.RegisterEvent("BAG_UPDATE_DELAYED", Refresh)
     ns.RegisterEvent("PLAYER_EQUIPMENT_CHANGED", Refresh)
-    return page
+    return function()
+        status:SetText("")
+        Refresh()
+    end
 end
 
 ---------------------------------------------------------------------------
@@ -485,9 +497,7 @@ local STATUS_INTERVAL = 1 -- seconds between status updates while the page is sh
 
 -- Top to bottom: the setting, what is shared, the state. Part 3 (the public channel) adds its setting below the
 -- first one and extends the text.
-local function CreateSharePage()
-    local page = CreateFrame("Frame")
-
+local function BuildSharePage(page)
     local title = CreateText(page, "GameFontNormalLarge", L["Shared database"])
     title:SetPoint("TOPLEFT", PADDING, -PADDING)
 
@@ -563,17 +573,16 @@ local function CreateSharePage()
             channelLine:SetText(ns.Share.ChannelLine())
         end
     end
-    page:SetScript("OnShow", function()
-        SyncChannelBox()
-        Update()
-    end)
     page:SetScript("OnUpdate", function(_, delta)
         elapsed = elapsed + delta
         if elapsed >= STATUS_INTERVAL then
             Update()
         end
     end)
-    return page
+    return function()
+        SyncChannelBox()
+        Update()
+    end
 end
 
 ---------------------------------------------------------------------------
@@ -600,9 +609,7 @@ end
 
 -- Top to bottom (FR-001): the toasts' place, the groups of switches, then the sounds' state with a button to their
 -- page.
-local function CreateNotificationsPage()
-    local page = CreateFrame("Frame")
-
+local function BuildNotificationsPage(page)
     local title = CreateText(page, "GameFontNormalLarge", L["Notifications"])
     title:SetPoint("TOPLEFT", PADDING, -PADDING)
 
@@ -660,8 +667,7 @@ local function CreateNotificationsPage()
             SyncSounds()
         end
     end)
-    page:SetScript("OnShow", SyncSounds)
-    return page
+    return SyncSounds
 end
 
 ---------------------------------------------------------------------------
@@ -677,9 +683,7 @@ local function CreateNote(page, box, text)
 end
 
 -- Top to bottom (FR-002): the fishing sounds, their volume, game sound in the background, the splash focus.
-local function CreateSoundPage()
-    local page = CreateFrame("Frame")
-
+local function BuildSoundPage(page)
     local title = CreateText(page, "GameFontNormalLarge", L["Sound effects"])
     title:SetPoint("TOPLEFT", PADDING, -PADDING)
 
@@ -771,8 +775,7 @@ local function CreateSoundPage()
             Sync()
         end
     end)
-    page:SetScript("OnShow", Sync)
-    return page
+    return Sync
 end
 
 ---------------------------------------------------------------------------
@@ -794,9 +797,7 @@ end
 -- Top to bottom: the auction price switch (moved here from the main page), the Auctionator switch nested under it,
 -- the source in use and the counts; then the auction house's Fish tab: shown or not, and where the scan is without it
 -- (specs/038-auction-scan-button). No scan button: opening the settings closes the auction house window.
-local function CreateAuctionPage()
-    local page = CreateFrame("Frame")
-
+local function BuildAuctionPage(page)
     local title = CreateText(page, "GameFontNormalLarge", L["Auction prices"])
     title:SetPoint("TOPLEFT", PADDING, -PADDING)
 
@@ -870,11 +871,10 @@ local function CreateAuctionPage()
         end
     end)
     ns.On("PRICES_CHANGED", Sync)
-    page:SetScript("OnShow", Sync)
     -- While shown, the counts follow the catches, a reset and the item data of a catch the client loads later
     -- (spec 031 FR-006, FR-007; UI/Widgets.lua).
     CountsDrawn = ns.FollowCatchCounts(page, Sync)
-    return page
+    return Sync
 end
 
 ---------------------------------------------------------------------------
@@ -942,24 +942,15 @@ ns.RegisterEvent("PLAYER_LOGIN", function()
         ns.Print(L["Settings panel is not available in this client."])
         return
     end
-    -- The panel shows a page with SetParent + Show (Blizzard_SettingsPanel.lua DisplayLayout). A frame is created
-    -- shown, so that Show would change nothing and send no OnShow, which fills the pages: they start hidden.
-    local mainPage, gearPage, sharePage, soundPage = CreateMainPage(), CreateGearPage(), CreateSharePage(),
-        CreateSoundPage()
-    local notificationsPage, auctionPage = CreateNotificationsPage(), CreateAuctionPage()
-    mainPage:Hide()
-    gearPage:Hide()
-    sharePage:Hide()
-    notificationsPage:Hide()
-    soundPage:Hide()
-    auctionPage:Hide()
-    mainCategory = Settings.RegisterCanvasLayoutCategory(mainPage, "OneKeyFishing")
-    Settings.RegisterCanvasLayoutSubcategory(mainCategory, gearPage, L["Fishing gear"])
-    shareCategory = Settings.RegisterCanvasLayoutSubcategory(mainCategory, sharePage, L["Shared database"])
-    notificationsCategory = Settings.RegisterCanvasLayoutSubcategory(mainCategory, notificationsPage,
-        L["Notifications"])
-    soundCategory = Settings.RegisterCanvasLayoutSubcategory(mainCategory, soundPage, L["Sound effects"])
-    Settings.RegisterCanvasLayoutSubcategory(mainCategory, auctionPage, L["Auction prices"])
+    mainCategory = Settings.RegisterCanvasLayoutCategory(SettingsUI.CreatePage(BuildMainPage), "OneKeyFishing")
+    local function Register(build, name)
+        return Settings.RegisterCanvasLayoutSubcategory(mainCategory, SettingsUI.CreatePage(build), name)
+    end
+    Register(BuildGearPage, L["Fishing gear"])
+    shareCategory = Register(BuildSharePage, L["Shared database"])
+    notificationsCategory = Register(BuildNotificationsPage, L["Notifications"])
+    soundCategory = Register(BuildSoundPage, L["Sound effects"])
+    Register(BuildAuctionPage, L["Auction prices"])
     registered = true
     for _, entry in ipairs(addedPages) do
         RegisterAdded(entry)

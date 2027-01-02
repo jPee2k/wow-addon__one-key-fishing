@@ -20,6 +20,7 @@ frame.
 | 1 Game | `Fishing/`, `Catch/`, `Pools/` (spec 040, [pools.md](pools.md)): the game's state and actions | layers 0-1 |
 | 2 Data | `CatchDB/`, `Exchange/`, `Catalog/`: the catch data, its exchange and index | layers 0-2 |
 | 3 View | `UI/`: every frame | everything |
+| above, never released | `Collect/` in the repository root (constitution 1.11.0, spec 045, [collect.md](collect.md)): only in a copy installed with `OKF_COLLECT=1` | everything; no file of the addon names it |
 
 - Entries: `Core/Commands.lua` is the one place a command opens a window (it sees everything); `Core/Debug.lua`
   reads every module but the UI and returns text that `Commands.lua` shows.
@@ -69,8 +70,10 @@ frame.
 
 ## Core/Core.lua
 
-- `ns.RegisterEvent` (several handlers per event; `ns.RegisterUnitEvent(event, unit, fn)` for an event heard for one
-  unit only, the player's `UNIT_AURA` of `Fishing/Camp.lua`; the two refuse to mix on one event) and the internal message bus `ns.On` / `ns.Fire` (messages in
+- `ns.RegisterEvent` (several handlers per event; `ns.RegisterUnitEvent(event, unit, fn)` for an event the game sends
+  for one unit only, the player: `UNIT_AURA`, `UNIT_SPELLCAST_CHANNEL_START` / `STOP` / `UPDATE`,
+  `UNIT_SPELLCAST_STOP` / `INTERRUPTED`, `UNIT_INVENTORY_CHANGED` and `PLAYER_FLAGS_CHANGED`, which fire for every unit
+  around in a crowd; the two refuse to mix on one event) and the internal message bus `ns.On` / `ns.Fire` (messages in
   `CLAUDE.md`).
 - The error log. `ns.Safe(context, fn, ...)` runs `fn` protected and returns `true` and its results, or `false` and
   the error. On a failure it records the error and hands it on to `geterrorhandler()`, from inside the `xpcall`
@@ -81,7 +84,9 @@ frame.
   `ns.Fire` no longer sees a listener's error. Nothing else is wrapped. `ns.GetErrors()` returns the log: at most 30
   entries ordered by last occurrence, a repeat of the same context and message counted into its entry. Before
   `ADDON_LOADED` the log lives in memory; the load drops saved entries of another addon version and adds the ones in
-  memory (specs/006-error-log).
+  memory (specs/006-error-log). The log is searched for the entry before a stack is taken: a repeat keeps its entry's
+  stack and costs no `debugstack` (spec 044). `ns.ErrorsVersion()` moves with every change of the log (the problem
+  report is built again only then).
 - Blocked actions in the same log (specs/029-blocked-actions): `ADDON_ACTION_FORBIDDEN` and `ADDON_ACTION_BLOCKED`
   naming OneKeyFishing (context the event, message the refused function) and every call of the game's
   `DisplayInterfaceActionBlockedMessage` through a `hooksecurefunc` (context `INTERFACE_ACTION_BLOCKED`, message the
@@ -130,6 +135,40 @@ In Core because both use it; it makes no frame, and its toasts are the UI's (`MA
   hidden navigation setting, which the addon leaves alone (V31).
 - `MapPin.Link(target, text)`: a chat map link (`worldmap:`), which the game handles itself.
 
+### Background work: ns.Work
+
+The one place where the addon spends frame time on work nobody waits for
+([specs/044-performance](../../specs/044-performance/contracts/background-work.md)). It names no module.
+
+- `Work.Run(name, step)` makes the job `name` active; `step()` does one small chunk and returns true while more is left;
+  a `Run` of an active job replaces its step. `Work.IsActive(name)`, `Work.Finish(name)` (the rest at once, for a reader
+  that needs the result now), `Work.Numbers(name)` (runs, chunks, ms), `Work.Describe()` (the report's lines).
+- One `C_Timer.After(0)` chain, alive only while a job is active. In a frame the active jobs take turns, chunk by chunk,
+  until `Work.FRAME_MS` (3 ms by `debugprofilestop`) are spent, at least one chunk; without the clock one chunk of each.
+  So jobs due together share one limit and never add up.
+- A chunk runs through `ns.Safe(name, step)`: an error ends its job only.
+- A job aims at about 1 ms a chunk, holds no budget and no `C_Timer.After(0)` of its own, touches no frame and nothing
+  protected. "In progress" is `Work.IsActive(name)`, never a flag only the last chunk clears, so an error leaves no
+  module waiting. A chunk that cannot be cut (the making of one map's list from its
+  sum) shows as its job's longest.
+- Not jobs: a defer to the next frame, and the two pacers of requests to the game (the catalog's item names, the
+  receipt's item data), which count requests, not time.
+
+| Job | Module | One chunk |
+|---|---|---|
+| `seed check` | `Exchange/ShareGame.lua`, `Share.lua` | 4 links of a stored record's chain |
+| `merge` | `Exchange/ShareProtocol.lua` (through `env.work`) | a record's decode and check, 4 links, or its store |
+| `import`, `export` | `Exchange/ShareTransfer.lua` (through `env.work`) | one record, 4 links, or 16 KB of the checksum |
+| `others index` | `CatchDB/Index.lua` | 25 stored records |
+| `pool knowledge` | `CatchDB/Pools.lua` | 10 stored records |
+| `marks`, `proof gap` | `CatchDB/CatchDB.lua` | 4 links of the own chain |
+| `areas` | `CatchDB/CatchDB.lua` | 2,000 area IDs |
+| `catalog`, `catalog 2` | `Catalog/Catalog.lua` | one map's view; of a large map about 30 of its cells, then its view |
+| `best places` | `Catalog/BestPlaces.lua` | one map of a ranking |
+
+The dispatcher also keeps the longest dispatch of one game event to all its handlers (two clock reads an event), the
+last line of `Work.Describe()`: it names what no job's chunk shows, such as a catch or a login handler.
+
 ### Saved variables
 
 `Migrate` runs `MIGRATIONS` up to `DB_SCHEMA` (1, no migration yet), then `ApplyDefaults` fills missing keys
@@ -148,13 +187,14 @@ new field only needs a default.
 | `scanGuard` | `{ version, items }`: the items the auction house did not answer for, itemID -> `"own"`, `"bundled"` or `"shared"`; emptied when the addon runs as another version (spec 018) | Auction.lua |
 | `fishedItems` | itemID -> true for everything ever looted from fishing | Fishing/Bags.lua |
 | `minimapAngle`, `indicatorPos` | the positions of the minimap button and the indicator | UI/Minimap.lua, UI/Indicator.lua |
+| `collect` | collection mode (spec 045, [collect.md](collect.md)); only a copy installed with it writes the field, the addon neither reads nor changes it | Collect/Mode.lua, Collect/Reminder.lua |
 | `toastPos` | the toasts' place (spec 034): `{ point, relativePoint, x, y }` on `UIParent`, nil (or a value of another shape) for the default `TOP` at `TOP 0 -220`; written by a drop in the placement mode, cleared by "Reset" | UI/Toast.lua |
 | `contest` | spec 025: `{ [realm] = { id, shown = { [notice] = true } } }`, the Extravaganza's notices given or dropped for the contest `id` (its scheduled start in the realm's wall time), per realm (realms in other time zones hold the same Sunday's contest at other hours, and may be on another week's); replaced when the contest changes ([contest.md](contest.md)) | Contest/Notices.lua through `Contest.private.State` |
 | `pools` | spec 040 ([pools.md](pools.md)): `names[locale][folded name]` (the names this client learned or is learning: `{ name, ids, v, last, learned, other, spots }`), `points[uiMapID]` (the own pool points: `{ x, y, mask, n, known }`) | Pools/Knowledge.lua, Pools/Hover.lua |
 | `errors` | the error log: `{ context, message, stack, version, first, last, count }`, at most 30, ordered by last occurrence | Core.lua |
 | `statsTab` | the last open tab of the statistics window (`"stats"`, `"here"`, `"catalog"`, `"best"`) | UI/StatsFrame.lua |
 | `statsFolded`, `statsPos` | the statistics window's compact view (spec 036): the player's fold (false by default; fishing mode's fold is not saved) and its place, `{ "TOPLEFT", "BOTTOMLEFT", left, top }` on `UIParent` (nil, or a value of another shape, for the default place) | UI/StatsFrame.lua |
-| `shared` | the catch database ([catch-db.md](catch-db.md)): `myID` (8 random base32 characters, never in the debug report), `mine` (place key -> cell, this account's catches, never reset; a cell may carry `q`, its camp bonus parts by mask, spec 020), `records` (the own record under `myID`, frozen own records under `"<myID>@<epoch>"`, other players' records under `"<id>@<epoch>"` with `seen`), `chain` (the version chain's secret and marks, never sent), `imported` (`"<id>@<epoch>"` -> `true`: the units an import brought or confirmed, which count with sharing off; dropped with their record by `Store.CleanUp`; spec 027) | CatchDB.lua, Share.lua, ShareTransfer.lua |
+| `shared` | the catch database ([catch-db.md](catch-db.md)): `myID` (8 random base32 characters, never in the debug report), `mine` (place key -> cell, this account's catches, never reset; a cell may carry `q`, its camp bonus parts by mask, spec 020), `records` (the own record under `myID`, frozen own records under `"<myID>@<epoch>"`, other players' records under `"<id>@<epoch>"` with `seen`), `chain` (the version chain's secret and marks, never sent), `imported` (`"<id>@<epoch>"` -> `true`: the units an import brought or confirmed, which count with sharing off; dropped with their record by `Store.CleanUp`; spec 027), `checked` (`"<id>@<epoch>"` -> `"<seq>:<proof>:<seed's seq>:<seed's proof>"`: the stored version whose chain was walked down to the seed's proof, so no later login walks it again; written only by the store of `Share.lua`, dropped with its record, never sent; spec 044, [exchange.md](exchange.md)) | CatchDB.lua, Share.lua, ShareTransfer.lua |
 
 `OneKeyFishingCharDB` (per character):
 
@@ -197,7 +237,8 @@ Shared helpers; the game data they read is in `GameData/` ([game-data.md](game-d
   `Fishing/Camp.lua`): true in a fight (the lockdown or the player's combat flag) or while the game makes auras
   secret, when `C_UnitAuras.GetPlayerAuraBySpellID` answers nothing for an aura that is up; the camp bonus and the
   Extravaganza's title read auras only when it is false.
-- Bags: `ns.ForEachBagItem`, the shared bag iterator.
+- Bags: `ns.ForEachBagItem`, the shared bag iterator, and `ns.ForEachBagItemByID(test, fn)` (spec 044): the same for
+  the items whose ID passes `test(itemID)`, read by `C_Container.GetContainerItemID`; the others cost no info table.
 - Names: `ns.PlayerName()` (the own name, `GetUnitName("player", true)`: "First Last" on Forever) and
   `ns.SameCharacter(a, b)` (the same character with or without the own realm suffix; another realm is somebody else);
   names are kept as the game gives them; `ns.CountKeys(tbl)`; `ns.ItemDisplay(itemID)`; `ns.MapAndParents(mapID)` (the map and its parents, the one parent walk: the best places, the
@@ -254,7 +295,8 @@ spec 040: the hover and the sticky pool, the last judgments, the names of the cl
 by state and source, the own points, how many unknown names were under the mouse this session; "not loaded" before a game
 restart), "Seed items without a kind" (the bundled seed's items that
 `GameData/ItemKinds.lua` does not list, by ID with name and class, an unloaded one asked for; "none" in a release, a
-dev build after a harvest lists them), the sections other files added through `Debug.AddSection(title, fn)` (spec 027, an
+dev build after a harvest lists them), "Background work" (`ns.Work.Describe()`, spec 044: each job's runs, chunks and
+ms, the frames one chunk alone took over the limit, the longest event), the sections other files added through `Debug.AddSection(title, fn)` (spec 027, an
 extension point: `fn(add)` writes lines like the report's own sections, an error becomes a `!! failed` line), then
 "Errors and blocked actions" (the error log with the blocked actions of spec 029, the newest first: count, context, times, version, message and stack). `Debug.Report()` returns the window title and the text; `/okf debug`
 (`Commands.lua`) shows them in the copy window.

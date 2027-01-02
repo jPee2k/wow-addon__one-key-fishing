@@ -87,6 +87,7 @@ end)
 
 test("the own record is offered only with its proof", function()
     local node = ns.Share.NewNode(shared, { now = GetTime, time = GetTime, after = C_Timer.After,
+        work = work_runner(),
         send = function() end, broadcast = function() end, forEachFriend = function() end,
         canSend = function() return true end, absorbed = function() return {} end,
         seedEpoch = function() return 0 end, encode = ns.Share.Encode, decode = ns.Share.Decode })
@@ -177,6 +178,7 @@ end)
 test("a merge walks a long chain over several frame steps, a chunk each (no clock), and keeps its place", function()
     local sent = {}
     local node = ns.Share.NewNode(shared, { now = GetTime, time = GetTime, after = C_Timer.After,
+        work = work_runner(),
         send = function(_, text) table.insert(sent, text) end, broadcast = function() end,
         forEachFriend = function() end, canSend = function() return true end, absorbed = function() return {} end,
         seedEpoch = function() return 0 end, encode = ns.Share.Encode, decode = ns.Share.Decode })
@@ -192,8 +194,8 @@ test("a merge walks a long chain over several frame steps, a chunk each (no cloc
         most = math.max(most, count)
         assert(rounds < 100, "the merge ends")
     end
-    eq(most, ns.Share.private.PROOF_CHUNK, "one chunk per step without a clock")
-    assert(rounds >= 7, "200 links over several steps: " .. rounds)
+    eq(most, ns.Share.private.PROOF_CHUNK, "one chunk of links a step")
+    eq(rounds, 52, "the decode, 200 links in chunks of 4, the store")
     eq(shared.records["oooooooo@0"].seq, 203, "stored once checked")
     eq(node.peers["w:X"].ignored, nil, "an honest sender")
 end)
@@ -202,6 +204,7 @@ test("a version that fails the chain is refused; its sender is ignored only when
     function()
     local absorbed = {}
     local node = ns.Share.NewNode(shared, { now = GetTime, time = GetTime, after = C_Timer.After,
+        work = work_runner(),
         send = function() end, broadcast = function() end, forEachFriend = function() end,
         canSend = function() return true end, absorbed = function() return absorbed end,
         seedEpoch = function() return 0 end, encode = ns.Share.Encode, decode = ns.Share.Decode })
@@ -260,6 +263,7 @@ test("until the walk reaches it, a copy the seed holds in part is not sent, nor 
         proofs = { oooooooo = { [0] = other(3, 15).proof } } }
     local sent = {}
     local node = ns.Share.NewNode(shared, { now = GetTime, time = GetTime, after = C_Timer.After,
+        work = work_runner(),
         send = function(_, text) table.insert(sent, text) end, broadcast = function() end,
         forEachFriend = function() end, canSend = function() return true end, absorbed = function() return absorbed end,
         seedEpoch = function() return 1 end, encode = ns.Share.Encode, decode = ns.Share.Decode })

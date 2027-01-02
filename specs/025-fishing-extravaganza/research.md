@@ -48,6 +48,9 @@ read from the client's FrameXML and API documentation (build 70685, identical to
   found, its `startTime` and `endTime` (realm wall times) replace the clock's start and end for that contest. None found
   changes nothing (FR-002). `C_Calendar.OpenCalendar()` is called once at login to load the month, as Blizzard's minimap
   button does: one light request to the server per login (constitution I, "server-facing work MUST stay light"). Every value read is checked with `ns.IsSecret`.
+- **Update 2027-01-02**: until the player first opens it, the calendar stands on November 2004, so the contest's month was
+  never loaded (`calendar: month not loaded`). The addon now calls `SetAbsMonth` with the current month once a session, as
+  the calendar window does when it opens, and still never while `CalendarFrame` is shown (V134).
 - **Why**: §13: the weekly holiday filter (`calendarShowWeeklyHolidays`) most likely hides the event from the API, so its
   absence proves nothing; a listed event at another time is Blizzard's change and wins.
 - **Alternatives**: the calendar as the main source (fails for every player who hid weekly holidays); no calendar (a

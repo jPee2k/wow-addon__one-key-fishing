@@ -12,7 +12,8 @@ The single fishing key.
   `PreClick` resolves the action by priority (`Action.Resolve`: `hat | lure | open | cast`): the worn lure hat's lure
   (spec 037), a lure from the bags, a fished container, then cast Fishing. The hat is used from its slot (`type`
   `"item"`, `item` `"1"`, `target-slot` 16), never by `item:<ID>`, which the game resolves to a bag copy first
-  (`VERIFY(V101)`; the hat's targeting of the pole is accepted without a check, V102).
+  (`VERIFY(V101)`; the hat's targeting of the pole is accepted without a check, V102). `PreClick` writes an attribute
+  only when its value changes (spec 044).
 - While channeling Fishing, the key is bound to `INTERACTTARGET` (soft-target interact hooks the bobber).
 - The overrides are owned by a `SecureHandlerStateTemplate` frame whose `[combat]` state driver clears them inside
   combat. The driver passes the state as a number, so the handler compares `tonumber(newstate) == 1` (spec 009,
@@ -242,7 +243,9 @@ Lures and fished containers.
   not know yet), so new Forever containers are opened without a list update. Bags reads the loot on its own
   `LOOT_READY`, where it also tracks the open loot window, not from `FISH_CAUGHT`, which comes only for the first
   loot of a counted cast.
-- The bag iterator `ns.ForEachBagItem` is in Data.lua ([core.md](core.md)).
+- `FindContainer` runs at every press: it walks the bags with `ns.ForEachBagItemByID`, which asks the game for an item's
+  info only when its ID is a fished container's (spec 044).
+- The bag iterators `ns.ForEachBagItem` and `ns.ForEachBagItemByID` are in Data.lua ([core.md](core.md)).
 
 ## Game data
 

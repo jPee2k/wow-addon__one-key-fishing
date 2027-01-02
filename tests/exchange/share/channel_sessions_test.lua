@@ -42,6 +42,7 @@ local function NewNode(name, id, opts)
         now = GetTime,
         time = GetTime,
         after = function(delay, fn) C_Timer.After(delay, fn) end,
+        work = work_runner(),
         send = function(address, text)
             local to = net.nodes[address:match("^w:(.+)$") or ""]
             if to then

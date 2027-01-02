@@ -832,8 +832,26 @@ end
 ---------------------------------------------------------------------------
 -- The minimap's offset of a map point (spec 040, research R20): the contest layer and the pools layer
 ---------------------------------------------------------------------------
+local rotates -- whether the minimap turns with the player (its CVar), nil: read again
+ns.RegisterEvent("CVAR_UPDATE", function(_, name)
+    if name == "rotateMinimap" then
+        rotates = nil
+    end
+end)
+
+-- The player's facing while the minimap turns with it, else nil.
+local function MinimapFacing()
+    if rotates == nil then
+        rotates = C_CVar.GetCVar("rotateMinimap") == "1"
+    end
+    return rotates and GetPlayerFacing() or nil
+end
+
+local minimapView = {} -- the one table ns.MinimapView fills
+
 -- The player's view on a map for one placing of the minimap's icons: the position, the map's size in yards, the view
--- radius, pixels per yard (scale) and the minimap's turn; nil without the position, the map's size or the radius.
+-- radius, pixels per yard (scale) and the minimap's turn; nil without the position, the map's size or the radius. The
+-- same table at every call.
 function ns.MinimapView(mapID)
     local position = C_Map.GetPlayerMapPosition(mapID, "player")
     local px, py
@@ -845,11 +863,12 @@ function ns.MinimapView(mapID)
     if not (px and py and (width or 0) > 0 and (height or 0) > 0 and (radius or 0) > 0) then
         return nil
     end
-    local facing = C_CVar.GetCVar("rotateMinimap") == "1" and GetPlayerFacing() or nil
-    local rotated = type(facing) == "number"
-    return { px = px, py = py, width = width, height = height, radius = radius,
-        scale = (Minimap:GetWidth() / 2) / radius, rotated = rotated,
-        sin = math.sin(rotated and facing or 0), cos = math.cos(rotated and facing or 0) }
+    local facing, view = MinimapFacing(), minimapView
+    view.rotated = type(facing) == "number"
+    view.px, view.py, view.width, view.height, view.radius = px, py, width, height, radius
+    view.scale = (Minimap:GetWidth() / 2) / radius
+    view.sin, view.cos = math.sin(view.rotated and facing or 0), math.cos(view.rotated and facing or 0)
+    return view
 end
 
 -- dx, dy (yards from the minimap's centre, turned with the facing when the minimap rotates) of the point x, y (0..1)
@@ -864,4 +883,54 @@ function ns.MinimapOffset(view, x, y, margin)
         return nil
     end
     return dx, dy, view.scale
+end
+
+-- True when the icons of an overlay (a child of Minimap) already stand where the player's place and facing, the view
+-- radius and the minimap's width put them; else these are remembered for the next call and the caller places the icons.
+-- Where the game gives no position (an instance) nothing is remembered: the icons are placed every time.
+function ns.MinimapUnchanged(overlay)
+    local x, y = UnitPosition("player")
+    local facing, radius, width = MinimapFacing(), C_Minimap.GetViewRadius(), Minimap:GetWidth()
+    if type(x) ~= "number" or ns.IsSecret(x) or ns.IsSecret(facing) then
+        overlay.placedX = nil
+        return false
+    end
+    if overlay.placedX == x and overlay.placedY == y and overlay.placedFacing == facing
+        and overlay.placedRadius == radius and overlay.placedWidth == width then
+        return true
+    end
+    overlay.placedX, overlay.placedY, overlay.placedFacing = x, y, facing
+    overlay.placedRadius, overlay.placedWidth = radius, width
+    return false
+end
+
+-- Drops what the overlay and its textures remember, after their list was made again or hidden from outside: the next
+-- placing touches every one.
+function ns.ForgetMinimapPlaces(overlay, textures)
+    overlay.placedX = nil
+    for _, texture in ipairs(textures or {}) do
+        texture.atX = nil
+    end
+end
+
+-- Puts a texture of an overlay at ns.MinimapOffset's answer from the minimap's centre, or hides it without one; a
+-- texture that stands there (atX, atY; atX false while hidden) is not touched.
+function ns.PlaceOnMinimap(texture, dx, dy, scale)
+    if not dx then
+        if texture.atX ~= false then
+            texture:Hide()
+            texture.atX = false
+        end
+        return
+    end
+    local x, y = dx * scale, -dy * scale
+    if texture.atX == x and texture.atY == y then
+        return
+    end
+    texture:ClearAllPoints()
+    texture:SetPoint("CENTER", Minimap, "CENTER", x, y)
+    if not texture.atX then
+        texture:Show()
+    end
+    texture.atX, texture.atY = x, y
 end

@@ -33,8 +33,8 @@ local TOP_ZONES = 5
 local TICK_INTERVAL = 1
 
 local frame
--- The window's pages in tab order, built by Create: { key, label, frame, refresh, tick }. The open one is saved
--- in OneKeyFishingDB.statsTab.
+-- The window's pages in tab order, set by Create: { key, label, field, build, refresh, tick }: frame[field] is the
+-- page, nil until build(frame) made it. The open one is saved in OneKeyFishingDB.statsTab.
 local pages
 local GLOBAL_NAME = "OneKeyFishingStatsFrame"
 -- The view shown now: the compact one or the full window (db.statsFolded is the player's choice, research R12).
@@ -340,7 +340,8 @@ function StatsFrame.ButtonRows(leftWidth, scanWidth, minWidth)
     return width, leftWidth + 8 + scanWidth > width
 end
 
--- Shows the page with this key (the first one for an unknown key) and marks its tab.
+-- Shows the page with this key (the first one for an unknown key) and marks its tab. A page is built when it is first
+-- selected (spec 044 research R11): most sessions open one tab or none.
 local function SelectTab(key)
     local selected = 1
     for index, page in ipairs(pages) do
@@ -348,12 +349,20 @@ local function SelectTab(key)
             selected = index
         end
     end
-    ns.db.statsTab = pages[selected].key
+    local open = pages[selected]
+    ns.db.statsTab = open.key
+    if open.build then
+        local build = open.build
+        open.build = nil
+        frame[open.field] = build(frame)
+    end
     for index, page in ipairs(pages) do
-        page.frame:SetShown(index == selected)
+        if frame[page.field] then
+            frame[page.field]:SetShown(index == selected)
+        end
     end
     ns.SetTab(frame, selected)
-    pages[selected].refresh()
+    open.refresh()
 end
 
 -- A tab per page below the window (UI/Widgets.lua).
@@ -409,7 +418,9 @@ local function ShowView(compact)
     HangByTopLeft(f)
     if compact then
         for _, page in ipairs(pages) do
-            page.frame:Hide()
+            if frame[page.field] then
+                frame[page.field]:Hide()
+            end
         end
         for _, tab in ipairs(f.Tabs) do
             tab:Hide()
@@ -471,58 +482,10 @@ local function OpenBucketMenu(owner)
         BestCatches.SetBucket, "Best catches bucket")
 end
 
-local function Create()
+-- The statistics page's texts, table and lists; its bottom buttons are Create's.
+local function BuildStatistics(f)
     ROWS = BuildRows()
-    local f = ns.CreateWindow(WIDTH, HEIGHT) -- UI/Widgets.lua: the game's template or a frame with a backdrop
-    -- The saved place (spec 036), else hung by its top edge, centered for HEIGHT: the wrap row of the buttons
-    -- (LayoutButtons) changes the height at the bottom only, and the title and the table stay put.
-    ns.PlaceFrame(f, ns.db.statsPos, { "TOP", "CENTER", 0, HEIGHT / 2 })
-    ns.SetupWindow(f, GLOBAL_NAME)
-    f:SetScript("OnDragStop", StopMoving) -- instead of SetupWindow's: hung by its top again, the place saved
-
-    local title = CreateText(f, "GameFontHighlight", "CENTER")
-    title:SetPoint("TOP", 0, -6)
-    title:SetText(L["OneKeyFishing - Statistics"])
-    f.title = title -- "Session" in the compact view
-
-    -- The fold button beside the close button (ns.SetupWindow's or the template's), on every tab and in the compact
-    -- view (FR-013).
-    local fold = CreateFrame("Button", nil, f)
-    fold:SetSize(24, 24)
-    fold:SetPoint("RIGHT", f.CloseButton, "LEFT", -2, 0) -- the arrow fills its button: a small gap to the cross
-    fold:SetScript("OnClick", function(self)
-        StatsFrame.Fold(not folded)
-        if GameTooltip:IsShown() and GameTooltip:GetOwner() == self then
-            ShowFoldTooltip(self) -- the click turned the arrow: the tooltip says what the next click does
-        end
-    end)
-    fold:SetScript("OnEnter", ShowFoldTooltip)
-    fold:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    fold:SetShown(BUILT)
-    f.fold = fold
-
-    -- Four pages over the same area, switched by the tabs below the window: today's statistics,
-    -- "What can be caught here" (UI/CatchHere.lua), the catch catalog (UI/CatalogTab.lua) and the best places
-    -- (UI/BestPlacesTab.lua, spec 024).
-    local page = CreateFrame("Frame", nil, f)
-    page:SetAllPoints()
-    f.statsPage = page
-    f.herePage = ns.CatchHere.Create(f)
-    f.catalogPage = ns.CatalogTab.Create(f)
-    f.bestPage = ns.BestPlacesTab.Create(f)
-    -- the compact view's content (UI/StatsCompact.lua), hidden until a fold; none before a restart (BUILT)
-    f.compact = BUILT and ns.StatsCompact.Create(f) or CreateFrame("Frame", nil, f)
-    pages = {
-        { key = "stats", label = L["Statistics"], frame = page,
-            refresh = StatsFrame.Refresh, tick = StatsFrame.TickStatistics },
-        { key = "here", label = L["What can be caught here"], frame = f.herePage,
-            refresh = ns.CatchHere.Refresh, tick = ns.CatchHere.Tick },
-        { key = "catalog", label = L["Catch catalog"], frame = f.catalogPage,
-            refresh = ns.CatalogTab.Refresh, tick = ns.CatalogTab.Tick },
-        { key = "best", label = L["Best places"], frame = f.bestPage,
-            refresh = ns.BestPlacesTab.Refresh, tick = ns.BestPlacesTab.Tick },
-    }
-
+    local page = f.statsPage
     f.skill = CreateText(page, "GameFontNormal")
     f.skill:SetPoint("TOPLEFT", LABEL_X, -32)
     -- The values line: two lines at most, as wide as the next-rank line, so it stays inside the window and clear of
@@ -600,6 +563,58 @@ local function Create()
     -- No statistics yet: the rows that need a bonus cast or a proc are left out until the first refresh shows them.
     Layout(f, false, false)
     f.layoutKey = "00"
+    return page
+end
+
+local function Create()
+    local f = ns.CreateWindow(WIDTH, HEIGHT) -- UI/Widgets.lua: the game's template or a frame with a backdrop
+    -- The saved place (spec 036), else hung by its top edge, centered for HEIGHT: the wrap row of the buttons
+    -- (LayoutButtons) changes the height at the bottom only, and the title and the table stay put.
+    ns.PlaceFrame(f, ns.db.statsPos, { "TOP", "CENTER", 0, HEIGHT / 2 })
+    ns.SetupWindow(f, GLOBAL_NAME)
+    f:SetScript("OnDragStop", StopMoving) -- instead of SetupWindow's: hung by its top again, the place saved
+
+    local title = CreateText(f, "GameFontHighlight", "CENTER")
+    title:SetPoint("TOP", 0, -6)
+    title:SetText(L["OneKeyFishing - Statistics"])
+    f.title = title -- "Session" in the compact view
+
+    -- The fold button beside the close button (ns.SetupWindow's or the template's), on every tab and in the compact
+    -- view (FR-013).
+    local fold = CreateFrame("Button", nil, f)
+    fold:SetSize(24, 24)
+    fold:SetPoint("RIGHT", f.CloseButton, "LEFT", -2, 0) -- the arrow fills its button: a small gap to the cross
+    fold:SetScript("OnClick", function(self)
+        StatsFrame.Fold(not folded)
+        if GameTooltip:IsShown() and GameTooltip:GetOwner() == self then
+            ShowFoldTooltip(self) -- the click turned the arrow: the tooltip says what the next click does
+        end
+    end)
+    fold:SetScript("OnEnter", ShowFoldTooltip)
+    fold:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    fold:SetShown(BUILT)
+    f.fold = fold
+
+    -- Four pages over the same area, switched by the tabs below the window: today's statistics,
+    -- "What can be caught here" (UI/CatchHere.lua), the catch catalog (UI/CatalogTab.lua) and the best places
+    -- (UI/BestPlacesTab.lua, spec 024). Each is built when its tab is first selected; the statistics page's frame and
+    -- its bottom buttons are made here, since the window's size comes from them on every tab.
+    local page = CreateFrame("Frame", nil, f)
+    page:SetAllPoints()
+    page:Hide()
+    f.statsPage = page
+    -- the compact view's content (UI/StatsCompact.lua), hidden until a fold; none before a restart (BUILT)
+    f.compact = BUILT and ns.StatsCompact.Create(f) or CreateFrame("Frame", nil, f)
+    pages = {
+        { key = "stats", label = L["Statistics"], field = "statsPage", build = BuildStatistics,
+            refresh = StatsFrame.Refresh, tick = StatsFrame.TickStatistics },
+        { key = "here", label = L["What can be caught here"], field = "herePage", build = ns.CatchHere.Create,
+            refresh = ns.CatchHere.Refresh, tick = ns.CatchHere.Tick },
+        { key = "catalog", label = L["Catch catalog"], field = "catalogPage", build = ns.CatalogTab.Create,
+            refresh = ns.CatalogTab.Refresh, tick = ns.CatalogTab.Tick },
+        { key = "best", label = L["Best places"], field = "bestPage", build = ns.BestPlacesTab.Create,
+            refresh = ns.BestPlacesTab.Refresh, tick = ns.BestPlacesTab.Tick },
+    }
 
     -- Buttons
     local resetSession = CreateButton(page, L["Reset session"], 130, function()
@@ -942,7 +957,7 @@ function StatsFrame.Tick()
         return
     end
     for _, page in ipairs(pages) do
-        if page.frame:IsShown() then
+        if frame[page.field] and frame[page.field]:IsShown() then
             page.tick()
         end
     end
@@ -1052,8 +1067,8 @@ end)
 -- of them costs one refresh on the next tick.
 -- A change of the price source also shows or hides the scan button and its row at once, on any tab.
 local function PricesOrSettingsChanged()
-    MarkDirty()
-    if IsShown() then
+    if IsShown() then -- opened, the window draws from scratch
+        MarkDirty()
         UpdateScanButton()
     end
 end
@@ -1071,7 +1086,11 @@ ns.RegisterEvent("CHAT_MSG_SKILL", MarkDirty)
 -- The next-rank line: the level it may wait for (UnitLevel can lag behind PLAYER_LEVEL_UP), and the names of the
 -- book, the quest and the rank spells, which the client loads later. Other items, quests and spells are ignored.
 ns.RegisterEvent("PLAYER_LEVEL_UP", function() C_Timer.After(1, MarkDirty) end)
+-- A hidden window has nothing to redraw: opened, it draws from scratch.
 local function MarkDirtyForAdvice(_, id)
+    if not IsShown() then
+        return
+    end
     if ns.IsFishingSpell(id) then -- a rank spell
         MarkDirty()
         return

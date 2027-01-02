@@ -53,6 +53,7 @@ local function NewNode(name, id, opts)
         now = GetTime,
         time = GetTime,
         after = function(delay, fn) C_Timer.After(delay, fn) end,
+        work = work_runner(),
         send = function(address, text)
             local to, kind = Find(address)
             if to then
@@ -457,7 +458,7 @@ test("a node ignores its own HELLO echo, and HELLO never carries the anonymous I
     assert(not net.log[1].text:find(A_ID, 1, true), "no ID in HELLO: " .. net.log[1].text)
 end)
 
-test("received records are merged one per frame step", function()
+test("received records are merged one after another, a chunk per frame step", function()
     NewNet()
     local a = NewNode("A", A_ID)
     SessionWith(a, "w:X")
@@ -473,13 +474,20 @@ test("received records are merged one per frame step", function()
     end
     eq(#a.node.merges, 3, "queued")
     -- Run only the timer that is due now: one frame step.
-    for i, timer in ipairs(timers) do
-        if timer.at <= GetTime() then
-            table.remove(timers, i).fn()
-            break
+    local function Frame()
+        for i, timer in ipairs(timers) do
+            if timer.at <= GetTime() then
+                table.remove(timers, i).fn()
+                break
+            end
         end
     end
+    Frame()
+    eq(#a.node.merges, 3, "the first decoded and checked")
+    eq(a.store.records["kkkkkkkk@0"], nil, "not stored yet")
+    Frame()
     eq(#a.node.merges, 2, "one merged")
+    assert(a.store.records["kkkkkkkk@0"], "stored")
     advance(0)
     eq(#a.node.merges, 0, "the rest on the next steps")
     for _, id in ipairs(ids) do
@@ -1107,4 +1115,27 @@ test("Share.SetSessionRules clamps, ResetSessionRules restores", function()
     eq(rules.offerOthers, true, "offers")
     rules.gap = 1
     eq(ns.Share.SessionRules().gap, 120, "SessionRules returns a copy")
+    -- The budget (spec 045): Comm holds its bounds, the rule keeps what Comm took.
+    local function Rule(budget)
+        ns.Share.SetSessionRules({ budget = budget })
+        eq(ns.Comm.GetBudget(), ns.Share.SessionRules().budget, "the transport follows the rule")
+        return ns.Share.SessionRules().budget
+    end
+    eq(rules.budget, 51200, "the ordinary budget")
+    eq(Rule(204800), 204800, "raised")
+    eq(Rule(10 ^ 9), 204800, "at most four times the ordinary one")
+    eq(Rule("60000"), 204800, "no number changes nothing")
+    ns.Share.SetSessionRules({ gap = 30 })
+    eq(ns.Share.SessionRules().budget, 204800, "another rule leaves it")
+    eq(ns.Share.SessionRules().offerOthers, true, "and it leaves the others")
+    assert(table.concat(ns.Share.Describe(), "\n"):find("session rules: gap 30 s, .*, budget 204800 bytes an hour"),
+        "the report names it")
+    eq(Rule(1), 51200, "at least the ordinary one")
+    Rule(100000)
+    rules = ns.Share.SessionRules()
+    rules.budget = 1
+    eq(ns.Share.SessionRules().budget, 100000, "a copy")
+    ns.Share.ResetSessionRules()
+    eq(ns.Share.SessionRules().budget, 51200, "reset")
+    eq(ns.Comm.GetBudget(), 51200, "reset in the transport")
 end)

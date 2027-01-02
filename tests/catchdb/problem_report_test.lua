@@ -22,8 +22,18 @@ local function cast()
     advance(5)
 end
 
+-- The report is built again only when an input changed (tests/catchdb/report_key_test.lua): Moved() tells it one did,
+-- for a fake build and a log emptied by hand.
+local errorsVersion, moves = ns.ErrorsVersion, 0
+ns.ErrorsVersion = function() return errorsVersion() + moves end
+
+local function Moved()
+    moves = moves + 1
+end
+
 local function ClearLog()
     wipe(ns.GetErrors())
+    Moved()
 end
 
 local function Guard(items)
@@ -41,9 +51,11 @@ test("a settled cast writes the built report; the same report is not rewritten, 
     cast()
     eq(own().r, report, "written")
     report = { v = 1, a = "x", u = { 5 } }
+    Moved()
     cast()
     assert(own().r ~= report, "the same content: the old table stays")
     report = { v = 1, a = "x", u = { 5, 6 } }
+    Moved()
     cast()
     eq(own().r, report, "a changed report is written")
 end)
@@ -52,6 +64,7 @@ test("a report of nil removes r; nothing outside a settled cast writes it", func
     P.BuildReport = function()
         return nil
     end
+    Moved()
     advance(120)
     eq(own().r ~= nil, true, "not before a cast")
     cast()
@@ -63,6 +76,7 @@ test("a roll writes r into the new record at its next settled cast", function()
     P.BuildReport = function()
         return report
     end
+    Moved()
     cast()
     local old = own()
     eq(old.r, report)
@@ -84,6 +98,7 @@ test("a failing build is recorded and keeps the report", function()
     P.BuildReport = function()
         return { v = 1, a = "x", u = { 8 } }
     end
+    Moved()
     cast()
     P.BuildReport = function()
         error("broken")
