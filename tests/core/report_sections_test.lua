@@ -277,3 +277,33 @@ test("the Catch value section: the open groups, the unknown items among them, th
     receipt.snapshot, receipt.open, receipt.missing = saved.snapshot, saved.open, saved.missing
     assert(section:find("snapshot: pending, 1 items wait for their data", 1, true), section)
 end)
+
+-- Spec 044 (FR-031): what the background jobs and the longest event cost. The jobs of this file's login and casts are
+-- in it, so the test adds its own.
+test("the Background work section: the jobs' numbers and nothing of the player's", function()
+    local function section()
+        return assert(made():match("%-%- Background work %-%-\n(.-)\n\n"), "a Background work section")
+    end
+    local text = section()
+    assert(text:find("limit: 3 ms a frame", 1, true), text)
+    assert(not text:find("test job", 1, true), "a job that never ran has no line")
+    assert(not text:find("over the limit", 1, true), "no clock, no line of the frames")
+    ns.Work.Run("test job", function() return false end)
+    advance(0)
+    text = section()
+    assert(text:find("  test job: 1 runs, 1 chunks, not measured", 1, true), text)
+    profile_ms = 0
+    ns.Work.Run("test job", function() profile_ms = profile_ms + 4.5 end)
+    advance(0)
+    fire("ZONE_CHANGED")
+    text = section()
+    profile_ms = nil
+    assert(text:find("  test job: 2 runs, 2 chunks, 4.5 ms of work, longest chunk 4.50 ms", 1, true), text)
+    assert(text:find("  frames over the limit by one chunk: 1 (worst 4.50 ms, test job)", 1, true), text)
+    for line in text:gmatch("[^\n]+") do
+        assert(line:find("^  limit: 3 ms a frame$") or line:find("^  [%l%d ]+: %d+ runs, %d+ chunks, ")
+            or line:find("^  frames over the limit by one chunk: %d+")
+            or line:find("^  longest event: [%u_]+ [%d.]+ ms$"),
+            "a line of its kinds only: " .. line)
+    end
+end)

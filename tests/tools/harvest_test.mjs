@@ -7,8 +7,8 @@ import path from "node:path";
 import zlib from "node:zlib";
 import luaparse from "luaparse";
 import { checkCell, checkKnowledge, cleanReport, contestPoint, contestSquares, foldCase, harvest, parseArgs, parseSeed,
-  patchReport, poolCheckReport, problemReport, proofStep, reportStackLine, reportText, seedProblems }
-  from "../../tools/harvest.mjs";
+  patchReport, poolCheckReport, problemReport, proofStep, reportStackLine, reportText, seedProblems,
+  seedText } from "../../tools/harvest.mjs";
 
 // A JS value as Lua source, the way the game writes saved variables (string and number keys in brackets).
 function toLua(value) {
@@ -58,6 +58,24 @@ const A = "aaaaaaaa";
 const B = "bbbbbbbb";
 const F = "ffffffff";
 const BAD = "xxxxxxx2";
+
+// A seed as the writer takes it, with item entries in the cells and in every kind of part.
+const sharedSeed = () => ({ epoch: 3, built: "2026-12-01", build: "1.60.1", absorbed: { [A]: { 0: 3 } }, resets: {},
+  cells: {
+    "1415:3:47": { c: 14, m: 3, t: 170, k: 1, i: { 6291: [10, 12], 6303: [2, 2] },
+      q: { 1: { c: 2, m: 0, k: 1, i: { 6303: [1, 1] } } }, p: { c: 2, m: 1, i: { 6303: [1, 1] } },
+      l: { 2: { c: 1, i: { 6303: [2, 3] } } } },
+    "1416:2:x": { c: 12, m: 0, t: 120, k: 1, i: { 6291: [10, 2], 6303: [2, 2], 6358: [3, 3] } },
+    "1417:2:x": { c: 1, m: 0, t: 10, k: 1, i: { 6291: [1, 1] } },
+  } });
+// The same file as versions before the shared entries wrote it: no P, every entry in its place.
+function oldLayout(text) {
+  const [, list] = text.match(/^local P = \{([^;]*?) \}\nns\.SeedData/m);
+  const entries = list.match(/\{ \d+, \d+ \}/g);
+  return text.replace(/^-- P: .*\n/m, "").replace(/^local P = [^;]*?\nns\.SeedData/m, "ns.SeedData")
+    .replace(/P\[(\d+)\]/g, (_, n) => entries[n - 1]);
+}
+const problemsOf = (text, options) => seedProblems(luaparse.parse(text, { luaVersion: "5.1" }), options);
 
 // A game tree with two accounts, plus a friend's file (one good record, one with impossible numbers) and a file
 // that is not Lua at all.
@@ -502,6 +520,17 @@ export const patchTests = [
 ];
 
 export const tests = [
+  {
+    name: "a cell with long numbers is written on lines of at most 120 characters and read back whole",
+    fn() {
+      const cell = { c: 11066, m: 2878, u: 188, t: 215038, x: 10848, r: 11646, px: 3792693, py: 10586100, k: 153,
+        i: { 6291: [10, 12] } };
+      const text = seedText({ epoch: 1, built: "2027-01-02", build: "1.60.1", absorbed: {}, resets: {},
+        cells: { "1434:3:27": cell } });
+      assert.ok(text.split("\n").every((line) => line.length <= 120), text);
+      assert.deepEqual(parseSeed(text).cells["1434:3:27"], { ...cell, i: { 6291: { 1: 10, 2: 12 } } });
+    },
+  },
   {
     name: "harvest sums every valid record of every account and file",
     fn() {
@@ -1839,6 +1868,95 @@ export const tests = [
       // 0.13 % of Silverpine's 4200 yards: 5.5 yards, within the rounding of one tenth of a percent and a half.
       const report = poolCheckReport("180656,1421,50.13,50.0\n", spots);
       assert.match(report[0], /1 export point\(s\), 1 bundled spot\(s\), 0 difference\(s\)/);
+    },
+  },
+  // --- The shared item entries (specs/044-performance/contracts/seed-layout.md) ---------------------------------
+  {
+    name: "every different { catches, pieces } entry is written once in P, sorted, and each item entry refers to it",
+    fn() {
+      const text = seedText(sharedSeed());
+      const pairs = [...text.match(/^local P = \{([^;]*?) \}\nns\.SeedData/m)[1].matchAll(/\{ (\d+), (\d+) \}/g)]
+        .map(([, catches, pieces]) => [Number(catches), Number(pieces)]);
+      assert.deepEqual(pairs, [[1, 1], [2, 2], [2, 3], [3, 3], [10, 2], [10, 12]], "by the first number, then the second");
+      const cells = text.slice(text.indexOf("  cells = {"));
+      assert.equal(cells.match(/P\[\d+\]/g).length, 9, "every i entry, those of q, l and p too");
+      assert.doesNotMatch(cells, /\[\d+\] = \{ \d+, \d+ \}/, "none in its place");
+      assert.doesNotMatch(text, /[^\x00-\x7f]/);
+      assert.ok(text.split("\n").every((line) => line.length <= 120));
+      assert.deepEqual(problemsOf(text, { requireShared: true }), []);
+    },
+  },
+  {
+    name: "the new layout reads as the old one, each reference a table of its own",
+    fn() {
+      const text = seedText(sharedSeed());
+      const seed = parseSeed(text);
+      assert.deepEqual(seed, parseSeed(oldLayout(text)));
+      assert.deepEqual(seed.cells["1415:3:47"].i, { 6291: { 1: 10, 2: 12 }, 6303: { 1: 2, 2: 2 } });
+      seed.cells["1415:3:47"].i[6303][1] = 99;
+      assert.equal(seed.cells["1416:2:x"].i[6303][1], 2, "a change stays in its place");
+    },
+  },
+  {
+    name: "a broken reference, a malformed P and any other expression are errors",
+    fn() {
+      const file = (P, entry) => `local _, ns = ...\n${P}ns.SeedData = { epoch = 1, built = "", build = "", absorbed = {}, `
+        + `resets = {}, cells = { ["1415:3:47"] = { c = 1, m = 0, i = { [6291] = ${entry} } } } }\n`;
+      const good = "local P = { { 1, 1 } }\n";
+      assert.deepEqual(problemsOf(file(good, "P[1]")), []);
+      const cases = [
+        [file(good, "P[2]"), /P\[2\] is out of range \(P has 1 entries\)/],
+        [file(good, "P[0]"), /P\[0\] is out of range/],
+        [file("", "P[1]"), /unsupported value \(IndexExpression\)/],
+        [file(good, "P[1 + 0]"), /unsupported value \(IndexExpression\)/],
+        [file(good, "Q[1]"), /unsupported value \(IndexExpression\)/],
+        [file(good, "P"), /unsupported value \(Identifier\)/],
+        [file(good, "f(1)"), /unsupported value \(CallExpression\)/],
+        [file("local P = { { 1 } }\n", "P[1]"), /P is not a list of \{ catches, pieces \}/],
+        [file("local P = { { 1, 1, 1 } }\n", "P[1]"), /P is not a list/],
+        [file("local P = { { 1, \"1\" } }\n", "P[1]"), /P is not a list/],
+        [file("local P = { [1] = { 1, 1 } }\n", "P[1]"), /P is not a list/],
+        [file("local P = 5\n", "P[1]"), /P is not a list/],
+        [file("local P\n", "P[1]"), /P is not a list/],
+      ];
+      for (const [text, reason] of cases) {
+        assert.throws(() => parseSeed(text), reason);
+        assert.equal(problemsOf(text).length, 1, String(reason));
+        assert.match(problemsOf(text)[0], reason);
+      }
+    },
+  },
+  {
+    name: "npm run check refuses a mixed file, an unused and an equal entry; the old layout only when P is required",
+    fn() {
+      const text = seedText(sharedSeed());
+      const old = oldLayout(text);
+      assert.deepEqual(problemsOf(old), []);
+      assert.deepEqual(problemsOf(old, { requireShared: true }), ["has no shared item entries (local P)"]);
+      for (const place of ["i = { [6291]", "p = { c = 2, m = 1, i = { [6303]", "[\"1\"] = { c = 2, m = 0, k = 1, i = { [6303]",
+        "[\"2\"] = { c = 1, i = { [6303]"]) {
+        const at = text.indexOf(place) + place.length;
+        assert.ok(at >= place.length, `the fixture has ${place}`);
+        const mixed = text.slice(0, at) + text.slice(at).replace(/P\[\d+\]/, "{ 2, 2 }");
+        assert.ok(problemsOf(mixed).includes("1 item entries are not references P[n]"), place);
+      }
+      assert.deepEqual(problemsOf(text.replace(" }\nns.", ", { 50, 50 } }\nns.")),
+        ["1 entries of P are not used"]);
+      assert.deepEqual(problemsOf(text.replace("{ 2, 3 }", "{ 2, 2 }")), ["P holds equal entries"]);
+    },
+  },
+  {
+    name: "a harvest over a file of the old layout rewrites it once with the next epoch",
+    fn() {
+      const env = setup();
+      run(env);
+      const { text } = readSeed(env.outDir);
+      const file = path.join(env.outDir, "OneKeyFishing", "CatchDB", "SeedData.lua");
+      fs.writeFileSync(file, oldLayout(text));
+      run(env);
+      assert.equal(readSeed(env.outDir).text, text.replace("epoch = 1,", "epoch = 2,"), "the same sums in the new layout");
+      const again = run(env);
+      assert.match(again.report.join("\n"), /Nothing new: OneKeyFishing\/CatchDB\/SeedData\.lua stays at epoch 2/);
     },
   },
   ...reportTests,

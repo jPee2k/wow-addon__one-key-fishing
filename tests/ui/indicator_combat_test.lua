@@ -24,6 +24,7 @@ test("a fight pauses the key and the indicator says so", function()
     in_combat = false -- PLAYER_REGEN_DISABLED runs before the lockdown
     fire("PLAYER_REGEN_DISABLED")
     eq(ns.Action.IsPaused(), true, "paused")
+    run_frame()
     eq(Label(), PAUSED, "the paused label")
 end)
 
@@ -31,6 +32,7 @@ test("the fight's end brings the normal label back", function()
     in_combat = false
     fire("PLAYER_REGEN_ENABLED")
     eq(ns.Action.IsPaused(), false, "not paused")
+    run_frame()
     eq(find_frame(PAUSED), nil, "the paused label is gone")
     eq(ns.Mode.IsActive(), true, "the mode stays on")
 end)

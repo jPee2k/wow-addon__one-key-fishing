@@ -33,12 +33,9 @@ local START_DELAY_MIN, START_DELAY_MAX = 2, 20 -- seconds a hearer waits before 
 local FRIENDS_PER_ROUND = 20 -- HELLOs by whisper and Battle.net per round
 local HELLO_LIMIT = 60 -- seconds between HELLOs taken from one sender
 local SESSION_RECORDS = 25 -- records per direction and session, within SESSION_BYTES
--- A version chain is walked in chunks of PROOF_CHUNK links while a received record or a copy the seed holds in part is
--- checked, until PROOF_BUDGET_MS of the frame step are spent (research R9 of part 3, R3 of spec 010).
--- debugprofilestop measures ms; a proof step takes about 0.3 ms, and the longest merge step of a real exchange was
--- 3.10 ms (V26, seen in game)
+-- A version chain is walked PROOF_CHUNK links a chunk while a received record or a copy the seed holds in part is
+-- checked: jobs of the shared frame limit (ns.Work, specs/044-performance). A proof step takes about 0.3 ms.
 local PROOF_CHUNK = 4
-local PROOF_BUDGET_MS = 4
 local HOUR = 3600
 local ALONE_AFTER = 30 * 60 -- nobody heard for this long: "Nobody to exchange with right now"
 local FIRST_HELLO_MIN, FIRST_HELLO_MAX = 60, 120 -- seconds after the login (or the closed popup)
@@ -114,16 +111,22 @@ Share.Store = Store
 
 local storeVersions = setmetatable({}, { __mode = "k" })
 
+-- What the store notes per stored record: imported (it came in by an import, ShareTransfer.lua) and checked (its chain
+-- was walked to the seed's proof, below).
+local RECORD_MARKS = { "imported", "checked" }
+
 -- keys: the record keys of `store` that came, changed or went (CatchDB updates its index of them).
 local function Changed(store, keys)
-    -- An import mark (ShareTransfer.lua) belongs to its stored record: it goes when the record goes, whoever deletes
-    -- it (eviction, cleanup, a chain that failed, a damaged copy), so a record received again later is not counted
-    -- with sharing off unless it is imported again.
-    local marks = store.imported
-    if type(marks) == "table" then
-        for _, key in ipairs(keys or {}) do
-            if store.records[key] == nil then
-                marks[key] = nil
+    -- A mark belongs to its stored record: it goes when the record goes, whoever deletes it (eviction, cleanup, a chain
+    -- that failed, a damaged copy), so a record received again later is not counted with sharing off unless it is
+    -- imported again.
+    for _, name in ipairs(RECORD_MARKS) do
+        local marks = store[name]
+        if type(marks) == "table" then
+            for _, key in ipairs(keys or {}) do
+                if store.records[key] == nil then
+                    marks[key] = nil
+                end
             end
         end
     end
@@ -199,13 +202,15 @@ end
 -- record without it.
 local VISITS_MAX = 10000
 
+local poolKinds = {} -- the object IDs of GameData.Pools.ORDER -> true (no pool data before a game restart)
+for _, id in ipairs(ns.GameData.Pools and ns.GameData.Pools.ORDER or {}) do
+    poolKinds[id] = true
+end
+
 local function KnownIDs(ids)
-    local known, kept = {}, {}
-    for _, id in ipairs(ns.GameData.Pools.ORDER) do
-        known[id] = true
-    end
+    local kept = {}
     for _, id in ipairs(type(ids) == "table" and ids or {}) do
-        if known[id] and #kept < ns.Pools.MAX_RECORD_IDS then
+        if poolKinds[id] and #kept < ns.Pools.MAX_RECORD_IDS then
             table.insert(kept, id)
         end
     end
@@ -366,6 +371,29 @@ local function SeedHeld(record, absorbed)
     return proof and { seq = seq, proof = proof, seed = true } or nil
 end
 
+-- The checked mark (specs/044-performance, data-model.md): store.checked[unit] names the stored version and the seed's
+-- version its chain was walked down to, so the walk is not repeated at the next login; a change of either makes the
+-- mark another text, and the chain is walked again. Saved, never sent. held: SeedHeld's answer; nil gives no mark.
+local function MarkOf(record, held)
+    return held and ("%d:%s:%d:%s"):format(record.seq, record.proof, held.seq, held.proof) or nil
+end
+
+local function IsChecked(store, unit, record, held)
+    local mark = type(store.checked) == "table" and store.checked[unit]
+    return type(mark) == "string" and mark == MarkOf(record, held)
+end
+
+-- Notes the stored record of `unit` as checked, or (mark nil) as not.
+local function SetMark(store, unit, mark)
+    if type(store.checked) ~= "table" then
+        if not mark then
+            return
+        end
+        store.checked = {}
+    end
+    store.checked[unit] = mark
+end
+
 -- The version a newer record of the unit must continue (specs/004-public-channel-sync, research.md R9): the stored
 -- record (once its walk to the seed's proof is done), or the seed's absorbed version of it; nil when there is none.
 function Store.HeldFor(store, record, absorbed)
@@ -380,8 +408,9 @@ end
 
 -- Keeps a received record (data-model.md "Rules for other players' records"): "new", "newer", "same" (only seen
 -- is refreshed), "older" or "refused" with the reason. now: time() it was received; absorbed: the seed's table.
--- A newer version must continue the version held (CatchDB.CheckVersion); a merge that checked the record and walked
--- its chain over several frame steps passes verified = true, otherwise both run here ("refused", "invalid: ...").
+-- A newer version must continue the version held (CatchDB.CheckVersion). A caller that checked the record and walked
+-- its chain itself (a merge, an import) passes verified: the version it walked down to (Store.HeldFor), or true when
+-- there was none to continue; otherwise both run here ("refused", "invalid: ...").
 function Store.Accept(store, record, now, absorbed, verified)
     absorbed = absorbed or SeedAbsorbed()
     if type(record) == "table" and record.id == store.myID then
@@ -411,6 +440,7 @@ function Store.Accept(store, record, now, absorbed, verified)
             return "same"
         end
     end
+    local continued = type(verified) == "table" and verified or nil -- the version the chain was walked down to
     if not verified then
         local held = Store.HeldFor(store, record, absorbed)
         if held and record.seq > held.seq then
@@ -418,9 +448,14 @@ function Store.Accept(store, record, now, absorbed, verified)
             if result ~= "ok" then
                 return "refused", "invalid: " .. tostring(why)
             end
+            continued = held
         end
     end
+    -- What continues the seed's version, or a stored one that was checked, is checked itself.
+    local seedHeld = SeedHeld(record, absorbed)
+    local checked = continued and (continued.seed or IsChecked(store, unit, continued, seedHeld))
     store.records[unit] = CleanRecord(record, now or time())
+    SetMark(store, unit, checked and MarkOf(record, seedHeld) or nil)
     Changed(store, { unit })
     return stored and "newer" or "new"
 end
@@ -449,11 +484,13 @@ function Store.CleanUp(store, absorbed)
     if #removed > 0 then
         Changed(store, removed)
     end
-    -- The import marks (ShareTransfer.lua) of units no longer stored go too: a mark belongs to its stored record.
-    if type(store.imported) == "table" then
-        for unit in pairs(store.imported) do
-            if store.records[unit] == nil then
-                store.imported[unit] = nil
+    -- The marks of units no longer stored go too: a mark belongs to its stored record.
+    for _, name in ipairs(RECORD_MARKS) do
+        if type(store[name]) == "table" then
+            for unit, mark in pairs(store[name]) do
+                if store.records[unit] == nil or (name == "checked" and type(mark) ~= "string") then
+                    store[name][unit] = nil
+                end
             end
         end
     end
@@ -461,25 +498,30 @@ function Store.CleanUp(store, absorbed)
 end
 
 -- The stored versions of units the seed holds in part that must still be shown to continue the seed's proof (a copy
--- made up before a release named the unit). Each entry: { key, held, record, state }.
+-- made up before a release named the unit), each entry { key, held, record, state }; and how many were left out, since
+-- their checked mark says they were already walked down to this very proof.
 function Store.SeedChainWork(store, absorbed)
     absorbed = absorbed or SeedAbsorbed()
-    local work = {}
+    local work, marked = {}, 0
     for key, record in pairs(store.records) do
         if IsOther(key) and type(record) == "table" and record.id ~= store.myID and IsProof(record.proof) then
             local held = SeedHeld(record, absorbed)
             if held and record.seq > held.seq then
-                table.insert(work, { key = key, held = held, record = record })
-                pendingChains[store] = pendingChains[store] or {}
-                pendingChains[store][key] = record
+                if IsChecked(store, key, record, held) then
+                    marked = marked + 1
+                else
+                    table.insert(work, { key = key, held = held, record = record })
+                    pendingChains[store] = pendingChains[store] or {}
+                    pendingChains[store][key] = record
+                end
             end
         end
     end
-    return work
+    return work, marked
 end
 
--- Walks the chains of SeedChainWork, at most `budget` links (all when nil); a record whose chain does not reach the
--- seed's proof is deleted. Returns true when the work is done.
+-- Walks the chains of SeedChainWork, at most `budget` links (all when nil); a record whose chain reaches the seed's
+-- proof gets its checked mark, one whose chain does not is deleted. Returns true when the work is done.
 function Store.CheckSeedChains(store, work, budget)
     while #work > 0 do
         local entry = work[1]
@@ -492,37 +534,19 @@ function Store.CheckSeedChains(store, work, budget)
         if Pending(store, entry.key, entry.record) then
             pendingChains[store][entry.key] = nil
         end
-        if result ~= "ok" and store.records[entry.key] == entry.record then
-            store.records[entry.key] = nil
-            Changed(store, { entry.key })
+        if store.records[entry.key] == entry.record then -- else a newer version came during the walk, with its own mark
+            if result == "ok" then
+                SetMark(store, entry.key, MarkOf(entry.record, entry.held))
+            else
+                store.records[entry.key] = nil
+                Changed(store, { entry.key })
+            end
         end
         if budget then
             return #work == 0
         end
     end
     return true
-end
-
--- Calls step() (one chunk of a chain walk, true while more is left) until it is done or another chunk, as long as the
--- last one took, would pass PROOF_BUDGET_MS since `started` on `clock`: at least once, and exactly once without a
--- clock. Returns true while more is left.
-local function WithinBudget(clock, started, step)
-    local more, before = nil, started
-    repeat
-        more = step()
-        local now = more and started and clock()
-        local stop = not now or now + (now - before) > started + PROOF_BUDGET_MS
-        before = now
-    until not more or stop
-    return more
-end
-P.WithinBudget = WithinBudget
-
--- One frame step of the login check of the seed's copies (SeedChainWork): chunks within the budget. True when done.
-function Store.CheckSeedStep(store, work, clock)
-    return not WithinBudget(clock, clock and clock(), function()
-        return not Store.CheckSeedChains(store, work, PROOF_CHUNK)
-    end)
 end
 
 -- The eviction order by new information (specs/004-public-channel-sync, data-model.md "Eviction by new information"):
@@ -620,8 +644,20 @@ end
 
 local OwnRecord = ns.CatchDB.OwnRecord -- the own record of a store, nil when missing or damaged
 
+-- A record's builds as they are sent: without those a peer would refuse (the own record keeps "unknown" when the game
+-- gave no version; the harvest skips such builds too).
+local function SentBuilds(record)
+    local builds = {}
+    for build, cells in pairs(record.builds) do
+        if ns.CatchDB.IsBuild(build) then
+            builds[build] = cells
+        end
+    end
+    return builds
+end
+
 -- Every unit held ("<id>@<epoch>" -> seq): the own record (when it has data) and those under "<id>@<epoch>" (other
--- players' and the own frozen ones) the seed does not hold whole.
+-- players' and the own frozen ones) the seed does not hold whole; and the own record's unit when it is one of them.
 function Store.Units(store, absorbed)
     absorbed = absorbed or SeedAbsorbed()
     local units = {}
@@ -632,11 +668,12 @@ function Store.Units(store, absorbed)
             units[key] = record.seq
         end
     end
-    local own = OwnRecord(store)
-    if own and ns.CatchDB.HasCells(Store.ForSending(own)) then -- the record as it is sent
-        units[UnitOf(own)] = own.seq
+    local own, ownUnit = OwnRecord(store), nil
+    if own and ns.CatchDB.HasCells({ builds = SentBuilds(own) }) then
+        ownUnit = UnitOf(own)
+        units[ownUnit] = own.seq
     end
-    return units
+    return units, ownUnit
 end
 
 function Store.Get(store, unit)
@@ -649,17 +686,35 @@ function Store.Get(store, unit)
     end
 end
 
--- A record as it is sent: the record's fields only (seen is local), without builds a peer would refuse (the own
--- record keeps "unknown" when the game gave no version; the harvest skips such builds too).
+-- A record as it is sent: the record's fields only (seen is local) and its builds (SentBuilds).
 function Store.ForSending(record)
-    local builds = {}
-    for build, cells in pairs(record.builds) do
-        if ns.CatchDB.IsBuild(build) then
-            builds[build] = cells
+    return { id = record.id, epoch = record.epoch, seq = record.seq, proof = record.proof, builds = SentBuilds(record),
+        k = CleanKnowledge(record.k), r = CleanReport(record.r) }
+end
+
+-- The encoded text of other players' stored records, by record table: a newer version is another table. Emptied when
+-- full, so a session's records (25 each way) stay and the whole store is never held as text.
+local ENCODE_CACHE_RECORDS = 50
+local encoded, encodedCount = setmetatable({}, { __mode = "k" }), 0
+
+-- Another player's stored record as it is sent, encoded by `encode` (the exchange's Share.Encode is answered from the
+-- cache; the texts of any other encoder are not kept), or nil when the encoder fails.
+function Store.Encode(record, encode)
+    if encode ~= Share.Encode then
+        return encode(Store.ForSending(record))
+    end
+    local data = encoded[record]
+    if not data then
+        data = encode(Store.ForSending(record))
+        if encodedCount >= ENCODE_CACHE_RECORDS then
+            wipe(encoded)
+            encodedCount = 0
+        end
+        if data then
+            encoded[record], encodedCount = data, encodedCount + 1
         end
     end
-    return { id = record.id, epoch = record.epoch, seq = record.seq, proof = record.proof, builds = builds,
-        k = CleanKnowledge(record.k), r = CleanReport(record.r) }
+    return data
 end
 
 ---------------------------------------------------------------------------
@@ -744,7 +799,7 @@ P.SESSION_MAX_LIFE, P.PEER_PAUSE, P.SESSION_GAP = SESSION_MAX_LIFE, PEER_PAUSE, 
 P.GROUP_COOLDOWN, P.OTHER_COOLDOWN, P.RESPONDER_GAP = GROUP_COOLDOWN, OTHER_COOLDOWN, RESPONDER_GAP
 P.START_DELAY_MIN, P.START_DELAY_MAX, P.FRIENDS_PER_ROUND = START_DELAY_MIN, START_DELAY_MAX, FRIENDS_PER_ROUND
 P.HELLO_LIMIT, P.SESSION_RECORDS, P.HOUR = HELLO_LIMIT, SESSION_RECORDS, HOUR
-P.PROOF_CHUNK, P.PROOF_BUDGET_MS = PROOF_CHUNK, PROOF_BUDGET_MS
+P.PROOF_CHUNK = PROOF_CHUNK
 P.ALONE_AFTER, P.FIRST_HELLO_MIN, P.FIRST_HELLO_MAX = ALONE_AFTER, FIRST_HELLO_MIN, FIRST_HELLO_MAX
 P.ROUND_MIN, P.ROUND_MAX, P.EXTRA_HELLO_MIN = ROUND_MIN, ROUND_MAX, EXTRA_HELLO_MIN
 P.EXTRA_HELLO_MAX, P.EXTRA_HELLO_GAP, P.HELLO_STALE = EXTRA_HELLO_MAX, EXTRA_HELLO_GAP, HELLO_STALE
@@ -758,9 +813,11 @@ P.storeVersions, P.Changed, P.WasEvicted, P.Pending = storeVersions, Changed, Wa
 P.OwnRecord, P.BucketIndex = OwnRecord, BucketIndex
 P.HashSlice, P.HASH_START = HashSlice, HASH_START
 P.CleanCell = CleanCell -- for the tests: the copy of a cell a stored record keeps
+P.encoded, P.ENCODE_CACHE_RECORDS = encoded, ENCODE_CACHE_RECORDS -- for the tests
 -- A node's session rules (specs/027-import-export research R7, contracts/extension-points.md): the defaults are the
--- constants above; Share.SetSessionRules (ShareGame.lua) changes the game node's, within these clamps.
+-- constants above; Share.SetSessionRules (ShareGame.lua) changes the game node's, within these clamps (the budget's
+-- are Comm.SetBudget's).
 P.MIN_SESSION_GAP = 15 -- the floor of a session rule's gap; one session at a time and the pause per peer still hold
 function P.DefaultRules()
-    return { gap = SESSION_GAP, strangerChance = nil, offerOthers = true }
+    return { gap = SESSION_GAP, strangerChance = nil, offerOthers = true, budget = ns.Comm.BUDGET }
 end

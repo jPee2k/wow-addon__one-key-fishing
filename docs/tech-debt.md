@@ -17,6 +17,11 @@ spec 011, and batches 5, 7, 8, 9 and 10 by spec 012, on `002-shared-db` (release
 
 ## Open items
 
+- **The game blocked the opening of a settings page** (low, the problem reports of the harvest of 2027-01-02: one player
+  of 1.12.0, 4 times). `INTERFACE_ACTION_BLOCKED` with `OpenCategory` of `UI/Settings.lua` on the stack
+  (`Settings.OpenToCategory`), which the addon already refuses in combat; the report does not say which other state the
+  game refused it in. Direction: wait for more reports, or reproduce it with the settings opened on a battleground, in an
+  instance and while the game's Settings panel is open.
 - **Escape closes the addon's menu and the window behind it at once** (low, spec 029 review). The addon's own menu
   (`ns.OpenMenu`, `UI/Widgets.lua`) is in `UISpecialFrames`, and the game hides every shown frame of that list on one
   Escape, the statistics window or the Settings panel included; the game's menus took the first Escape for

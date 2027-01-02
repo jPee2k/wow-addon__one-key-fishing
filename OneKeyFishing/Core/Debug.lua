@@ -340,6 +340,13 @@ local function BuildReport()
         add("toasts place: %s", place == nil and "default" or tostring(place))
     end)
 
+    -- What the background jobs and the longest game event cost this session (Core.lua: ns.Work, spec 044).
+    Section(lines, "Background work", function()
+        for _, line in ipairs(ns.Work.Describe()) do
+            add("%s", line)
+        end
+    end)
+
     -- Sections added by other files (Debug.AddSection), before the errors, which stay last.
     for _, added in ipairs(Debug.added) do
         Section(lines, added.title, function() added.fn(add) end)

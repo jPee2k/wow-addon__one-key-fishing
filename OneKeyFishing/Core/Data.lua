@@ -168,7 +168,7 @@ end
 -- HexToBase32(SHA256(link), 16) takes; no hex on the way, since a chain walk runs this thousands of times. The
 -- harvest computes the same with node:crypto.
 -- The game has the bit library and SHA256("abc") is the known digest (V26, seen in game); a step takes about 0.3 ms, so
--- callers spread the steps over frames (Share.lua, PROOF_BUDGET_MS).
+-- callers spread the steps over frames (jobs of ns.Work).
 function ns.ProofStep(link)
     local h = Digest(link)
     local h1, h2, h3 = h[1], h[2], h[3]
@@ -350,6 +350,19 @@ function ns.ForEachBagItem(fn)
     for bag = 0, NUM_BAG_SLOTS or 4 do
         for slot = 1, C_Container.GetContainerNumSlots(bag) do
             local info = C_Container.GetContainerItemInfo(bag, slot)
+            if info and fn(info, bag, slot) then
+                return bag, slot
+            end
+        end
+    end
+end
+
+-- The same for the items whose ID passes test(itemID): the others cost no info table.
+function ns.ForEachBagItemByID(test, fn)
+    for bag = 0, NUM_BAG_SLOTS or 4 do
+        for slot = 1, C_Container.GetContainerNumSlots(bag) do
+            local itemID = C_Container.GetContainerItemID(bag, slot)
+            local info = itemID and test(itemID) and C_Container.GetContainerItemInfo(bag, slot)
             if info and fn(info, bag, slot) then
                 return bag, slot
             end

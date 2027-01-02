@@ -40,6 +40,7 @@ test("the own record counts", function()
     local own = ns.CatchDB.OwnRecord()
     own.builds["1.60.1"] = own.builds["1.60.1"] or {}
     own.builds["1.60.1"]["1434:3:38"] = catch_cell(2, 0, { [TASTY] = { 2, 2 } })
+    ns.Fire("SHARED_DATA_CHANGED") -- written past Settle
     eq(walk(1434)[own.id], 1, "the own cell")
 end)
 

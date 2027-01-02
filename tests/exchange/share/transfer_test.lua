@@ -190,30 +190,27 @@ test("a second import while one runs is refused as busy", function()
     eq(Share.TransferState().result.new, 3, "the first finished")
 end)
 
-test("an import runs in frame steps, one record per step", function()
+test("an import runs as a job, one record a chunk", function()
     dropOthers()
     local list = {}
     for i = 1, 12 do
         table.insert(list, token(rec(ns.BASE32:sub(i + 4, i + 4):rep(8), 1, 3)))
     end
-    -- A scheduler of its own: each call of the queue's front is one frame step.
-    local queue, after = {}, P.transferEnv.after
-    P.transferEnv.after = function(_, fn) table.insert(queue, fn) end
-    profile_ms, profile_step = 0, 5 -- every record takes 5 ms on the clock: one record per step within the 4 ms budget
+    -- A runner of its own: each call of the job's step is one chunk.
+    local work, name, chunk = P.transferEnv.work, nil, nil
+    P.transferEnv.work = function(job, step) name, chunk = job, step end
     assert(Share.Import(P.ExportText(list)), "started")
+    P.transferEnv.work = work
+    eq(name, "import", "the job's name")
     eq(Share.TransferState().progress.total, 12, "twelve records")
-    local steps = 0
-    while #queue > 0 do
-        table.remove(queue, 1)()
+    local steps, more = 0, nil
+    repeat
+        more = chunk()
         steps = steps + 1
-        if steps == 3 then
-            local done = Share.TransferState().progress.done
-            assert(done >= 1 and done < 12, "a few records after three steps, not all: " .. tostring(done))
-        end
-    end
-    P.transferEnv.after = after
-    profile_ms, profile_step = nil, nil
-    assert(steps >= 13, "the checksum and one step per record: " .. steps)
+        eq(Share.TransferState().progress and Share.TransferState().progress.done, more and steps - 1 or nil,
+            "records done after chunk " .. steps)
+    until not more
+    eq(steps, 13, "the checksum and one chunk per record")
     eq(Share.TransferState().result.new, 12, "all in the end")
 end)
 
@@ -313,16 +310,21 @@ test("cheap records go several per step: a string of many tiny tokens does not h
     for i = 1, 300 do
         list[i] = "QQ" .. i % 10 -- Base64 junk, refused at once
     end
-    local queue, after = {}, P.transferEnv.after
-    P.transferEnv.after = function(_, fn) table.insert(queue, fn) end
-    profile_ms = 0 -- a clock that does not move: the cheap records stay within the budget
+    advance(0)
+    profile_ms = 0 -- a clock that does not move: the cheap records stay within the frame's limit
     assert(Share.Import(P.ExportText(list)), "started")
     local steps = 0
-    while #queue > 0 do
-        table.remove(queue, 1)()
+    while Share.TransferState().state == "importing" do
         steps = steps + 1
+        assert(steps <= 10, "the import ends")
+        for i, timer in ipairs(timers) do
+            if timer.at <= GetTime() then
+                table.remove(timers, i).fn()
+                break
+            end
+        end
     end
-    P.transferEnv.after, profile_ms = after, nil
+    profile_ms = nil
     eq(Share.TransferState().result.refused, 300, "all refused")
     assert(steps < 10, "in a few steps, not 300: " .. steps)
 end)

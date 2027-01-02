@@ -4,7 +4,7 @@ local _, ns = ...
 local CatchDB = ns.CatchDB
 local P = CatchDB.private
 local ID_LENGTH, CHAIN_LENGTH = CatchDB.ID_LENGTH, CatchDB.CHAIN_LENGTH
-local BumpMap, BumpAll, OwnChain, StartMarks = P.BumpMap, P.BumpAll, P.OwnChain, P.StartMarks
+local BumpMap, BumpAll, OwnChain, PrepareProofs = P.BumpMap, P.BumpAll, P.OwnChain, P.PrepareProofs
 local NewChain, Roll, CatchItems, Settle = P.NewChain, P.Roll, P.CatchItems, P.Settle
 local TalentItems = P.TalentItems
 local IsOwnKey, IndexRecord, UnindexRecord = P.IsOwnKey, P.IndexRecord, P.UnindexRecord
@@ -40,7 +40,7 @@ ns.RegisterEvent("ADDON_LOADED", function(_, loadedName)
     -- a record from before part 3 (no proof published yet, so a chain can start at its seq); a record whose
     -- published proofs lost their chain, or whose seq is past a chain's top, starts over.
     elseif OwnChain(record) then
-        StartMarks()
+        PrepareProofs()
     elseif record.proof == nil and record.seq < CHAIN_LENGTH then
         NewChain(record.epoch)
     else
@@ -110,7 +110,7 @@ end)
 -- The maps of a record's indexed entries move.
 local function BumpEntries(entries)
     for _, entry in ipairs(entries or {}) do
-        BumpMap(entry.mapID)
+        BumpMap(entry.at.mapID)
     end
 end
 

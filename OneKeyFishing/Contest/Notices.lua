@@ -35,12 +35,12 @@ end
 
 local lastPhase -- "<id>:<phase>" of the last check: CONTEST_CHANGED("phase") when it changes
 local token = 0 -- the ticker's generation: a newer schedule drops the older timer
+local dueAt -- GetTime() the pending timer fires at, nil without one
 
 -- The next check: within the next threshold's moment, at most 15 minutes away, 15 seconds within the last hour, during
--- the contest and while the realm's clock gives nothing (contest nil).
+-- the contest and while the realm's clock gives nothing (contest nil). A timer pending for this moment or an earlier
+-- one stays: its check schedules the next.
 local function Schedule(contest)
-    token = token + 1
-    local mine = token
     local delay = TICK_SLOW
     if not contest or contest.phase ~= "before" then
         delay = TICK_FAST
@@ -55,8 +55,16 @@ local function Schedule(contest)
             end
         end
     end
-    C_Timer.After(math.max(1, delay), function()
+    delay = math.max(1, delay)
+    local due = GetTime() + delay
+    if dueAt and dueAt <= due then
+        return
+    end
+    token, dueAt = token + 1, due
+    local mine = token
+    C_Timer.After(delay, function()
         if mine == token then
+            dueAt = nil -- before the check, which arms the next one
             ns.Safe("Contest", Contest.Check)
         end
     end)
@@ -138,9 +146,9 @@ function Contest.Check()
         ns.Fire("CONTEST_CHANGED", "phase")
     end
     lastPhase = phase
-    private.Accrue() -- the fishing time grows on the ticker too, whatever view reads it
+    private.Accrue(contest) -- the fishing time grows on the ticker too, whatever view reads it
     Schedule(contest)
-    private.PinIfOwed()
+    private.PinIfOwed(contest)
     if not Contest.Enabled() then
         return
     end
@@ -203,11 +211,7 @@ end)
 -- The pin on Riggle Bassbait at the first 40 of a contest (research R11): once per contest (pinned before the call, so
 -- a refused or replaced pin is never retried), after the fight when 40 came in one (`pinOwed`, saved: a /reload in
 -- the fight keeps it); `owedOnly` sets only a pin owed.
-local function PinRiggle(owedOnly)
-    local contest = Contest.Current()
-    if not contest then
-        return
-    end
+local function PinRiggle(contest, owedOnly)
     local _, char = private.State(contest)
     if owedOnly and not char.pinOwed then
         return
@@ -240,14 +244,14 @@ function private.Reached()
     if InCombatLockdown() then
         char.pinOwed = true
     else
-        PinRiggle()
+        PinRiggle(contest)
     end
 end
 
 -- A pin owed from a fight (Check: the fight's end, the login, a zone change).
-function private.PinIfOwed()
+function private.PinIfOwed(contest)
     if not InCombatLockdown() then
-        PinRiggle(true)
+        PinRiggle(contest, true)
     end
 end
 

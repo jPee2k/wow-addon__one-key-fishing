@@ -52,6 +52,7 @@ test("the page holds the auction price switch, which left the main page; it has 
     assert(page, "registered as a subcategory")
     reopen()
     eq(checkbox_of(MAIN):GetChecked(), true, "on by default")
+    settings_pages["OneKeyFishing"]:Show()
     eq(find_frame(MAIN, settings_pages["OneKeyFishing"]), nil, "no longer on the main page")
     eq(find_frame(L["Scan auction prices"], page), nil, "no scan button")
     eq(find_frame(L["Scan fish prices"], page), nil, "nor the auction window's")

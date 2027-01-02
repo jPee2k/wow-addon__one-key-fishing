@@ -22,7 +22,7 @@ end)
 local L = ns.L
 ns.StatsFrame.Toggle()
 local window = _G.OneKeyFishingStatsFrame
-local tab = window.catalogPage
+local tab = stats_page("catalogPage")
 
 -- The list's elements as "H:<kind>" for a header and the item ID for an item.
 local function Elements()

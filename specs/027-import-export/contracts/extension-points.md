@@ -6,21 +6,22 @@ behaves exactly as it does without them (SC-004). None fires a message.
 ## Session rules (`Exchange/ShareGame.lua`)
 
 ```lua
-ns.Share.SetSessionRules({ gap = 30, strangerChance = 1, offerOthers = false }) -- any subset of the fields
+ns.Share.SetSessionRules({ gap = 30, strangerChance = 1, offerOthers = false, budget = 100 * 1024 }) -- any subset
 ns.Share.ResetSessionRules()
-local rules = ns.Share.SessionRules() -- a copy: { gap, strangerChance, offerOthers }
+local rules = ns.Share.SessionRules() -- a copy: { gap, strangerChance, offerOthers, budget }
 ```
 
 - `gap`: whole seconds between two session starts, at least 15 (a smaller value is raised to 15, a fraction is
   cut). Default 120.
 - `strangerChance`: the chance of starting a session with a stranger whose channel `HELLO` differs, 0..1. With nil
   the default formula applies, `min(1, 2 / H)`. Near peers (guild, group, friends) keep their own timing either way.
-- `offerOthers`: with false, a session answers a peer's `WANT` with the own units only. Default true. The summary
-  still lists every unit (so peers send nothing back that is held), so a peer that lacks one of them keeps wanting
-  it: their hashes stay different and it starts a session again after each cooldown (30 min), a few small messages
-  each time. Meant for a limited time only.
-- Not settable: the pause per peer, the session size and record limit, the send budget, the timeouts and the
-  flood limits.
+- `offerOthers`: with false, a session lists (`DIFF`) and gives the own units only, and an own record only while half
+  of the budget stays free after it. Default true. The hashes stay over every unit, so they differ from those of a peer
+  that lacks one, and it starts a session again after each cooldown (30 min), a few small messages each time. Meant for a
+  limited time only. (Until spec 045 the `DIFF` still listed every unit.)
+- `budget` (spec 045): bytes sent an hour, 51,200 (the default) to 204,800; a value outside is brought to the nearest.
+  The pace does not change. Details: `specs/045-collection-mode/contracts/session-rules.md`.
+- Not settable: the pause per peer, the session size and record limit, the pace, the timeouts and the flood limits.
 - The rules apply to the game node at once. A node made later (after `Share.SetEnabled(true)`) starts with the
   current rules. `/okf debug` lists them under "Shared database".
 

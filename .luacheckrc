@@ -73,6 +73,8 @@ read_globals = {
     "JoinTemporaryChannel", "LeaveChannelByName", "GetChannelName", "GetChannelList",
     "SetChannelPassword", "DisplayChannelOwner",
     "CaseAccentInsensitiveParse", "strcmputf8i",
+    -- Collection mode (Collect/, spec 045)
+    "FlashClientIcon",
 
     -- Constants
     "WOW_PROJECT_ID", "DECIMAL_SEPERATOR",
@@ -80,10 +82,10 @@ read_globals = {
     "LE_PARTY_CATEGORY_HOME", "BNET_CLIENT_WOW", "ERR_CHAT_PLAYER_NOT_FOUND_S", "ERR_TOO_MANY_CHAT_CHANNELS",
     "NUM_CHAT_WINDOWS",
     -- The Stranglethorn Fishing Extravaganza helper (spec 025): the realm clock, the calendar, the title, chat links
-    "C_DateAndTime", "GetServerTime", "C_Calendar", "IsTitleKnown", "EventRegistry", "GetRealmName",
+    "C_DateAndTime", "GetServerTime", "C_Calendar", "CalendarFrame", "IsTitleKnown", "EventRegistry", "GetRealmName",
     -- the contest map (spec 025): the world map's canvas, its mixins and pools, the minimap's view
     "WorldMapFrame", "BattlefieldMapFrame", "Mixin", "CreateFromMixins", "CreateUnsecuredObjectPool",
-    "MapCanvasDataProviderMixin", "MapCanvasPinMixin", "C_Minimap", "GetPlayerFacing",
+    "MapCanvasDataProviderMixin", "MapCanvasPinMixin", "C_Minimap", "GetPlayerFacing", "UnitPosition",
     -- The fishing pools (spec 040): the object under the mouse and the bobber's name
     "GetMouseFoci", "WorldFrame", "IsMouselooking", "UnitName",
 }

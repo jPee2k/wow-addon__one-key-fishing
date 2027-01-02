@@ -127,6 +127,9 @@ test("a tagged item's tooltip has the tag's explanation under Caught in:", funct
     ns.Fire("SHARED_DATA_CHANGED")
     local tip = ns.Catalog.BonusTip("rack", true) -- a Bloated fish: the Rack or the Hut
     show_item_tooltip(GameTooltip, BLOATED)
+    eq(index(tooltip_lines, L["Caught in:"]), nil, "a tooltip waits for nothing: the index as it was (spec 044)")
+    advance(0) -- the job "catalog"
+    show_item_tooltip(GameTooltip, BLOATED)
     local header = index(tooltip_lines, L["Caught in:"])
     local line = index(tooltip_lines, tip)
     assert(header and line and line > header, "the explanation after Caught in:")

@@ -14,7 +14,7 @@ local cast = fish_cast
 
 ns.StatsFrame.Toggle()
 local window = _G.OneKeyFishingStatsFrame
-local here = window.herePage
+local here = stats_page("herePage")
 
 test("two tabs below the window, the statistics first", function()
     assert(find_frame(L["Statistics"], window), "Statistics tab")

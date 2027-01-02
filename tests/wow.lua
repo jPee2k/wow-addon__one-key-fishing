@@ -1,5 +1,5 @@
 -- WoW API stubs and test helpers. tests/run.mjs loads this file before every *_test.lua, in a fresh Lua state,
--- and sets ADDON_DIR and TOC_FILES (the addon's Lua files in TOC order).
+-- and sets ADDON_DIR, TOC_FILES (the addon's Lua files in TOC order) and COLLECT_FILES (collection mode's, spec 045).
 --
 -- The tests run in fengari, which is Lua 5.3; the game runs Lua 5.1. The library parts that only 5.2/5.3 have
 -- are removed below, so code that needs them fails here as in the game. The addon also avoids behaviour that
@@ -82,12 +82,13 @@
 --                                       true: UnitIsFeignDeath("player")
 --                                       (specs/033-weapons-interrupted; default false: alive)
 --   spell_names[spellID] = "Fishing"    C_Spell.GetSpellName (nil by default)
--- Helpers: enter_fishing_mode(), owe_gear(), equipped_slots(), chat_count(text), cut_cast(seconds) (a cast cut short
+-- Helpers: work_runner(schedule) (the env.work of an exchange node),
+--          enter_fishing_mode(), owe_gear(), equipped_slots(), chat_count(text), cut_cast(seconds) (a cast cut short
 -- before a bite, specs/032-honest-misses).
 -- The fishing sounds (specs/013-fishing-sounds):
 --   sound_calls                         PlaySoundFile calls, { path, channel } (read; emptied by enter_fishing_mode)
 --   sound_stops                         StopSound calls, { handle, fadeout } (read; emptied by enter_fishing_mode)
---   sound_play_result = false           PlaySoundFile plays nothing and returns false (default: true, a new handle)
+--   sound_play_result = false           PlaySoundFile and PlaySound return false (default: true, a new handle)
 --   loot.items[i][3] = quality          the 5th value of GetLootSlotInfo (the slot's item quality; nil by default)
 --   menu_entries                        the addon's last menu (ns.OpenMenu): { kind, text, isSelected, onClick };
 --                                       menu_entry(text) is the entry with that text; CreateCheckbox and CreateRadio
@@ -222,11 +223,13 @@
 --   calendar_events["Y-M-D"] = { event, ... }   C_Calendar.GetDayEvent's events of a day (startTime / endTime as
 --                                       { year, month, monthDay, hour, minute }); calendar_view = { month, year }: the
 --                                       calendar's shown month (default the realm's); calendar_opened counts
---                                       C_Calendar.OpenCalendar, calendar_abs_month records SetAbsMonth (read)
+--                                       C_Calendar.OpenCalendar, calendar_abs_month records SetAbsMonth (read),
+--                                       which moves calendar_view
 --   titles_known[titleID] = true        IsTitleKnown
 --   map_world_sizes[mapID] = { w, h }   C_Map.GetMapWorldSize (yards)
 --   minimap_radius = n                  C_Minimap.GetViewRadius (default 233)
 --   player_facing = r                   GetPlayerFacing (nil: no facing, as in an instance)
+--   player_position = { y, x }          UnitPosition("player") (nil: none, as in an instance)
 --   WorldMapFrame                       a map canvas (AddDataProvider, AcquirePin from its pinPools, GetMapID,
 --                                       Denormalize*Size); world_map_id (default 1434) and world_map_size the shown map
 --                                       and the canvas; world_map_providers / world_map_acquired (read);
@@ -579,6 +582,19 @@ function advance(seconds)
     now = target
 end
 
+-- One frame: the timers due now, not the ones they create.
+function run_frame()
+    local due = {}
+    for i = #timers, 1, -1 do
+        if timers[i].at <= now then
+            table.insert(due, 1, table.remove(timers, i))
+        end
+    end
+    for _, timer in ipairs(due) do
+        timer.fn()
+    end
+end
+
 -- Runs every pending timer (and the ones they create), moving the clock as far as needed.
 function flush_timers()
     local passes = 0
@@ -592,6 +608,28 @@ function flush_timers()
             last = math.max(last, timer.at)
         end
         advance(last - now)
+    end
+end
+
+-- A job runner of a test's own (the env.work of an exchange node: two nodes in one Lua state must not share the names
+-- of ns.Work): one chunk per frame step, armed with schedule(fn) (C_Timer.After(0) when nil).
+function work_runner(schedule)
+    schedule = schedule or function(fn) C_Timer.After(0, fn) end
+    local steps = {}
+    return function(name, step)
+        local running = steps[name] ~= nil
+        steps[name] = step
+        if running then
+            return
+        end
+        local function Frame()
+            if steps[name]() then
+                schedule(Frame)
+            else
+                steps[name] = nil
+            end
+        end
+        schedule(Frame)
     end
 end
 
@@ -1955,7 +1993,7 @@ end
 sound_kits = {}
 function PlaySound(kit)
     table.insert(sound_kits, kit)
-    return true
+    return sound_play_result
 end
 
 function StopSound(handle, fadeout)
@@ -2780,9 +2818,13 @@ function GetBuildInfo()
     return build_version, "70450", "Oct 15 2026", 16001
 end
 
+-- The character's away mark, and the game's logout and exit (collection mode hooks them, spec 045).
+player_away = false
 function UnitIsAFK()
-    return false
+    return player_away
 end
+function Logout() end
+function Quit() end
 
 -- The game's tab helpers (SharedUIPanelTemplates): SetNumTabs, SetTab and TabResize only recorded; SelectTab and
 -- DeselectTab mark a tab (tab.selected).
@@ -2872,6 +2914,19 @@ function fish_cast(items, seconds, sources, quantities)
     end
     ns.Fire("FISHING_CAST_STOP", 7620)
     advance(2)
+end
+
+-- A page of the open statistics window ("herePage", "catalogPage" or "bestPage"), which its tab builds when it is first
+-- selected (specs/044-performance): the tab is clicked, then the one open before again.
+function stats_page(field)
+    local window = _G.OneKeyFishingStatsFrame
+    local open = ns.db.statsTab
+    local index = { stats = 1, here = 2, catalog = 3, best = 4 }
+    for _, key in ipairs({ field:match("^(%a+)Page$"), open }) do
+        local tab = window.Tabs[index[key]]
+        tab.scripts.OnClick(tab)
+    end
+    return window[field]
 end
 
 -- A cast the player cuts short (specs/032-honest-misses): the channel's end is known (channel_info, 30 s), the
@@ -3187,6 +3242,7 @@ C_Calendar = {
     end,
     SetAbsMonth = function(month, year)
         table.insert(calendar_abs_month, { month, year })
+        calendar_view = { month = month, year = year }
     end,
     GetNumDayEvents = function(offset, day)
         local year, month = CalendarMonth(offset)
@@ -3217,6 +3273,12 @@ C_Minimap = {
         return minimap_radius
     end,
 }
+
+function UnitPosition(unit)
+    if unit == "player" and player_position then
+        return player_position[1], player_position[2], 0, 0
+    end
+end
 
 function GetPlayerFacing()
     return player_facing
@@ -3311,6 +3373,12 @@ local function MapCanvas(name)
     end
     function map:DenormalizeHorizontalSize(size) return size * world_map_size[1] end
     function map:DenormalizeVerticalSize(size) return size * world_map_size[2] end
+    -- MapCanvasMixin:OnShow of the client
+    map:SetScript("OnShow", function(self)
+        for provider in pairs(self.dataProviders) do
+            provider:RefreshAllData(true)
+        end
+    end)
     function map:SetPinPosition(pin, x, y)
         pin:ClearAllPoints()
         pin:SetPoint("CENTER", self.canvas, "TOPLEFT", x * world_map_size[1], -y * world_map_size[2])
@@ -3364,13 +3432,17 @@ end
 -- Loads the whole addon in TOC order and logs in: ADDON_LOADED, PLAYER_LOGIN, PLAYER_ENTERING_WORLD.
 -- The tests run on an empty bundled seed, whatever the harvest wrote into SeedData.lua (kept as bundled_seed for the
 -- tests that check it); beforeLogin runs between the files and the login, e.g. to set a test's own seed (ns.SeedData).
-local function LoadAndEnter(beforeLogin, isInitialLogin, isReloadingUi)
+-- collect: with collection mode (Collect/, spec 045), as a copy installed with OKF_COLLECT=1.
+local function LoadAndEnter(beforeLogin, isInitialLogin, isReloadingUi, collect)
     -- Every load starts as a /reload does in the game (spec 038): no library loaded yet, so the TOC's Libs/ load anew
     -- with no tab of any addon (LibStub's NewLibrary of the same minor would keep the old state), and a new auction
     -- house window with its own three tabs.
     LibStub = nil
     new_auction_house()
     load_files(TOC_FILES)
+    if collect then
+        load_files(COLLECT_FILES)
+    end
     bundled_seed = ns.SeedData
     ns.SeedData = { epoch = 0, built = "", build = "", absorbed = {}, resets = {}, cells = {} }
     if beforeLogin then
@@ -3382,17 +3454,29 @@ local function LoadAndEnter(beforeLogin, isInitialLogin, isReloadingUi)
     check_no_errors() -- a handler that failed while loading stops the file
 end
 
+-- Before another login in the same file: the earlier load hears no event and has no timer any more, as after a /reload.
+function forget_addon()
+    timers = {}
+    for _, frame in ipairs(frames) do
+        frame.events = {}
+    end
+end
+
 function load_addon(beforeLogin)
     LoadAndEnter(beforeLogin, true, false)
+end
+
+function load_addon_with_collect(beforeLogin)
+    LoadAndEnter(beforeLogin, true, false, true)
 end
 
 -- A login or a /reload with the given saved data (spec 015): db and charDB become OneKeyFishingDB and
 -- OneKeyFishingCharDB (nil: a character or an account never seen), then the load as load_addon, entering the world
 -- as a real login (isInitialLogin) or a /reload (isReloadingUi), and the one second that Fishing/Mode.lua waits
--- before it resumes the mode (RESUME_DELAY).
-function login_with(db, charDB, isInitialLogin, isReloadingUi)
+-- before it resumes the mode (RESUME_DELAY). collect: with collection mode, as load_addon_with_collect.
+function login_with(db, charDB, isInitialLogin, isReloadingUi, collect)
     OneKeyFishingDB, OneKeyFishingCharDB = db, charDB
-    LoadAndEnter(nil, isInitialLogin, isReloadingUi)
+    LoadAndEnter(nil, isInitialLogin, isReloadingUi, collect)
     advance(1)
 end
 
@@ -3440,7 +3524,9 @@ local NIL_GAME_DATA = { player_map_id = true, player_map_position = true, fishin
     -- Another addon's global: nil while that addon is not loaded, as in the game (spec 031: Prices.AuctionatorStatus).
     Auctionator = true,
     -- The library stub's global: nil until the first LibStub.lua loads (spec 038, the addon's Libs/).
-    LibStub = true }
+    LibStub = true,
+    -- A game without it: the call of collection mode's reminder is guarded (spec 045).
+    FlashClientIcon = true }
 setmetatable(_G, {
     __index = function(_, key)
         if key == "utf8" or NIL_GAME_DATA[key] or (type(key) == "string" and key:find("^OneKeyFishing")) then

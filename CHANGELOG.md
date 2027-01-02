@@ -4,6 +4,22 @@ All notable changes to OneKeyFishing are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [1.12.1] - 2027-01-02
+
+### Changed
+
+- **A lighter addon.** Less work after a login (catch data checked once is not checked again), no short freeze while
+  fishing with the shared database on, next to no work while you are not fishing, and less memory. `/okf debug` shows
+  what the background work cost.
+- The bundled catch database now knows 1869 fishing places (60 new) and 16 more items, from the catches players shared.
+
+### Fixed
+
+- On a battleground and in a boss fight in an instance the addon raised an error when fishing mode was turned on or the
+  zone changed, and the fishing time was not counted.
+- The Extravaganza helper read the game's calendar only after you had opened it once; it now does so at the login, so a
+  contest the game moves to another hour is shown at its real time.
+
 ## [1.12.0] - 2026-12-23
 
 After this update, restart the game: a `/reload` does not load the addon's new files.

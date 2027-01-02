@@ -144,6 +144,13 @@ the end, alone.
   from another addon's files. The addon uses a library only through its public functions, and every
   call that can raise an error is guarded. A library is added only for a concrete need that the
   feature's plan justifies.
+- A part that only the maintainer needs MAY live in its own folder in the repository root
+  (`Collect/`, spec 045). It is never released: only `npm run install-addon` adds it, and only when
+  the git-ignored `.env` or the environment asks for it; `npm run check` keeps it out of the TOC and
+  the package. It loads after every file of the addon, no file of the addon names it, and it MAY
+  hold its own frames, its own translation files (`Locales/<code>.lua`, UTF-8 like the addon's) and
+  add its own commands to `ns.COMMANDS`. Every other rule of this constitution holds for it. A
+  feature for players MUST NOT be built this way.
 - Prefer the smallest change that solves the problem; new settings, frames or abstractions need
   a concrete player need, not a hypothetical one.
 
@@ -154,7 +161,8 @@ with Auctionator through LibStub (spec 038).
 
 ## Technical Constraints
 
-- Shipped files live in `OneKeyFishing/` and are exactly the TOC, the files it lists,
+- Shipped files live in `OneKeyFishing/` (an optional part of Principle VI is not shipped) and are
+  exactly the TOC, the files it lists,
   `Bindings.xml`, the player manual `README.md`, the sound files (`.ogg`) under
   `OneKeyFishing/Media/` and the textures (lower-case `.tga` files) under
   `OneKeyFishing/Media/Textures/`, and the third-party libraries under
@@ -222,4 +230,4 @@ development guidance and MUST stay consistent with it.
 - Every spec, plan and review MUST check compliance with the principles above; a deviation
   MUST be justified in the plan's complexity tracking, and Principle I allows no deviation.
 
-**Version**: 1.10.0 | **Ratified**: 2026-10-24 | **Last Amended**: 2026-12-17
+**Version**: 1.11.0 | **Ratified**: 2026-10-24 | **Last Amended**: 2026-12-31

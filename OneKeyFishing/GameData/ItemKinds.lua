@@ -175,6 +175,7 @@ GameData.ItemKinds = {
         [7909] = "reagents", -- Aquamarine (7 / 11)
         [11139] = "reagents", -- Large Glowing Shard (7 / 12)
         [14343] = "reagents", -- Small Brilliant Shard (7 / 12)
+        [14344] = "reagents", -- Large Brilliant Shard (7 / 12; seed of epoch 27, 2027-01-02)
         [11137] = "reagents", -- Vision Dust (7 / 12; seed of epoch 10, 2026-11-23)
         -- Reagents of the seed of epoch 7 (2026-11-20): ore, bars, hides, cloth, herbs, dust and elemental water; some
         -- are the Fishing Hut's bonus catches
@@ -451,6 +452,23 @@ GameData.ItemKinds = {
         [9971] = "other", -- Embossed Plate Pauldrons (4 / 4)
         [10213] = "other", -- Elegant Bracers (4 / 1)
         [15323] = "other", -- Percussion Shotgun (2 / 3)
+        -- Other of the seed of epoch 27 (2027-01-02; classes from the client's data on wago.tools, wowf 1.60.1.71619,
+        -- the nine names missing there from Wowhead Classic): gear, weapons, patterns
+        [3036] = "other", -- Heavy Shortbow (2 / 2)
+        [3643] = "other", -- Spellbinder Bracers (4 / 1)
+        [4294] = "other", -- Pattern: Hillman's Belt (9 / 1)
+        [4560] = "other", -- Fine Scimitar (2 / 7)
+        [5069] = "other", -- Fire Wand (2 / 19)
+        [7084] = "other", -- Pattern: Crimson Silk Shoulders (9 / 2)
+        [9748] = "other", -- Simple Robe (4 / 1)
+        [9784] = "other", -- Raider's Boots (4 / 3)
+        [9797] = "other", -- Ivycloth Pants (4 / 1)
+        [9846] = "other", -- Conjurer's Bracers (4 / 1)
+        [10060] = "other", -- Duskwoven Cape (4 / 1)
+        [10228] = "other", -- Nightshade Spaulders (4 / 2)
+        [10235] = "other", -- Engraved Helm (4 / 3)
+        [14470] = "other", -- Pattern: Runecloth Tunic (9 / 2)
+        [15224] = "other", -- Battlesmasher (2 / 4)
 
     },
     -- For an item not in byItem: "<classID>:<subClassID>" first, then "<classID>"; anything else is "other".

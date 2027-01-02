@@ -61,10 +61,11 @@ test("each switch shows its saved value and writes it with SETTINGS_CHANGED", fu
     local changed
     ns.On("SETTINGS_CHANGED", function(key) changed = key end)
     for _, switch in ipairs(SWITCHES) do
-        ns.db.settings[switch.key] = false
-        page:Hide()
         page:Show()
         local box = assert(checkbox_of(L[switch.label]), "the checkbox " .. switch.key)
+        eq(box:GetChecked(), ns.db.settings[switch.key], switch.key .. " shows its value at the first show")
+        ns.db.settings[switch.key] = false
+        box.scripts.OnShow(box) -- the page shown again
         eq(box:GetChecked(), false, switch.key .. " shows off")
         box:SetChecked(true)
         box.scripts.OnClick(box)
@@ -74,6 +75,7 @@ test("each switch shows its saved value and writes it with SETTINGS_CHANGED", fu
 end)
 
 test("the main page no longer has the moved switches; the indicator's rows stay", function()
+    main:Show()
     for _, switch in ipairs(SWITCHES) do
         eq(checkbox_of(L[switch.label], main), nil, "not on the main page: " .. switch.key)
     end

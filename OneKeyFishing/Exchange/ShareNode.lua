@@ -29,9 +29,10 @@ end)
 local Node = {}
 Node.__index = Node
 
--- env: { now, time, after, send(address, text, kind), broadcast, forEachFriend, canSend(bytes), absorbed, seedEpoch,
--- encode, decode, busy (optional: messages to an address still queued), prepare (optional: before the units are
--- read for a peer), clock (optional: milliseconds, for the longest merge step), random (optional: math.random) }.
+-- env: { now, time, after, work(name, step) (ns.Work.Run), send(address, text, kind), broadcast, forEachFriend,
+-- canSend(bytes), absorbed, seedEpoch, encode, decode, busy (optional: messages to an address still queued), prepare
+-- (optional: before the units are read for a peer), clock (optional: milliseconds, for the longest merge step), random
+-- (optional: math.random) }.
 function Share.NewNode(store, env)
     env.random = env.random or math.random
     -- chainRefused: "<unit>.<seq>" of a newer version that failed to continue the stored copy -> that copy (weak:
@@ -43,13 +44,13 @@ function Share.NewNode(store, env)
     return node
 end
 
--- The units held and how many places they cover.
-local function CountUnits(store, units)
-    local own, count, places = OwnRecord(store), 0, 0
+-- The units held (Store.Units) and how many places they cover.
+local function CountUnits(store, units, ownUnit)
+    local count, places = 0, 0
     for unit in pairs(units) do
         count = count + 1
-        local record = Store.Get(store, unit)
-        places = places + (record == own and ns.CatchDB.CountPlaces(own) or OtherPlaces(record))
+        places = places + (unit == ownUnit and ns.CatchDB.CountPlaces(OwnRecord(store))
+            or OtherPlaces(store.records[unit]))
     end
     return count, places
 end
@@ -58,7 +59,7 @@ end
 -- hashTexts: the 32 bucket hashes as sent in SUM; wholeText: the whole hash as sent in HELLO.
 -- cached: the summary as it is; otherwise env.prepare runs first (the own record's waiting seq bump), so what
 -- goes to a peer has a seq for all its cells. Only a HELLO round and the start of a session prepare: a catch may
--- not re-encode the own record on every message heard.
+-- not change the hashes on every message heard.
 function Node:Summary(cached)
     if self.env.prepare and not cached then
         self.env.prepare()
@@ -70,16 +71,16 @@ function Node:Summary(cached)
     if cache.dataVersion ~= dataVersion or cache.storeVersion ~= storeVersion or cache.own ~= own
         or (own and (cache.ownID ~= own.id or cache.ownEpoch ~= own.epoch or cache.ownSeq ~= own.seq
             or cache.ownProof ~= own.proof)) then
-        local units = Store.Units(self.store, self.env.absorbed())
+        local units, ownUnit = Store.Units(self.store, self.env.absorbed())
         for unit in pairs(units) do
-            local record = Store.Get(self.store, unit)
-            if record.id == self.store.myID and not self:OwnData(record) then
+            local record = unit == ownUnit and own or self.store.records[unit]
+            if record.id == self.store.myID and not self:CanSend(unit, record) then
                 units[unit] = nil -- an offer that is never sent would keep every hash different
             end
         end
         local buckets = Share.Buckets(units)
         local hashTexts = Share.BucketHashes(buckets)
-        local count, places = CountUnits(self.store, units)
+        local count, places = CountUnits(self.store, units, ownUnit)
         cache = { dataVersion = dataVersion, storeVersion = storeVersion, own = own, ownID = own and own.id,
             ownEpoch = own and own.epoch, ownSeq = own and own.seq, ownProof = own and own.proof, units = units,
             buckets = buckets, hashTexts = hashTexts, wholeText = Share.WholeHash(hashTexts), count = count,
@@ -286,23 +287,32 @@ function Node:Confirmed(peer)
     self.lastExchange = now
 end
 
--- A record of the own ID encoded as a peer would take it, or false and why not: its proof not ready yet (the chain's
+-- A record of the own ID as it is sent, or false and why no peer would take it: its proof not ready yet (the chain's
 -- marks are still being built), without cells of a game version (a build the game gave no version for is left out),
--- refused by the check (over the place limit) or over MAX_RECORD_BYTES encoded; one over the limit goes without its
--- problem report r first, then without its pool knowledge k (specs 040 and 041: the catches matter more). Without
--- `withReport` r is left out at once (the export with sharing off, spec 041 FR-003). Node:OwnData and the export of
--- ShareTransfer.lua both send it this way.
-local function OwnSendable(record, encode, withReport)
+-- refused by the check (over the place limit).
+local function OwnOutgoing(record)
     local outgoing = Store.ForSending(record)
-    if not withReport then
-        outgoing.r = nil
-    end
     if not IsProof(record.proof) then
         return false, "proof not ready"
     elseif not ns.CatchDB.HasCells(outgoing) then
         return false, "no cells to send"
     elseif not ns.CatchDB.CheckRecord(outgoing) then
         return false, "a peer's check would refuse it"
+    end
+    return outgoing
+end
+
+-- A record of the own ID encoded as a peer would take it, or false and why not (OwnOutgoing, or over MAX_RECORD_BYTES
+-- encoded); one over the limit goes without its problem report r first, then without its pool knowledge k (specs 040
+-- and 041: the catches matter more). Without `withReport` r is left out at once (the export with sharing off, spec 041
+-- FR-003). Node:OwnData and the export of ShareTransfer.lua both send it this way.
+local function OwnSendable(record, encode, withReport)
+    local outgoing, problem = OwnOutgoing(record)
+    if not outgoing then
+        return false, problem
+    end
+    if not withReport then
+        outgoing.r = nil
     end
     local data = encode(outgoing)
     for _, field in ipairs({ "r", "k" }) do
@@ -329,8 +339,23 @@ function Node:OwnData(record)
         local data, problem = OwnSendable(record, self.env.encode, true) -- the node sends only with sharing on
         cached = { seq = record.seq, proof = record.proof, data = data, problem = problem }
         self.ownData[unit] = cached
+        if not data then
+            self.cache = {} -- the summary may offer it, on CanSend's word: read again without it
+        end
     end
     return cached.data, cached.problem
+end
+
+-- Whether a record of the own ID can be offered. A peer wants it a few times an hour, and it changes with every catch
+-- (once a minute at most), so it is encoded for the answer only when the size is in question: a record grows by bytes a
+-- minute, and one whose last encode was below SAFE_RECORD_BYTES still fits.
+local SAFE_RECORD_BYTES = MAX_RECORD_BYTES * 3 / 4
+function Node:CanSend(unit, record)
+    local last = self.ownData[unit]
+    if last and last.data and #last.data < SAFE_RECORD_BYTES and not ns.CatchDB.IsBlocked(record.id) then
+        return (last.seq == record.seq and last.proof == record.proof) or OwnOutgoing(record) ~= false
+    end
+    return self:OwnData(record) ~= false
 end
 
 function Node:Finish(session)
@@ -342,13 +367,16 @@ function Node:Finish(session)
         self:Confirmed(peer)
         -- Nothing wanted either way, yet the hashes differ (another bundled seed, an evicted record): the same
         -- session would move nothing again until one side changes.
+        -- ownOnly: the DIFF did not even list the others' records (SendDiff).
         local moved = next(session.ourWants) ~= nil or (session.theirWants and #session.theirWants > 0)
-        peer.idle = not moved and session.gotDiff and { theirs = peer.hash, ours = self:HashText() } or nil
+        peer.idle = not moved and session.gotDiff
+            and { theirs = peer.hash, ours = self:HashText(), ownOnly = session.ownOnly } or nil
         -- Nothing came, and the budget held back every record the peer wanted: the same session would only repeat
         -- (its SUM, DIFF and WANT) until the budget has room for the first one. Only for a peer whose HELLO says what
         -- it holds: one that only whispered may have changed unseen.
         if next(session.ourWants) == nil and session.heldBack and peer.hash then
-            peer.idle = { theirs = peer.hash, ours = self:HashText(), room = session.heldBack }
+            peer.idle = { theirs = peer.hash, ours = self:HashText(), ownOnly = session.ownOnly,
+                room = session.heldBack }
         end
     end
     session.finished = self.env.now()
@@ -422,12 +450,24 @@ function Node:WaitsForOther(address, peer, now)
         and not self:SameClient(self.lastStartWith, address)
 end
 
+-- Whether a record's message of `bytes` may go now. With offerOthers = false (spec 045) only the own record goes, and
+-- half of the budget must stay free after it: on another realm every peer lacks it, and a long one given to each would
+-- end the gathering.
+function Node:HasRoom(bytes)
+    if self.rules.offerOthers == false then
+        bytes = bytes + self.rules.budget / 2
+    end
+    return self.env.canSend(bytes)
+end
+
 -- True while a session with the peer would move nothing again: neither side changed since the last one, which moved
--- nothing, or whose records the budget held back and still would.
+-- nothing, or whose records the budget held back and still would. A session that offered only the own units says
+-- nothing about one that offers all of them (the rule is over).
 function Node:Idle(peer)
     local idle = peer.idle
     return idle ~= nil and idle.theirs == peer.hash and idle.ours == self:HashText()
-        and (not idle.room or not self.env.canSend(idle.room))
+        and (not idle.ownOnly or self.rules.offerOthers == false)
+        and (not idle.room or not self:HasRoom(idle.room))
 end
 
 function Node:CanStart(address, peer, now)

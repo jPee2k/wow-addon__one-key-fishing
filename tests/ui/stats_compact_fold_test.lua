@@ -58,8 +58,8 @@ test("the fold button is on the window on every tab; a fold keeps the top-left c
     eq(ns.StatsFrame.IsFolded(), true, "folded")
     eq(window.title.text, L["Session"], "the title")
     assert(compact:IsShown(), "the compact content")
-    for _, page in ipairs({ window.statsPage, window.herePage, window.catalogPage, window.bestPage }) do
-        assert(not page:IsShown(), "no page")
+    for _, field in ipairs({ "statsPage", "herePage", "catalogPage", "bestPage" }) do
+        assert(not window[field]:IsShown(), field .. " hidden") -- every tab was clicked above, so every page is built
     end
     for _, tab in ipairs(window.Tabs) do
         assert(not tab:IsShown(), "no tab")

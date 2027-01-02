@@ -31,11 +31,14 @@ goes into [tech-debt.md](tech-debt.md) and a 1.2.x patch.
 | V102 (037) | The Wide-Brimmed Fishing Hat's use takes the pole from `target-slot` 16 and puts its lure on it | Wear the hat, fishing mode on, a bare pole: one key press puts +25 on the pole for 10 minutes (the 30 s wait after the gear swap first) | `specs/037-simple-batch/verification.md` |
 | V127 (040) | A fishing pool's loot holds only items of its kind's table; the pool-only items are 10 to 20 % of the pool catches | A few sessions at schools: "What can be caught here" with Water: Pools lists only the schools' items (`docs/checklists/fishing-pools.md`, step 8) | `specs/040-fishing-pools/verification.md` |
 | V128 (040) | The bundled pool names of the nine locales other than enUS are the names their clients show (the marker stays in `GameData/PoolNames.lua` until then) | A player of each language hovers a school: `/okf debug` "Fishing pools" lists no bundled name under "unknown this session" | `specs/040-fishing-pools/verification.md` |
-| V131 (041) | The error log names the addon's files as `Interface/AddOns/OneKeyFishing/<path>.lua` (also with `\` or in `[string "@..."]`), which the report keeps as `<path>.lua:<n>` | An entry of this version in `/okf debug`'s error log: after a logout the own record's `["r"]["e"]` holds it with its file as `<path>.lua:<n>` and its stack lines `s` (`docs/checklists/author-reports.md`, step 2); or a harvest's "Problem reports" with stack lines | `specs/041-author-reports/verification.md` |
+| V134 (025) | After `C_Calendar.SetAbsMonth` at the login the contest's day is read though the player never opened the calendar (the marker stays in `Contest/Schedule.lua` until then) | A game restart, the calendar not opened: `/okf debug` shows `calendar: listed` | `specs/025-fishing-extravaganza/verification.md` |
 | V106 (036) | The compact statistics row's arrows (the scroll bar's up arrow) turn left and right by `SetRotation` | A session with more than 11 kinds of items, the window folded: the arrows at the row's ends point outwards | `specs/036-stats-window/verification.md` |
 
 ## Checklist steps still open
 
+- [checklists/performance.md](checklists/performance.md) (1.12.1): fishing mode turned on on a battleground after the fix
+  (no error, the fishing time runs); a worn lure hat used by the key; a fished container moved to another bag slot and
+  opened by the key.
 - [checklists/catch-exchange.md](checklists/catch-exchange.md): the popup on a fresh account (step 1); the group path
   and the character-friends path each alone (steps 2, 3: every partner so far was also on a Battle.net list); the
   relay (7); an offline peer (8); the debug sizes at 50+ places (9); performance (10); a Trial account (12).

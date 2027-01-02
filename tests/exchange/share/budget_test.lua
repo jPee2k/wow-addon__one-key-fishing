@@ -1,6 +1,6 @@
--- Share.lua and ShareProtocol.lua: the proof step budget (specs/010-exchange-forever-fixes US3, contracts P1-P3). A
--- version chain is walked in chunks of PROOF_CHUNK links until PROOF_BUDGET_MS have passed in a frame step, at least
--- one chunk, and exactly one without a clock; the login check of the seed's copies follows the same rule.
+-- Share.lua and ShareProtocol.lua: a version chain is walked PROOF_CHUNK links a chunk (US3 of
+-- specs/010-exchange-forever-fixes), in a merge and in the login check of the seed's copies; how many chunks a frame
+-- takes is ns.Work's (spec 044).
 
 local FISH = 6291
 player_map_id = 1415
@@ -31,19 +31,11 @@ local function steps(fn)
     return count
 end
 
--- A clock whose every read is 1 ms later.
-local function TickingClock()
-    local ms = 0
-    return function()
-        ms = ms + 1
-        return ms
-    end
-end
-
 -- A node with a 40-link walk queued: the held seq 3, a record at seq 43 received from w:X.
 local function NodeWithWalk(clock)
     shared.records["oooooooo@0"] = nil
     local node = ns.Share.NewNode(shared, { now = GetTime, time = GetTime, after = C_Timer.After,
+        work = work_runner(),
         send = function() end, broadcast = function() end, clock = clock,
         forEachFriend = function() end, canSend = function() return true end, absorbed = function() return {} end,
         seedEpoch = function() return 0 end, encode = ns.Share.Encode, decode = ns.Share.Decode })
@@ -68,60 +60,33 @@ local function Finish(node)
     return calls, most
 end
 
-test("a chunk is 4 links and the budget 4 ms", function()
+test("a chunk is 4 links", function()
     eq(CHUNK, 4, "PROOF_CHUNK")
-    eq(P.PROOF_BUDGET_MS, 4, "PROOF_BUDGET_MS")
-    eq(P.PROOF_STEPS, nil, "the old fixed step is gone")
 end)
 
-test("with a clock, a frame step walks chunks until the budget is spent, and the walk ends stored", function()
-    local node = NodeWithWalk(TickingClock())
-    local links = steps(function() node:MergeOne() end)
-    assert(links >= CHUNK and links <= 4 * CHUNK, "4 to 16 links in one step: " .. links)
-    Finish(node)
-    eq(shared.records["oooooooo@0"].seq, 43, "stored once checked, as without the budget")
-    eq(node.peers["w:X"].ignored, nil, "an honest sender")
+test("a merge walks one chunk of links a call, whatever the clock says, and ends stored", function()
+    for _, clock in ipairs({ false, function() return 0 end }) do
+        local node = NodeWithWalk(clock or nil)
+        local calls, most = Finish(node)
+        eq(most, CHUNK, "one chunk per call")
+        eq(calls, 11, "40 links in 10 chunks, then the store")
+        eq(shared.records["oooooooo@0"].seq, 43, "stored once checked")
+        eq(node.peers["w:X"].ignored, nil, "an honest sender")
+    end
 end)
 
-test("a frame step stops before a chunk that would pass the budget, judged by the last chunk's time", function()
-    local ms = 0
-    local node = NodeWithWalk(function() ms = ms + 1.5 return ms end) -- each chunk takes 1.5 ms
-    -- 1.5 ms, then 3 ms: a third chunk (to 4.5 ms) would pass the 4 ms budget
-    eq(steps(function() node:MergeOne() end), 2 * CHUNK, "two chunks, not three")
-end)
-
-test("without a clock, exactly one chunk per frame step", function()
-    local node = NodeWithWalk(nil)
-    local calls, most = Finish(node)
-    eq(most, CHUNK, "one chunk per step")
-    eq(calls, 10, "40 links in 10 steps (4096 links: 1024)")
-    eq(shared.records["oooooooo@0"].seq, 43, "stored")
-end)
-
-test("a slow clock still walks one chunk per frame step", function()
-    local ms = 0
-    local node = NodeWithWalk(function() ms = ms + 100 return ms end)
-    eq(steps(function() node:MergeOne() end), CHUNK, "one chunk although the budget is spent at once")
-end)
-
-test("the login check of the seed's copies walks in chunks within the budget", function()
+test("the login check of the seed's copies walks one chunk a step", function()
     shared.records["oooooooo@0"] = other(43, 100)
     ns.SeedData = { epoch = 1, absorbed = { oooooooo = { [0] = 3 } }, resets = {}, cells = {},
         proofs = { oooooooo = { [0] = other(3, 15).proof } } }
     local work = Store.SeedChainWork(shared)
     eq(#work, 1, "one copy to walk")
-    local done
-    eq(steps(function() done = Store.CheckSeedStep(shared, work, nil) end), CHUNK, "one chunk without a clock")
-    eq(done, false, "more to walk")
-    local clock = TickingClock()
-    local links = steps(function() done = Store.CheckSeedStep(shared, work, clock) end)
-    assert(links > CHUNK and links <= 4 * CHUNK, "several chunks within the budget: " .. links)
-    local calls = 0
+    local calls, done = 0, nil
     while not done do
         calls = calls + 1
-        done = Store.CheckSeedStep(shared, work, nil)
-        assert(calls < 20, "the check ends")
+        eq(steps(function() done = Store.CheckSeedChains(shared, work, CHUNK) end), CHUNK, "one chunk")
     end
+    eq(calls, 10, "40 links")
     eq(shared.records["oooooooo@0"].seq, 43, "the real copy stays")
     ns.SeedData = nil
 end)

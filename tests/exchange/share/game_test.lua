@@ -29,6 +29,7 @@ local peer = Share.NewNode(peerStore, {
     now = GetTime,
     time = GetTime,
     after = function(delay, fn) C_Timer.After(delay, fn) end,
+    work = work_runner(),
     send = function(_, text)
         C_Timer.After(0.1, function() receive_addon("OKF1", text, "WHISPER", "Peer-Realm") end)
     end,

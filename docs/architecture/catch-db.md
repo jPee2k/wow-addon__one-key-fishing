@@ -37,7 +37,7 @@ reassigned state (`version`, `ownItems`, `ownIndex`, `poolData`, `others`, `froz
   `CatchDB.LookupArea(done)` gives the lowest area ID whose `C_Map.GetAreaInfo` name equals `GetSubZoneText()`,
   both folded with `ns.FoldCase` (Principle II). The answer (an ID, or none) is cached per subzone text for the
   session; the first cast in a subzone walks the IDs 1 to 20000 (`P.MAX_AREA_ID`) in steps of 2000
-  (`P.AREA_CHUNK`, one per frame through `C_Timer.After(0)`), and the cast gets its area when the walk ends (a
+  (`P.AREA_CHUNK`: the first at once, the rest as the job `areas`), and the cast gets its area when the walk ends (a
   lookup for another subzone during a walk gets none). Settling the cast adds 1 to the cell's `a[areaID]` (at most
   8 areas; a ninth is not added; never for cell `"x"`). Only the ID is stored; every client names it in its own
   language.
@@ -45,6 +45,10 @@ reassigned state (`version`, `ownItems`, `ownIndex`, `poolData`, `others`, `froz
 ## The seed
 
 - `ns.SeedData` is the seed written by `npm run harvest` ([development.md](../development.md)).
+- Equal `{ catches, pieces }` entries of its items are one table (spec 044,
+  [seed-layout.md](../../specs/044-performance/contracts/seed-layout.md)): the file declares them once in a local `P` and
+  the cells name `P[n]`. So **no code writes into a table of the seed**: a write would change every place that shares it.
+  The views copy what they add up. V132: the game's Lua loads the file in this layout.
 - Its `absorbed[id][epoch] = seq` names every unit it holds and up to which seq (`CatchDB.AbsorbedSeq`,
   `IsAbsorbed`).
 - Its `contest` table (spec 025): `{ map = 1434, grid = 50, squares = { [row * 50 + col] = { t, p } } }`, the
@@ -75,7 +79,10 @@ or before a 501st place:
   that `k` (a lower bound, never an overcount); and `others`: another player's record has a catch in the sum
   (spec 012: the no-bundled-data hint of "What can be caught here").
 - Indexes: the seed gets a per-map key index once, and all stored other records share one index by place key and
-  by map (updated in place for the keys `SHARED_DATA_CHANGED` names, rebuilt without keys).
+  by map (updated in place for the keys `SHARED_DATA_CHANGED` names, dropped without keys). An entry is
+  `{ cell, place, src, at }`: `src` (the record's ID and build) and `at` (the prefix, its map and range) are shared
+  tables, since there are thousands of entries. The job `others index` builds it after the login; a query that comes
+  first finishes it at once (`Others()`), so a reader never sees half of it.
 - Results are cached until `CatchDB.GetVersion()` changes, which `SHARED_DATA_CHANGED` bumps (so
   `Share.SetEnabled`, not a direct write of `settings.shareDB`, switches sharing).
 - Weights: where five or more other contributions report a cell, none counts for more than a fifth of the
@@ -112,7 +119,15 @@ For the catch catalog ([catalog.md](catalog.md), `specs/005-catch-catalog`):
   `SHARED_DATA_CHANGED` with keys moves the maps of the named records' entries before and after the change; without
   keys (sharing switched, a store rebuilt), a change to an own record, login, and an item new to the own catch move
   the global part. `CatchDB.GetStampVersion()` grows with any move, so a reader skips the comparison while nothing
-  moved. QueryMap and QueryCells keep their views until their map's stamp moves; Query keeps its version cache.
+  moved. QueryMap and QueryCells keep their views until their map's stamp moves, for the `KEEP_FILTERS` (5) filters used
+  last; `Maps` its list per source and `Reporters` its counts per map as long; Query keeps its version cache. What
+  they return is read only.
+- A map with many players is some 20 ms of sums, so a job prepares its view in chunks (spec 044): `CatchDB.WalkMap(mapID,
+  filter)` makes a walk its caller holds, `CatchDB.StepWalk(walk)` does one chunk (`WALK_UNITS`: about 30 cells, or 120
+  entries of the reporters) and returns true while more is left, and `QueryMap(mapID, filter, walk)` uses the finished sum
+  while the map's stamp is still the walk's. Data that moved between two chunks starts the walk again, three times at
+  most; then, and for every caller without a walk, `QueryMap` sums all at once, through the same `MapEntries` and
+  `AddCell`. The making of the list from the sum (`BuildView`) is one chunk.
 - Casting time (spec 024 research R1): every view of `Query`, `QueryMap` and `QueryCells` carries `seconds` (its raw
   cells' summed `t`) and `catchesPerHour` (`3600` x their catches over `seconds`; a seed cell the harvest weighted
   has its `t` scaled with its `c`, so its `c` goes with it, not its raw `r`; nil without time), summed before the water and camp bonus filters (those parts keep no
@@ -128,7 +143,7 @@ For the catch catalog ([catalog.md](catalog.md), `specs/005-catch-catalog`):
   `fn(cells, id, inSeed, own)` once per player ID (`inSeed`: the seed holds an older epoch of that player; `own`: the
   character's own ID) with that map's cells (every skill range) of the own record (with the frozen own
   records) or of the records `CountedOthers()` holds, the reset filter applied, the same sources as the views' `"all"`;
-  the others through the map's entries of the index (`byPrefix`), the own records walked whole, no frame steps. `CatchDB.CappedSum(amounts, base, players)` sums the other
+  both through the map's prefixes of their indexes (`EachRecordCell`), no frame steps. `CatchDB.CappedSum(amounts, base, players)` sums the other
   players' amounts with the views' player weights (`WeightFactors`: `base`, the seed's and the own amount, is never
   capped but counts in the whole; `players` all the players, the seed's included, default the amounts') and gives
   the capped total.
@@ -148,8 +163,8 @@ For the catch catalog ([catalog.md](catalog.md), `specs/005-catch-catalog`):
   reads water as `"all"`). Between spec 011 and 040 no own catch wrote a pool part. An own part of an older build
   (catches, no `m`) stays one: it takes catches but no miss, so its miss rate stays unknown.
 - `CatchDB.PoolPlaces(mapID)`: the cells (`{ [digits] = true }`) of the map whose counted data (the seed, the own
-  records, `CountedOthers`) has pool catches; the best places' pools tag (spec 040, research R21). Cached per map and
-  `MapStamp`.
+  records, `CountedOthers`) has pool catches; the best places' pools tag (spec 040, research R21). Read through the map's
+  prefixes of the three indexes, cached per map and `MapStamp`.
 
 ## Camp bonus parts
 
@@ -291,14 +306,14 @@ Share's `CleanCell` copies `a`; the harvest checks, sums
   `Pools.Stamp()` moved since the last write to that record (nil removes it); the learning and the own points change
   only at a settled cast, so the change rides on its seq.
 - The others' knowledge (research R13): `CatchDB.RebuildPoolKnowledge()` walks the records of `CountedOthers()` (every
-  record with sharing on, the imported ones with it off) for their `k`, at once up to 200 records, else in frame steps.
+  record with sharing on, the imported ones with it off; `P.CountedKeys`, which needs no index) for their `k`, as the job
+  `pool knowledge`; the old tables stand until its end.
   It counts distinct record IDs per name (locale, folded name, sorted IDs) and per point (merged within
   `Pools.MERGE_YARDS`); `REPORTERS` (3) players make a name or a spot used. The most reported group of a name wins (a
   tie: the lower IDs); a bundled name of the same locale for other IDs, or the seed's blocklist, refuses it. The seed's
   `pools` (`SeedField("pools")`, `EMPTY_SEED.pools = {}`) comes first: its names and spots always, its blocklist as
   the third table. The result goes to `Pools.SetShared(names, spots, blocked)`. Built at `PLAYER_LOGIN` and 2 s after
-  the last `SHARED_DATA_CHANGED` of the player's store (`REBUILD_DELAY`: a sync merges a record per frame step, and a
-  rebuild in that frame would rebuild the counted records' index the change just dropped).
+  the last `SHARED_DATA_CHANGED` of the player's store (`REBUILD_DELAY`: a sync merges record after record).
 - The harvest (`tools/harvest.mjs`): `checkRecord` checks `k` by the same rules and keeps a cleaned copy;
   `poolKnowledge(store)` writes the seed's `pools = { names = { [locale] = { { "<name>", id, ... } } }, spots = {
   [mapID] = { x, y, mask, ... } }, blocked = { names, spots } }` from 3 players or more (points merged within 8 yards on
@@ -315,7 +330,8 @@ Spec `specs/041-author-reports/` (data-model.md, research R2-R5 and R10, contrac
   absent when there is nothing to report. `Settle` calls `WriteReport()` right after `WriteKnowledge()`: it builds the
   report through `P.BuildReport()` (in `ns.Safe("CatchDB.WriteReport")`: a failing build is recorded and keeps the old
   report) and writes `own.r` only when the record or the report's signature changed since the last write to that
-  record (`reportWritten = { record, signature }`), so the change rides on that cast's seq; nil removes it. A roll
+  record (`reportWritten = { record, signature, inputs }`), so the change rides on that cast's seq; nil removes it. It is
+  built only when an input moved: the record, `ns.ErrorsVersion()` or the unanswered auction items (spec 044). A roll
   starts the new record without `r`; its next settled cast writes it. Nothing outside `Settle` writes `r`.
 - The restart rule: `Report.lua` is new in 041. While it is not loaded (`P.BuildReport` nil) `Settle` writes nothing,
   and `Core/Debug.lua` says `report: not loaded (restart the game)`.
@@ -340,7 +356,10 @@ Spec `specs/041-author-reports/` (data-model.md, research R2-R5 and R10, contrac
 Each epoch of the own record has a chain of 4,096 links from a 26-character secret in `shared.chain` (never sent,
 never shown): link 4,096 is `ns.ProofStep(secret)`, each lower link the step of the one above, and the record at seq
 `i` carries link `i` as `proof`. Only the owner can name a link above the newest one it published, so nobody can
-make up a newer version. Marks every 64 links are built in the background after a roll or a login
+make up a newer version. Marks every 64 links are built by the job `marks` after a roll or a login
 (`CatchDB.private.OwnProofReady()`, read by the tests); a roll starts a new chain, and the seq reaching the top rolls
-too. `CatchDB.CheckVersion(held, incoming, steps, state)` steps the incoming proof down to the held seq (resumable) and
+too. The seq moves in the frame of a catch, at most once a minute, so its proof must be there already: the job
+`proof gap` walks the links between the mark above the next version and that version ahead of time (`FillGap`, at the
+login and at every bump onto a mark), and `ProofFor` looks the link up (spec 044); only a bump that comes before the
+job is done walks it itself. `CatchDB.CheckVersion(held, incoming, steps, state)` steps the incoming proof down to the held seq (resumable) and
 compares; the seed carries the `proofs` of the versions it absorbed.

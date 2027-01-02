@@ -8,7 +8,8 @@ rules that always apply and maps to the details; read the linked document before
 OneKeyFishing is a World of Warcraft addon for **WoW Forever** (Interface `16001`, build 1.60.1,
 `WOW_PROJECT_ID = 18`), published under the MIT license. The Forever client runs the modern (Mainline) API, not
 the Classic one. The addon lives in `OneKeyFishing/` (exactly what goes into `Interface/AddOns`, the player manual
-`README.md` included); `tools/`, `tests/`, `docs/`, `specs/` and project files stay in the repository root. Paths
+`README.md` included); `tools/`, `tests/`, `docs/`, `specs/` and project files stay in the repository root, and so does
+`Collect/` (collection mode, spec 045), addon code that no release holds. Paths
 such as `Core/Core.lua` or `Locales/enUS.lua` are inside `OneKeyFishing/`, which holds one folder per area
 (layout in [docs/development.md](docs/development.md)).
 
@@ -38,7 +39,7 @@ such as `Core/Core.lua` or `Locales/enUS.lua` are inside `OneKeyFishing/`, which
   `/dump`) is at most 255 characters, the chat line's limit (a longer one is cut and fails): count it with a tool
   before giving it, and split a longer one into several. Code built on an assumption only the game can
   confirm carries `-- VERIFY(<id>): <what>`, explained in the feature's `verification.md` (features 001 to 006,
-  008, 009, 013, 016, 018, 019, 020, 022, 024, 025, 026, 027, 028, 029, 030, 031, 032, 033, 034, 035, 036, 037, 038, 039, 040 and 041 have one); a marker is removed only after the author confirms the behaviour in game, or when the
+  008, 009, 013, 016, 018, 019, 020, 022, 024, 025, 026, 027, 028, 029, 030, 031, 032, 033, 034, 035, 036, 037, 038, 039, 040, 041 and 044 have one); a marker is removed only after the author confirms the behaviour in game, or when the
   author accepts the assumption without a check (its `verification.md` row then says "Accepted" and what happens
   if it is wrong). A marker whose code is removed is withdrawn: its `verification.md` row says "Withdrawn" and why
   (V116 and V117 of spec 038).
@@ -73,7 +74,8 @@ such as `Core/Core.lua` or `Locales/enUS.lua` are inside `OneKeyFishing/`, which
   Tests run in fengari (Lua 5.3), the game is 5.1: keep the addon free of 5.1/5.3 differences.
 - `npm run dev` (package the working folder), `npm run build` (package the last commit; refuses uncommitted
   changes and `VERIFY` markers; `npm run build -- --force`, or a release tag whose message says `--force`, ships
-  open markers with a warning, the author's choice only), `npm run link` / `unlink`, `npm run install-addon`, `npm run harvest` (the
+  open markers with a warning, the author's choice only), `npm run link` / `unlink`, `npm run install-addon` (with `OKF_COLLECT=1` in `.env` it adds
+  collection mode to the installed copy, never to `dist/`), `npm run harvest` (the
   bundled seed and its contest map), `npm run textures` (the textures of `Media/Textures/`, spec 025), `npm run sounds` (the volume steps of the sound files, needs ffmpeg). Details:
   [docs/development.md](docs/development.md).
 - A new file or a TOC change needs a game restart, not just `/reload`.
@@ -102,6 +104,8 @@ area, the same areas as `docs/architecture/` and `tests/`. The layers, the rule 
 | 3 View | `UI/` | everything |
 
 `Core/Commands.lua` is the entry that may open a window; `Core/Debug.lua` reads every module but the UI.
+`Collect/` (constitution 1.11.0, spec 045) is above every layer: it may use everything, make frames and add its command to
+`ns.COMMANDS`, and no file of the addon names it (`npm run check`). A feature for players is never built that way.
 `npm run check` enforces the rule and allows `CreateFrame` outside `UI/` only where `tools/addon.mjs` lists it.
 **Every new feature is built inside this architecture**: its data and rules in a module of layer 1 or 2 (a new
 folder only for a new area, with its document in `docs/architecture/` and its folder in `tests/`), its frames in
@@ -114,7 +118,7 @@ folder only for a new area, with its document in `docs/architecture/` and its fo
 | `Core/Localization.lua` (after `Libs/`) | `ns.L`, the translation registry, language resolution | [core.md](docs/architecture/core.md) |
 | `Locales/*.lua` | `enUS.lua` (the keys), then one complete translation per language, before `Core/Core.lua` | [core.md](docs/architecture/core.md) |
 | `GameData/*.lua` (`FishingSpells`, `FishingRanks`, `NpcNames`, `Bobber`, `Lures`, `LureEnchants`, `LureHats`, `Luremaster`, `CampBonuses`, `FishedQuestItems`, `FishedContainers`, `AuctionUnanswered`, `ItemKinds`, `FishingPoles`, `EquipSlots`, `Icons`, `SoundKits`, `Continents`, `ZoneLevels`, `ZoneFactions`, `TownFactions`, `Extravaganza`, `Pools`, `PoolNames`, `PoolSpots`) | the game data model `ns.GameData`, one file per entity, data only, before `Core/Core.lua` | [game-data.md](docs/architecture/game-data.md) |
-| `Core/Core.lua` | events, the message bus `ns.On` / `ns.Fire`, each handler run through `ns.Safe` (the error log, also the actions the game blocked: `ns.RecordEntry`, `ns.NoteMenu`), chat output and popups, saved variables and migrations, the slash dispatcher | [core.md](docs/architecture/core.md) |
+| `Core/Core.lua` | events, the message bus `ns.On` / `ns.Fire`, each handler run through `ns.Safe` (the error log, also the actions the game blocked: `ns.RecordEntry`, `ns.NoteMenu`), the background work under one frame limit (`ns.Work`, spec 044), chat output and popups, saved variables and migrations, the slash dispatcher | [core.md](docs/architecture/core.md) |
 | `Core/Data.lua` | shared helpers (the Fishing spell and bobber checks, the aura restriction, bag iterator, names and the own name, text folding, base32, SHA-256, rolling counts) | [core.md](docs/architecture/core.md) |
 | `Core/MapPin.lua` | the game's map pin with its tracking (the minimap's arrow; the map stays closed), and chat map links: every pin of the addon (the next rank, the catalog) | [core.md](docs/architecture/core.md) |
 | `Fishing/Gear.lua`, `Fishing/Bags.lua`, `Fishing/Camera.lua` | the fishing gear swap (nothing asked while dead or a ghost: the restore waits for the revival, spec 033), the bonus by item stat, the gear page's "Your items" (`Gear.Candidates`, spec 037); lures, the worn lure hat (spec 037) and fished containers; the camera zoom | [fishing-mode.md](docs/architecture/fishing-mode.md) |
@@ -139,6 +143,7 @@ folder only for a new area, with its document in `docs/architecture/` and its fo
 | `Core/Debug.lua` | the `/okf debug` report | [core.md](docs/architecture/core.md) |
 | `UI/Settings.lua`, `UI/TransferPage.lua`, `UI/ContestSettings.lua`, `UI/ItemHooks.lua`, `UI/Minimap.lua` | settings pages (`SettingsUI.AddPage` for pages of other files; "Notifications", spec 034), the "Import and export" page (spec 027), the "Extravaganza" page (spec 025, the last one), item hooks and tooltips (Alt+Click with the left button, its switch `settings.gearAltClick` on the "Fishing gear" page, spec 039), the minimap button | [ui.md](docs/architecture/ui.md) |
 | `Core/Commands.lua` (last) | `ns.COMMANDS`: every slash command, sorted, English descriptions | [core.md](docs/architecture/core.md) |
+| `Collect/Locales/*.lua`, `Collect/Mode.lua`, `Collect/Reminder.lua`, `Collect/Page.lua` (repository root, in no release; after `Core/Commands.lua` in a copy installed with `OKF_COLLECT=1`) | collection mode (`ns.Collect`, spec 045): the exchange gathers faster for a set time; the call before the game's logout for inactivity (it only calls, never acts) and the sound settings it holds; its page and menu entry | [collect.md](docs/architecture/collect.md) |
 
 Cross-module rules:
 
@@ -148,12 +153,15 @@ Cross-module rules:
 - Everything fishing mode changes (CVars, gear, camera) is stored in the character DB *before* it is changed; the
   "Sound effects" rows the player changed by hand survive a `/reload` in its `resumeOwned`; what is restored when is
   in constitution Principle III and [fishing-mode.md](docs/architecture/fishing-mode.md).
-- Slash commands are declared only in `Core/Commands.lua`; modules register none.
+- Slash commands are declared only in `Core/Commands.lua`; modules register none (the one exception: `Collect/Mode.lua`
+  adds `/okf collect` to `ns.COMMANDS`).
 - The layers (table above): a lower layer never names a UI module; the UI listens to messages and calls module
   functions. `npm run check` reports a break.
 - Sharing is switched by `Share.SetEnabled`, never by a direct write of `settings.shareDB` (it fires
   `SHARED_DATA_CHANGED`, which drops cached views). The public channel likewise by `Channel.SetEnabled`, never by a
-  write of `settings.shareChannel` (it joins or leaves at once). The fishing sounds by `Sound.SetEnabled`, never by a
+  write of `settings.shareChannel` (it joins or leaves at once). The hourly send budget is raised only by the session rule
+  `budget` (`Share.SetSessionRules`, spec 045), never by a call of `Comm.SetBudget` outside `Exchange/`; `Comm.BUDGET`
+  stays the ordinary one, because the receiving limits come from it. The fishing sounds by `Sound.SetEnabled`, never by a
   write of `settings.fishingSounds` (it stops the sounds and fires `SETTINGS_CHANGED`). The warning sound by
   `Sound.SetWarningEnabled`, never by a write of `settings.warningSound` (it fires `SETTINGS_CHANGED`, spec 034).
   The kind choice of the catch lists by `Catalog.SetKindShown`, never by a write of `settings.hiddenKinds` (it fires `SETTINGS_CHANGED`). The order
@@ -222,9 +230,19 @@ Cross-module rules:
   `EachHeldCells` (`CatchDB/Views.lua`), applies the same rule through `Share.IsImported`. A layer outside `CatchDB/`
   reads per-player cells only through `CatchDB.EachCountedRecord(mapID, fn)` (spec 025: the views' sources of `"all"`,
   `fn(cells, id, inSeed, own)` per player) and weights them through `CatchDB.CappedSum` (the own never capped).
+- Background work that is spread over frames runs as a job of `ns.Work` (`Core/Core.lua`, spec 044; the exchange's node
+  and the transfer through their `env.work`), a small chunk at a time; no module keeps a `C_Timer.After(0)` chain or a
+  frame budget of its own, and "in progress" is `ns.Work.IsActive(name)`, so an error leaves nothing waiting.
+- No code writes into a table of `ns.SeedData`: equal entries of the seed are one table (spec 044).
+- `shared.checked` (spec 044: the stored records whose chain was walked to the seed's proof) is written only by the store
+  of `Exchange/Share.lua`, goes with its record and never leaves the client.
+- An event of the player's unit only is registered with `ns.RegisterUnitEvent(event, "player", fn)`, never with
+  `ns.RegisterEvent`, which refuses it then (spec 044).
+- A settings page is made with `SettingsUI.CreatePage(build)` and a statistics tab by its `build` in `pages`
+  (`UI/StatsFrame.lua`): both are built at their first show (spec 044), so no other code may count on their widgets.
 - Extension points for code loaded after the addon (spec 027, `contracts/extension-points.md`): `Share.SetSessionRules`
   / `ResetSessionRules` / `SessionRules`, `Share.AddStatusLine`, `Debug.AddSection`, `ns.MinimapMenu.AddEntries`,
-  `SettingsUI.AddPage`. The addon itself sets no session rule; with none used, nothing changes.
+  `SettingsUI.AddPage`. The addon itself sets no session rule; with none used, nothing changes. `Collect/` uses them all.
 - The auction scan's items beyond the own catches come from `CatchDB.ScanItems` through `Auction.SetItemSource`
   (set by `CatchDB/Views.lua`); `Catch/Auction.lua` names no module of layer 2.
 - The catalog follows the data through `CatchDB.MapStamp` (and `GetStampVersion`), not through a message; it sends
@@ -268,7 +286,8 @@ Messages (`ns.Fire` -> `ns.On`; a new one must be listed here):
 - `POOL_NOTICE` (text, tip: the fishing pools' tip, once per session, `tip` true, or "Fishing pool nearby",
   `Pools/Hover.lua`, spec 040, which checks `settings.poolNotices` first; `UI/Toast.lua` shows a default toast, the
   tip's as long as a warning's), `POOLS_CHANGED` (the pool knowledge changed: a learned name, an own point, the shared
-  tables; the map layer, the pools line and the best places redraw)
+  tables; the map layer, the pools line and the best places redraw; a catch that only confirms an own point already
+  caught at twice sends none, spec 044)
 
 ## Forever API
 

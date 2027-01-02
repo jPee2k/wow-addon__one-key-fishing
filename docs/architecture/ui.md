@@ -10,10 +10,20 @@ Next action, cast bar, session timer. "No bobber" when the soft interact GUID is
 bobber is still flying, up to 3 s after the channel start, no warning. In an instance the GUID is a secret value and
 the bobber cannot be told apart (`IsBobberTargeted` answers unknown): no warning, "Hook!" (spec 012). In a fight (`Action.IsPaused()`, spec 009)
 it shows "Paused in combat" instead of the next action, with no pulse, bar or key; the fight's end redraws it.
+The events that change it (the bags, the loot, the gear, the bindings, the soft target, the skill) ask for one update in
+the next frame (`UpdateSoon`), however many come in a frame, and none outside fishing mode; `Indicator.Update` itself
+draws at once. The cast bar reads the channel when it shows, when a cast starts and when the game changes the channel,
+and writes its text once a second (spec 044).
 
 ## Settings
 
 - Canvas pages built from plain widgets, not the Settings setting-type API.
+- A page is built at its first show (spec 044, V133): `SettingsUI.CreatePage(build)` gives an empty hidden frame
+  for the game's registration; its first `OnShow` runs `build(page)`, which makes the widgets, registers what they follow
+  and returns the function every `OnShow` runs, the first one included. So a message reaches only a built page, and a
+  widget made there gets no `OnShow` of its own that time: `CreateCheckbox` sets its value where it makes the box. The
+  pages of `UI/TransferPage.lua` and `UI/ContestSettings.lua` are made the same way and handed to `SettingsUI.AddPage`,
+  which takes any frame (a page of other code keeps its own scripts).
 - The "Shared database" subcategory holds the exchange setting, its text and a status line updated every second;
   `SettingsUI.OpenShare()` opens it. While the public channel is on (`Channel.AVAILABLE`, as it ships since spec
   016; off only with the kill switch), a second
@@ -79,6 +89,11 @@ it shows "Paused in combat" instead of the next action, with no pulse, bar or ke
   menu, the settings' "Open statistics"; `Toggle` keeps the last tab), `OpenBest` on the best places; a closed
   window opens straight on that tab. A named tab is the player's unfold (spec 036 FR-020a): a folded window, or a
   closed one saved folded, opens full on that tab and saves `statsFolded = false`, never the compact view first.
+- A tab's page is built when it is first selected (spec 044): `pages` lists `{ key, label, field, build, refresh, tick }`,
+  `SelectTab` runs `build(frame)` once and keeps the page as `frame[field]`; `ShowView` and `Tick` skip a page not built,
+  and the compact view builds none. The statistics page's frame and the four bottom buttons are made with the window,
+  since its size comes from them on every tab. While the window is hidden, item data, prices and settings do nothing
+  there: it draws from scratch when it opens.
 - The window is made by `ns.CreateWindow` and set up by `ns.SetupWindow` (Widgets, below; the fallback close button is
   stored as `frame.CloseButton` like the template's) and raised whenever it is shown or opened on the catalog. It hangs
   by its top-left corner (spec 036): the default place is that of 1.8.4 (centered, its top 368 px above the screen's
@@ -340,6 +355,12 @@ The frames of the Stranglethorn Fishing Extravaganza helper; the data and rules 
   the player's map position, `GetMapWorldSize`, `C_Minimap.GetViewRadius`, the minimap's size, the `rotateMinimap`
   CVar and the facing, or nil) once per placement, then `ns.MinimapOffset(view, x, y, margin)` per area or spot (yards
   from the player turned with the minimap and pixels per yard, nil beyond the radius plus `margin`).
+- A still player costs nothing (spec 044): each placement first asks `ns.MinimapUnchanged(overlay)` (the place by
+  `UnitPosition`, the facing of a rotating minimap, the view radius, the minimap's width: as at the last placement) and
+  then returns; `ns.PlaceOnMinimap(texture, dx, dy, scale)` touches only a texture whose place changed. Whoever makes the
+  list again or hides the textures calls `ns.ForgetMinimapPlaces(overlay, textures)`. `ns.MinimapView` fills one table.
+- The data providers of both layers draw only on a visible map: a change with the map closed waits for the map's own
+  refresh when it is shown.
 - `UI/PoolMapLayer.lua` (`ns.PoolLayer`, spec 040, [pools.md](pools.md)): on the contest layer's pattern, a data
   provider of the world map and the battlefield map (one permanent pin of template `OneKeyFishingPoolPinTemplate`
   taking no mouse, textures pooled on it) and a masked, clipping minimap overlay (`PoolLayer.overlay`), placed every

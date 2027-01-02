@@ -22,7 +22,7 @@ advance(10)
 local L, Catalog = ns.L, ns.Catalog
 ns.StatsFrame.Toggle()
 local window = _G.OneKeyFishingStatsFrame
-local here = window.herePage
+local here = stats_page("herePage")
 click(L["What can be caught here"], window)
 tick(window)
 
