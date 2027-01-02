@@ -521,6 +521,17 @@ export const patchTests = [
 
 export const tests = [
   {
+    name: "a cell with long numbers is written on lines of at most 120 characters and read back whole",
+    fn() {
+      const cell = { c: 11066, m: 2878, u: 188, t: 215038, x: 10848, r: 11646, px: 3792693, py: 10586100, k: 153,
+        i: { 6291: [10, 12] } };
+      const text = seedText({ epoch: 1, built: "2027-01-02", build: "1.60.1", absorbed: {}, resets: {},
+        cells: { "1434:3:27": cell } });
+      assert.ok(text.split("\n").every((line) => line.length <= 120), text);
+      assert.deepEqual(parseSeed(text).cells["1434:3:27"], { ...cell, i: { 6291: { 1: 10, 2: 12 } } });
+    },
+  },
+  {
     name: "harvest sums every valid record of every account and file",
     fn() {
       const env = setup();

@@ -2106,7 +2106,7 @@ function cellLines(key, cell, places) {
     head.push(`px = ${cell.px}`, `py = ${cell.py}`);
   }
   head.push(`k = ${cell.k}`);
-  const lines = [`    ["${key}"] = { ${head.join(", ")},`];
+  const lines = wrap(`    ["${key}"] = {`, head, "      ", ",");
   if (cell.a && Object.keys(cell.a).length > 0) {
     lines.push(...wrap("      a = {", Object.keys(cell.a).sort(byNumber).map((id) => `[${id}] = ${cell.a[id]}`),
       "        ", " },"));
